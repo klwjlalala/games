@@ -19,6 +19,10 @@
     for(let i=0;i<9;i++){const a=(i/9)*Math.PI*2+(m.targetId??0),d=(.18+pr)*radius*(.66+i%3*.23);
      ctx.beginPath();ctx.ellipse(x+Math.cos(a)*d,y+Math.sin(a)*d*.67,Math.max(.45,2.1*(1-pr)),.95,a,0,Math.PI*2);ctx.fill();
     }
+    if(m.firstStaff&&pr<.94){
+     ctx.globalAlpha=(1-pr)*.8;ctx.strokeStyle='#f8d8ff';ctx.lineWidth=1.5;
+     ctx.beginPath();ctx.ellipse(x,y,8+pr*28,3+pr*11,0,0,Math.PI*2);ctx.stroke();
+    }
     ctx.restore();
    }
    if(!reduced.matches){

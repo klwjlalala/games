@@ -295,6 +295,7 @@ function requestLoop(){
   window.NightwatchView?.sync(s.phase,window.__nightwatch.renderMode);
   window.NightwatchRampart?.tick(visualTime);
   window.NightwatchAudio?.tick(s,gamePaused);
+  window.NightwatchOpening?.update(s);
   updateVisuals(dt);drawScene(visualTime);
   hudTick+=dt;if(hudTick>.16&&s.phase==='battle'){hudTick=0;updateCombatReadout();
    $('#gateLabel').textContent=s.gate+' / '+s.maxGate;$('#goldLabel').textContent=s.gold;

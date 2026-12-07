@@ -199,7 +199,7 @@ function makeWave(wave){
 }
 function waveForecast(){const list=makeWave(s.wave),kinds=[...new Set(list.map(x=>x.type))];return kinds.map(k=>MONSTERS[k].icon+' '+MONSTERS[k].name).join('、')+(s.wave%5===0?' · ⚠ 首领波！':'')}
 function startWave(){if(s.phase!=='prepare')return;const b=calculate();if(!b.weapons.length){tip('先装一件可以攻击的装备（弓、法杖或合成武器）');return}
- s.waveQueue=makeWave(s.wave);s.spawnIndex=0;s.elapsed=0;s.monsters=[];s.shots=[];s.particles=[];s.bursts=[];s.notes=[];s.combatMarks=[];s.lastStrike=null;s.lastDefense=null;s._ratLeaks=[];
+ s.waveQueue=makeWave(s.wave);s.spawnIndex=0;s.elapsed=0;s.monsters=[];s.shots=[];s.particles=[];s.bursts=[];s.notes=[];s.combatMarks=[];s.lastStrike=null;s.lastDefense=null;s.firstStaffHit=null;s._ratLeaks=[];
  s.turrets=b.weapons.map((w,i)=>({...w,lane:i%3,y:LANES[i%3]-(Math.floor(i/3)*17-8),cool:.22+i*.18,fireCount:0}));
  s.currentBuild=b;s.picked=null;s.fieldOrder=null;s.fieldOpen=false;s.blocksLeft=0;s.phase='battle';gamePaused=false;speed=1;$('#pauseBtn').textContent='⏸ 暂停';$('#speedBtn').textContent='速度 ×1';toastBattle('第 '+s.wave+' 波来袭！防线自动开火');render();
 }
@@ -234,6 +234,7 @@ function projectileHit(p,m){if(!m||m._dead)return;let targets=[m];if(p.splash){f
  const amount=Math.round((before-e.hp)*10)/10;
  if(i===0&&amount>0){
   const hit={kind:p.element==='magic'?'arcane':'physical',x:e.x,y:e.y,lane:e.lane,amount,killed:!!e._dead,targetId:e.id,targetType:e.type,sourceId:p.sourceId,source:ITEMS[p.sourceType]?.name??'防线',target:MONSTERS[e.type].name,life:.46,total:.46};
+  if(s.wave===1&&p.sourceType==='staff'&&!s.firstStaffHit){hit.firstStaff=true;s.firstStaffHit={at:s.elapsed,target:hit.target,amount};}
   s.lastStrike=hit;keepCombatMark(hit);
  }
  if(!e._dead){if(e.type!=='wisp'&&p.poison){e.poison=Math.max(e.poison,p.poison);e.poisonTime=4}

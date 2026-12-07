@@ -140,3 +140,16 @@ body[data-view="wall"] .wall-message{bottom:14px;background:#0a1421ba}
 body[data-phase="battle"][data-view="wall"] .wall-interact,body[data-phase="battle"][data-view="wall"] .wall-message{display:none}
 body[data-view="wall"] .arena-inner canvas{filter:saturate(.96) contrast(1.04)}
 @media(max-width:780px){body[data-view="wall"] .wall-interact{bottom:52px}body[data-view="wall"] .wall-message{bottom:10px}.view-bar #watchSound{margin-left:1px}.view-bar #wallLook{margin-left:auto}}
+
+/* First thirty seconds: short objective, no modal and no fake completion. */
+.watch-objective{position:absolute;z-index:3;top:18px;left:18px;width:min(294px,43%);padding:9px 13px 11px;border-left:2px solid #d7b37b;border-radius:2px 7px 7px 2px;background:linear-gradient(90deg,#101a24ed,#0f1421c9 88%);box-shadow:0 8px 28px #0006;color:#ede3cc;pointer-events:none}
+.watch-objective p{margin:0 0 4px;font-size:11px;letter-spacing:.16em;color:#d6b77b}
+.watch-objective strong{display:block;font:650 17px/1.42 var(--serif);color:#f9e4b7}
+.watch-objective span{display:block;margin-top:2px;font-size:12px;line-height:1.55;color:#d6dee3}
+.watch-objective button{pointer-events:auto;font:inherit;font-size:12px;font-weight:600;line-height:1.35;color:#ffedca;padding:5px 9px;margin-top:7px;border:1px solid #a99066;border-radius:4px;background:#4c3827;cursor:pointer}
+.watch-objective button:hover,.watch-objective button:focus-visible{outline:2px solid #ecd5a0;outline-offset:2px}
+.watch-objective[data-step="hit"]{border-left-color:#cbaaef}.watch-objective[data-step="hit"] strong{color:#e1c4fc}
+#watchGuideToggle{font-size:11px}
+@media(max-width:680px){.watch-objective{top:9px;left:8px;width:min(255px,66%);padding:5px 8px}.watch-objective span,.watch-objective button{font-size:11px}.watch-objective strong{font-size:14px}.watch-objective p{display:none}.arena-inner:has(.field-order:not([hidden])) .watch-objective{visibility:hidden}#watchGuideToggle{font-size:10px}}
+
+body[data-view="wall"] .wall-message:empty{display:none}

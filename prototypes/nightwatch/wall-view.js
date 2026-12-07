@@ -44,6 +44,12 @@
   if(shield) return {x:-.70-rank*.30,y:1.48,z:[-.49,.49,-2.20][col]};
   return {x:-.62-rank*.57,y:1.57+rank*.06,z:[-1.45,1.33,2.24][col]+(rank%2?.18:0)};
  };
+ function watchEast(){
+  const eye=window.NightwatchRampart?.eye??baseEye;
+  // Reframe the playable valley while leaving the player's position and control unchanged.
+  heading=bound(Math.atan2(.72-eye.z,7.7-eye.x),-.44,.44);
+  tilt=.035;look=heading<-.1?0:heading>.1?2:1;show();
+ }
  const charge=(w,s)=>s.phase==='battle'?w?.charge??0:0;
  by('wallView').onclick=()=>choose('wall');by('overviewView').onclick=()=>choose('overview');
  by('wallLeft').onclick=()=>turn(-1);by('wallRight').onclick=()=>turn(1);
@@ -79,5 +85,5 @@
   if(!edge){c.beginPath();c.moveTo(0,12);c.lineTo(0,30);c.stroke();}
   c.restore();
  }
- window.NightwatchView={guide,active,sync,project,perspective,cameraFrame,mount,charge,get eye(){return window.NightwatchRampart?.eye??baseEye},get pitch(){return camPitch(window.NightwatchRampart?.eye??baseEye)},fov,yaw:()=>heading};
+ window.NightwatchView={guide,active,sync,project,perspective,cameraFrame,mount,charge,watchEast,get eye(){return window.NightwatchRampart?.eye??baseEye},get pitch(){return camPitch(window.NightwatchRampart?.eye??baseEye)},fov,yaw:()=>heading};
 })();

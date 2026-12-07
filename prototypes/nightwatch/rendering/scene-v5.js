@@ -194,7 +194,7 @@ function start(){
   for(const [p,h] of shots){
    const at=h.root.position,end=at.clone().add(vec(-1,0,0).applyQuaternion(h.root.quaternion).multiplyScalar(p.element==='magic'?.43:.31));
    const [x,y]=project(at),[tx,ty]=project(end);
-   if(p.element==='magic')window.NightwatchFX?.bolt(ctx,[tx,ty],[x,y],1-(p.life/1.35),1.1);
+   if(p.element==='magic')window.NightwatchFX?.bolt(ctx,[tx,ty],[x,y],1-(p.life/1.35),p.sourceType==='staff'&&s.wave===1&&!s.firstStaffHit?1.92:1.1);
    else{ctx.beginPath();ctx.lineCap='round';ctx.lineWidth=2;ctx.strokeStyle=p.color;ctx.moveTo(tx,ty);ctx.lineTo(x,y);ctx.stroke();}
   }
   for(const p of s.particles){const [x,y]=project(vec(gridX(p.x),.42,gridZ(p.y)));ctx.globalAlpha=clamp(p.life/p.total,0,1);ctx.fillStyle=p.color;if(p.text){ctx.font='bold 13px Georgia,serif';ctx.textAlign='center';ctx.fillText(p.text,x,y);}else{ctx.beginPath();ctx.arc(x,y,Math.max(1,p.size*.6),0,Math.PI*2);ctx.fill();}ctx.globalAlpha=1;}

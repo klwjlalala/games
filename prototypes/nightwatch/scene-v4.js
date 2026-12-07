@@ -412,7 +412,11 @@ function wallScene(s,game,t){
   const zz=mount?mount.z+(targetZ-mount.z)*k:z;
   const y=mount?(mount.h+(mount.magic?59:31))*(1-k)+23*k+Math.sin(Math.PI*k)*22:24;
   const at=P(xx,y,zz),trail=P(xx-dx/len*28,y+2,zz-dy/len*34);
-  if(p.element==='magic')window.NightwatchFX?.bolt(c,trail,at,k,1.15);
+  if(p.element==='magic'){
+   const introductory=p.sourceType==='staff'&&s.wave===1&&!s.firstStaffHit;
+   window.NightwatchFX?.bolt(c,trail,at,k,introductory?1.92:1.15);
+   if(introductory)glow(...at,13,'#9877f3');
+  }
   else{line([trail,at],p.color,2.3);glow(...at,8,p.color);ellipse(...at,2,2,'#fff1ce');}
  }
  if(s.phase==='prepare')view.guide(c,t);
