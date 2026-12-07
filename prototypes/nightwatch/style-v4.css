@@ -41,3 +41,16 @@ body[data-phase="battle"] .bag-hint,body[data-phase="battle"] .build-preview{vis
 body[data-phase="battle"] .dock .item-actions{visibility:hidden}
 body[data-phase="battle"] .arena-shell{border-color:#c5ac70}
 @media(max-width:740px){.field-order{top:5px;padding:4px 6px 6px}.field-order>strong{font-size:11px;margin-bottom:4px}.field-order button{min-height:32px}.field-order button b,.forecast b{font-size:12px}.field-order button span{font-size:9px}.forge-actions{flex-wrap:wrap}.forge-help{width:100%}}
+
+/* In-battle fact cards, not an ever-growing stream. */
+body[data-phase="battle"] .bag-hint,body[data-phase="battle"] .build-preview{display:none}
+.combat-feed{margin-top:13px;padding-top:12px;border-top:1px solid #ae9d715c;display:grid;gap:7px}
+.combat-feed h3{margin:0 0 1px;font:600 16px var(--serif);color:#eadab5}
+.combat-feed>div{padding:8px 9px;display:grid;gap:3px;border:1px solid #abc2a835;border-radius:5px;background:#102621a1}
+.combat-feed small{font-size:11px;color:#aebba6}
+.combat-feed b{font-size:13px;font-weight:600;line-height:1.35;color:#eadbb6}
+#strikeInfo{color:#d9dfff}
+#defenseInfo[data-level="near"],#defenseInfo[data-level="leak"]{color:#ffb697}
+#defenseInfo[data-level="block"]{color:#ffe59d}
+body[data-phase="battle"] .dock .item-actions{display:none}
+@media(max-width:740px){.combat-feed{margin-top:8px;padding-top:7px;grid-template-columns:1fr 1fr}.combat-feed h3{grid-column:1/-1}.combat-feed b{font-size:11px}}

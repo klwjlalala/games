@@ -181,9 +181,9 @@ function makeWave(wave){
 }
 function waveForecast(){const list=makeWave(s.wave),kinds=[...new Set(list.map(x=>x.type))];return kinds.map(k=>MONSTERS[k].icon+' '+MONSTERS[k].name).join('、')+(s.wave%5===0?' · ⚠ 首领波！':'')}
 function startWave(){if(s.phase!=='prepare')return;const b=calculate();if(!b.weapons.length){tip('先装一件可以攻击的装备（弓、法杖或合成武器）');return}
- s.waveQueue=makeWave(s.wave);s.spawnIndex=0;s.elapsed=0;s.monsters=[];s.shots=[];s.particles=[];s.bursts=[];s.notes=[];
+ s.waveQueue=makeWave(s.wave);s.spawnIndex=0;s.elapsed=0;s.monsters=[];s.shots=[];s.particles=[];s.bursts=[];s.notes=[];s.combatMarks=[];s.lastStrike=null;s.lastDefense=null;s._ratLeaks=[];
  s.turrets=b.weapons.map((w,i)=>({...w,lane:i%3,y:LANES[i%3]-(Math.floor(i/3)*17-8),cool:.22+i*.18,fireCount:0}));
- s.currentBuild=b;s.fieldOrder=null;s.fieldOpen=false;s.blocksLeft=0;s.phase='battle';gamePaused=false;speed=1;$('#pauseBtn').textContent='⏸ 暂停';$('#speedBtn').textContent='速度 ×1';toastBattle('第 '+s.wave+' 波来袭！防线自动开火');render();
+ s.currentBuild=b;s.picked=null;s.fieldOrder=null;s.fieldOpen=false;s.blocksLeft=0;s.phase='battle';gamePaused=false;speed=1;$('#pauseBtn').textContent='⏸ 暂停';$('#speedBtn').textContent='速度 ×1';toastBattle('第 '+s.wave+' 波来袭！防线自动开火');render();
 }
 function pause(){if(s.phase!=='battle')return;gamePaused=!gamePaused;$('#pauseBtn').textContent=gamePaused?'▶ 继续':'⏸ 暂停';$('#waveTag').textContent=gamePaused?'已暂停':'交战中'}
 function refreshFieldOrder(){
@@ -205,14 +205,19 @@ function spawnMonster(template){const d=MONSTERS[template.type],scale=1+(s.wave-
 function vfx(x,y,color,count=7,spread=100){for(let i=0;i<count;i++){const angle=Math.random()*TAU,vel=spread*(.3+Math.random());s.particles.push({x,y,vx:Math.cos(angle)*vel,vy:Math.sin(angle)*vel,life:.4+Math.random()*.45,total:.85,color,size:1.5+Math.random()*3})}}
 function floatText(x,y,message,color='#fdd8a1'){s.particles.push({x,y,life:.9,total:.9,color,text:message,vx:(Math.random()-.5)*12,vy:-38,size:14})}
 function takeHit(m,damage,element){if(!m||m.hp<=0)return;let value=damage;if(element==='physical')value=Math.max(1,damage-m.armor);if(m.type==='wisp'&&element==='physical')value=Math.max(1,Math.round(value*.5));
- m.hp-=value;m.hitPulse=.22;if(Math.random()<.34)floatText(m.x,m.y-20,Math.round(value),element==='magic'?'#a6cdfa':'#ffe0ac');
+ m.hp-=value;m.hitPulse=.22;
  if(m.hp<=0){killMonster(m);return}vfx(m.x,m.y,'#e9b6a5',3,52)
 }
 function killMonster(m){if(m._dead)return;m._dead=true;s.gold+=m.bounty;s.kills++;vfx(m.x,m.y,'#ffc67d',13,170);floatText(m.x,m.y-28,'+'+m.bounty+'G','#ffe69c');
  s.bursts.push({x:m.x,y:m.y,r:4,life:.35,max:.35,color:'#ffbf82'});}
 function projectileHit(p,m){if(!m||m._dead)return;let targets=[m];if(p.splash){for(const next of s.monsters)if(next!==m&&!next._dead&&Math.hypot(next.x-m.x,next.y-m.y)<p.splash)targets.push(next)}
  if(p.chain>1){const nearest=s.monsters.filter(z=>!z._dead&&!targets.includes(z)&&Math.hypot(z.x-m.x,z.y-m.y)<140).sort((a,b)=>Math.hypot(a.x-m.x,a.y-m.y)-Math.hypot(b.x-m.x,b.y-m.y)).slice(0,p.chain-1);targets.push(...nearest)}
- for(let i=0;i<targets.length;i++){const e=targets[i];takeHit(e,p.damage*(i===0?1:.62),p.element);
+ for(let i=0;i<targets.length;i++){const e=targets[i],before=e.hp;takeHit(e,p.damage*(i===0?1:.62),p.element);
+ const amount=Math.round((before-e.hp)*10)/10;
+ if(i===0&&amount>0){
+  const hit={kind:p.element==='magic'?'arcane':'physical',x:e.x,y:e.y,lane:e.lane,amount,killed:!!e._dead,source:ITEMS[p.sourceType]?.name??'防线',target:MONSTERS[e.type].name,life:.46,total:.46};
+  s.lastStrike=hit;keepCombatMark(hit);
+ }
  if(!e._dead){if(e.type!=='wisp'&&p.poison){e.poison=Math.max(e.poison,p.poison);e.poisonTime=4}
  if(p.burn){e.burn=Math.max(e.burn,p.burn);e.burnTime=3}
  if(p.slow){e.slow=Math.max(e.slow,p.slow);e.slowTime=2.7}}
@@ -221,10 +226,15 @@ function projectileHit(p,m){if(!m||m._dead)return;let targets=[m];if(p.splash){f
  vfx(m.x,m.y,p.element==='magic'?'#b2b4ff':'#ffbc78',8,115);
  s.bursts.push({x:m.x,y:m.y,r:22,life:.20,max:.20,color:p.element==='magic'?'#b8c0ff':'#ffe4a1'});
 }
+function keepCombatMark(mark){
+ const marks=s.combatMarks??=[];
+ if(marks.length>=12)marks.shift();
+ marks.push(mark);
+}
 function enemyTarget(weapon){return s.monsters.filter(m=>!m._dead&&m.hp>0&&m.x-GATE<=weapon.range).sort((a,b)=>a.x-b.x)[0]||null}
 function shoot(w,tgt){const originY=w.y,originX=186+(w.lane%3)*8;const magic=w.element==='magic';
  s.shots.push({sourceId:w.itemId,sourceType:w.type,originX,originY,x:originX,y:originY,target:tgt.id,targetX:tgt.x,targetY:tgt.y,life:1.35,vel:magic?900:1100,damage:w.damage*(s.fieldOrder==='charge'?1.3:1),element:w.element,burn:w.burn,poison:w.poison,slow:w.slow,splash:w.splash,chain:w.chain,color:w.slow?'#96e4ef':w.burn?'#ffb36d':magic?'#bba3ff':'#ffd59b',r:w.splash?7:4});
- w.fireCount++;s.bursts.push({x:originX,y:originY,r:16,life:.14,max:.14,color:magic?'#a59ff8':'#fff0b5'});
+ w.fireCount++;w.lastAim={x:tgt.x,y:tgt.y};s.bursts.push({x:originX,y:originY,r:16,life:.14,max:.14,color:magic?'#a59ff8':'#fff0b5'});
 }
 function updateBattle(dt){
  s.elapsed+=dt;const list=s.waveQueue;
@@ -243,9 +253,11 @@ function updateBattle(dt){
  if(boss&&boss!==m&&Math.hypot(boss.x-m.x,boss.y-m.y)<180)vel*=1.2;
  m.x-=vel*dt;
  if(m.x<=GATE){m._dead=true;const blocked=s.fieldOrder==='guard'&&s.blocksLeft>0;if(blocked){s.blocksLeft--;refreshFieldOrder();}
- let damage=blocked?0:Math.max(1,m.leak-s.currentBuild.guard);s.gate=Math.max(0,s.gate-damage);s.totalLeaks+=damage;s.gateFlash=blocked?0:.55;
- if(m.type==='rat')(s._ratLeaks??=[]).push({id:m.id,y:m.y});
- vfx(GATE,m.y,blocked?'#e6cc7e':'#ff9c89',14,175);floatText(GATE,m.y-34,blocked?'固守挡下':'城门 -'+damage,blocked?'#ffe1a0':'#ff9e9c');if(s.gate<=0){defeat();return}}
+ let damage=blocked?0:Math.max(1,m.leak-s.currentBuild.guard);const prevGate=s.gate;s.gate=Math.max(0,s.gate-damage);s.totalLeaks+=damage;s.gateFlash=blocked?0:.55;
+ const defense={kind:blocked?'block':'leak',x:GATE,y:m.y,lane:m.lane,amount:prevGate-s.gate,reduction:blocked?0:Math.max(0,m.leak-damage),target:MONSTERS[m.type].name,life:.75,total:.75};
+ s.lastDefense=defense;keepCombatMark(defense);
+ if(m.type==='rat')(s._ratLeaks??=[]).push({id:m.id,y:m.y,blocked});
+ vfx(GATE,m.y,blocked?'#e6cc7e':'#ff9c89',14,175);if(s.gate<=0){defeat();return}}
  }
  for(const w of s.turrets){w.cool-=dt;if(w.cool<=0){const tgt=enemyTarget(w);if(tgt){shoot(w,tgt);w.cool+=w.rate;w.cool=Math.max(.04,w.cool)}else w.cool=0}}
  for(const p of s.shots){p.life-=dt;const target=s.monsters.find(m=>m.id===p.target&&!m._dead);if(!target){p.life=0;continue}
@@ -264,7 +276,7 @@ function rewardChoices(){const r=rng(s.seed+s.wave*33227);const pool=[...BASIC];
 function render(){
  if(!s)return;
  const battle=s.phase==='battle',prep=s.phase==='prepare',build=calculate();
- document.body.dataset.phase=s.phase;refreshFieldOrder();
+ document.body.dataset.phase=s.phase;refreshFieldOrder();updateCombatReadout();
  $('#waveHeading').textContent='第 '+s.wave+' 波 · '+(s.wave%5===0?'首领降临':'黎明前');
  $('#waveTag').textContent=s.phase==='battle'?(gamePaused?'已暂停':'交战中'):s.phase==='reward'?'波次通过':s.phase==='gameover'?'防线失守':'准备中';
  $('#waveProgress').textContent=s.wave+' / ∞';

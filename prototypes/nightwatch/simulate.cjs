@@ -9,7 +9,7 @@ const canvas=element();canvas.getContext=()=>ctx;
 const els=new Map(),document={hidden:false,body:element(),createElement:()=>Object.assign(element(),{getContext:()=>ctx}),activeElement:{tagName:'BODY'},querySelector(x){if(x==='#battlefield')return canvas;if(!els.has(x))els.set(x,element());return els.get(x)},querySelectorAll(){return []},addEventListener(){}};
 const storage={m:new Map(),getItem(k){return this.m.get(k)||null},setItem(k,v){this.m.set(k,v)}};
 const g=new Function('document','window','localStorage','requestAnimationFrame','cancelAnimationFrame','setTimeout','clearTimeout','ResizeObserver',
- files.join('\n')+'\nwindow.__nightwatch.chooseFieldOrder=chooseFieldOrder;window.__nightwatch.testShot=shoot;return window.__nightwatch')(document,{},storage,()=>1,()=>{},()=>1,()=>{},class {observe(){}});
+ files.join('\n')+'\nwindow.__nightwatch.chooseFieldOrder=chooseFieldOrder;window.__nightwatch.testShot=shoot;window.__nightwatch.testImpact=projectileHit;return window.__nightwatch')(document,{},storage,()=>1,()=>{},()=>1,()=>{},class {observe(){}});
 const expect=(condition,msg)=>assert(condition,msg);
 expect(Object.keys(g.data.monsters).length===8,'8 monster types expected');
 expect(g.data.recipes.length===15,'15 crafting recipes expected');
@@ -76,4 +76,16 @@ const second=g.makeWave(2);
 expect(second.length===8&&second.filter(x=>x.type==='bat').length===4,'wave 2 mix incorrect');
 console.log('PASS: choice available after two scouts, +30% outgoing damage, exactly two blocked leaks, four bats in wave 2.');
 
+
+g.reset();g.startWave();g.step(.55);
+const sa=g.state, rat=sa.monsters[0], staff=sa.turrets.find(w=>w.type==='staff');
+g.testShot(staff,rat);const shot=sa.shots.at(-1);
+g.testImpact(shot,rat);
+expect(sa.lastStrike.source==='星火法杖'&&sa.lastStrike.amount===12&&sa.lastStrike.lane===rat.lane&&sa.lastStrike.kind==='arcane','attack readout must match real staff hit');
+expect(rat.hp===rat.maxHp-12&&staff.lastAim.y===rat.y&&sa.combatMarks.includes(sa.lastStrike),'hit damage, aim, and animation cue must agree');
+expect(guard.lastDefense.kind==='leak'&&guard.lastDefense.amount===1,'third leak must generate real gate-loss cue');
+const gd=applyField('guard');gd.turrets=[];gd.shots=[];gd.monsters[0].x=180;
+g.step(.002);
+expect(gd.lastDefense.kind==='block'&&gd.lastDefense.amount===0&&gd.gate===24,'blocked leak cue must not report damage');
+console.log('PASS: staff reports real lane and 12 damage, guard and leak report actual gate loss.');
 console.log('BOUNDARY: real browser visual checks and human replay desire require separate validation.');

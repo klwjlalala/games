@@ -79,7 +79,9 @@ function start(){
   // Existing shields still contribute global gate reduction, not a fabricated collision body.
   for(const it of equipped.filter(x=>['shield','bastion','citadel'].includes(x.type)))display.push({id:it.id,type:it.type,w:null,i:display.length,wall:true});
   for(const d of display){const key='g'+d.id;liveGunIds.add(key);let h=guns.get(key);if(h&&h.id!==d.type){disposeActor(guns,key);h=null;}if(!h)h=createActor(d.type,guns,key,'gun');
-   const row=d.i%3,col=Math.floor(d.i/3);h.root.position.set(.50+col,0,row-1);h.root.rotation.y=0;
+   const row=d.i%3,col=Math.floor(d.i/3);h.root.position.set(.50+col,0,row-1);
+   const aim=d.w?.lastAim;
+   h.root.rotation.y=aim?Math.atan2(h.root.position.z-gridZ(aim.y),Math.max(.08,gridX(aim.x)-h.root.position.x)):0;
    if(d.w&&d.w.fireCount!==undefined&&h.lastFire!==d.w.fireCount){if(h.lastFire>=0&&d.w.fireCount>h.lastFire)h.fire=t;h.lastFire=d.w.fireCount;}
    const f=t-h.fire,attacking=f>=0&&f<.28;const native=h.animation?.play(attacking?'attack':'idle');h.animation?.update(dt);
    h.motion.position.set(0,h.cfg.groundOffset,0);h.motion.rotation.set(0,0,0);h.motion.scale.set(1,1,1);
@@ -107,7 +109,7 @@ function start(){
   // A fatal leak ends the engine step before it removes the marked monster.
   for(const m of s.monsters){if(m.type==='rat'&&m._dead&&m.hp>0)continue;const key='e'+m.id;liveEnemies.add(key);let h=enemies.get(key);if(!h){h=createActor(m.type,enemies,key,'enemy');h.entity=m;h.lastHeal=m.healCd;h.hit=0;}
    h.entity=m;h.root.position.set(gridX(m.x),0,gridZ(m.y));h.root.rotation.y=Math.PI;
-   if((m.hitPulse||0)>(h.lastPulse||0)+.015)h.hit=.1;h.lastPulse=m.hitPulse||0;
+   if((m.hitPulse||0)>(h.lastPulse||0)+.015)h.hit=.16;h.lastPulse=m.hitPulse||0;
    h.hit=Math.max(0,h.hit-dt);h.flash(h.hit>0?1:0);
    if(m.type==='mage'&&m.healCd>h.lastHeal+.5)h.fire=t;h.lastHeal=m.healCd;
    const attack=t-h.fire<.45;const state=attack?'attack':'walk';const chosen=h.cfg.animations[state]?state:'idle';const native=chosen===state&&!!h.animation?.play(state);
@@ -115,7 +117,7 @@ function start(){
    h.animation?.update(dt);
    h.motion.position.set(0,h.cfg.groundOffset,0);h.motion.rotation.set(0,0,0);h.motion.scale.setScalar(1.14);
    if(!native){const q=t*(m.speed/TILE*5+3)+(m.bodyTime||0);h.motion.position.y+=Math.abs(Math.sin(q))*.035;h.motion.rotation.x=Math.sin(q)*.055;h.motion.rotation.z=Math.sin(q)*.035;if(attack)h.motion.position.x=.08*Math.sin(Math.PI*clamp((t-h.fire)/.45,0,1));}
-   if(h.hit>0)h.motion.position.z+=Math.sin(t*90)*.025;
+   if(h.hit>0){const recoil=h.hit/.16;h.motion.position.x-=.085*recoil;h.motion.rotation.z=.17*recoil;h.motion.scale.y*=1-.19*recoil;}
    syncDebug(key,h,'enemy',m.r*.5/TILE);
   }
   for(const [key,h] of enemies)if(!liveEnemies.has(key)){
@@ -138,6 +140,14 @@ function start(){
  function project(p){const q=p.clone().project(camera);return[(q.x*.5+.5)*WIDTH,(.5-q.y*.5)*HEIGHT];}
  function drawHud(s,t){
   ctx.clearRect(0,0,WIDTH,HEIGHT);
+  const world=(x,y,h)=>project(vec(gridX(x),h/65,gridZ(y)));
+  if(s.phase==='battle')window.NightwatchFX?.gate(ctx,s.monsters,world,GATE);
+  for(const h of guns.values()){
+   const age=t-h.fire;
+   if(age<0||age>.19||h.cfg.category!=='defenders')continue;
+   const [x,y]=project(h.motion.localToWorld(h.muzzle.clone()));
+   window.NightwatchFX?.flash(ctx,x,y,age/.19,h.id==='staff'||h.id==='storm');
+  }
   for(const h of enemies.values()){const m=h.entity;if(m.hp>=m.maxHp&&m.type!=='boss')continue;const [x,y]=project(h.root.position.clone().add(vec(0,h.height+h.cfg.groundOffset+.13,0))),w=m.type==='boss'?65:29;ctx.fillStyle='#1b302d';ctx.fillRect(x-w/2-1,y-1,w+2,6);ctx.fillStyle='#613c43';ctx.fillRect(x-w/2,y,w,4);ctx.fillStyle=m.type==='boss'?'#e5c17e':'#a9d391';ctx.fillRect(x-w/2,y,w*clamp(m.hp/m.maxHp,0,1),4);}
   for(const [p,h] of shots){
    const at=h.root.position,end=at.clone().add(vec(-1,0,0).applyQuaternion(h.root.quaternion).multiplyScalar(p.element==='magic'?.43:.31));
@@ -146,6 +156,7 @@ function start(){
   }
   for(const p of s.particles){const [x,y]=project(vec(gridX(p.x),.42,gridZ(p.y)));ctx.globalAlpha=clamp(p.life/p.total,0,1);ctx.fillStyle=p.color;if(p.text){ctx.font='bold 13px Georgia,serif';ctx.textAlign='center';ctx.fillText(p.text,x,y);}else{ctx.beginPath();ctx.arc(x,y,Math.max(1,p.size*.6),0,Math.PI*2);ctx.fill();}ctx.globalAlpha=1;}
   for(const b of s.bursts){const [x,y]=project(vec(gridX(b.x),.25,gridZ(b.y)));ctx.globalAlpha=clamp(b.life/b.max,0,1)*.7;ctx.strokeStyle=b.color;ctx.lineWidth=2.1;ctx.beginPath();ctx.ellipse(x,y,Math.max(2,b.r*.85),Math.max(1,b.r*.30),0,0,Math.PI*2);ctx.stroke();ctx.globalAlpha=1;}
+  window.NightwatchFX?.marks(ctx,s.combatMarks,world);
   if(s.phase==='prepare'){ctx.fillStyle='#f2dfb9';ctx.textAlign='center';ctx.font='600 23px Georgia,serif';ctx.fillText('THE LAST WATCH',WIDTH/2,48);ctx.font='10px Georgia,serif';ctx.fillText('THE KINGDOM SLEEPS. THE GATE REMAINS.',WIDTH/2,66);}
   if(s.phase==='battle'&&typeof gamePaused!=='undefined'&&gamePaused){ctx.fillStyle='#0b1b20a8';ctx.fillRect(0,0,WIDTH,HEIGHT);ctx.fillStyle='#e8d6b0';ctx.textAlign='center';ctx.font='600 34px Georgia,serif';ctx.fillText('PAUSED',WIDTH/2,HEIGHT/2);}
   if(s.gateFlash>0){ctx.fillStyle='rgba(207,81,67,'+Math.min(.16,s.gateFlash*.25)+')';ctx.fillRect(0,0,WIDTH,HEIGHT);}

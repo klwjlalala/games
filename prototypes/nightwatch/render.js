@@ -264,7 +264,20 @@ function drawScene(t){
  drawOverlayStatus(t);
  if(s.gateFlash>0){ctx.fillStyle='rgba(255,83,93,'+(s.gateFlash*.22)+')';ctx.fillRect(0,0,W,H)}
 }
+const combatLanes=['上路','中路','下路'];
+function updateCombatReadout(){
+ const hit=s.lastStrike,def=s.lastDefense;
+ const near=def?.life>.3?null:s.monsters.filter(m=>!m._dead&&m.x>GATE&&m.x<GATE+138).sort((a,b)=>a.x-b.x)[0];
+ const offense=hit?hit.source+' '+(hit.killed?'击倒':'命中')+hit.target+' · '+combatLanes[hit.lane]+' · −'+hit.amount:'等待武器开火';
+ const defense=near?combatLanes[near.lane]+'：'+MONSTERS[near.type].name+'逼近城门':def?(def.kind==='block'?'固守挡下'+combatLanes[def.lane]+'漏怪 · 城门未扣血':combatLanes[def.lane]+'漏怪 · 城门 −'+def.amount+(def.reduction?'（守备抵消 '+def.reduction+'）':'')):'城门安全 · 暂无贴近的敌人';
+ const a=$('#strikeInfo'),b=$('#defenseInfo'),c=$('#combatFeed');
+ if(a.textContent!==offense)a.textContent=offense;
+ if(b.textContent!==defense)b.textContent=defense;
+ b.dataset.level=near?'near':def?.kind??'safe';
+ c.hidden=s.phase!=='battle';
+}
 function updateVisuals(dt){
+ if(s.combatMarks){for(const hit of s.combatMarks)hit.life-=dt;s.combatMarks=s.combatMarks.filter(hit=>hit.life>0);}
  s.gateFlash=Math.max(0,s.gateFlash-dt);for(const m of s.monsters)m.hitPulse=Math.max(0,(m.hitPulse||0)-dt*2.8);
  for(const p of s.particles){p.life-=dt;p.x+=p.vx*dt;p.y+=p.vy*dt;if(!p.text)p.vy+=90*dt}
  s.particles=s.particles.filter(p=>p.life>0);
@@ -280,7 +293,7 @@ function requestLoop(){
    for(let i=0;i<slices;i++){if(s.phase!=='battle')break;updateBattle(step)}
   }
   updateVisuals(dt);drawScene(visualTime);
-  hudTick+=dt;if(hudTick>.16&&s.phase==='battle'){hudTick=0;
+  hudTick+=dt;if(hudTick>.16&&s.phase==='battle'){hudTick=0;updateCombatReadout();
    $('#gateLabel').textContent=s.gate+' / '+s.maxGate;$('#goldLabel').textContent=s.gold;
    $('#gateFill').style.width=(s.gate/s.maxGate*100)+'%';
    $('#dangerNote').textContent='已出场 '+s.spawnIndex+'/'+s.waveQueue.length+' · 剩余敌人 '+s.monsters.length+' · 击杀 '+s.kills;
