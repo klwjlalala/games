@@ -233,7 +233,7 @@ function projectileHit(p,m){if(!m||m._dead)return;let targets=[m];if(p.splash){f
  for(let i=0;i<targets.length;i++){const e=targets[i],before=e.hp;takeHit(e,p.damage*(i===0?1:.62),p.element);
  const amount=Math.round((before-e.hp)*10)/10;
  if(i===0&&amount>0){
-  const hit={kind:p.element==='magic'?'arcane':'physical',x:e.x,y:e.y,lane:e.lane,amount,killed:!!e._dead,targetId:e.id,sourceId:p.sourceId,source:ITEMS[p.sourceType]?.name??'防线',target:MONSTERS[e.type].name,life:.46,total:.46};
+  const hit={kind:p.element==='magic'?'arcane':'physical',x:e.x,y:e.y,lane:e.lane,amount,killed:!!e._dead,targetId:e.id,targetType:e.type,sourceId:p.sourceId,source:ITEMS[p.sourceType]?.name??'防线',target:MONSTERS[e.type].name,life:.46,total:.46};
   s.lastStrike=hit;keepCombatMark(hit);
  }
  if(!e._dead){if(e.type!=='wisp'&&p.poison){e.poison=Math.max(e.poison,p.poison);e.poisonTime=4}

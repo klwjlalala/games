@@ -2,7 +2,7 @@
 export function buildRampart(T,slots){
  const root=new T.Group();root.name='EasternCurtainWall';
  let seed=72391; const rng=()=>((seed=(1664525*seed+1013904223)>>>0)/4294967296);
- const palette=[0x80857c,0x6d786d,0x8c8a78,0x7b8175,0x92917f,0x657267];
+ const palette=[0xacafa8,0x979f99,0xb4b0a2,0xa7a99c,0xbab6aa,0x9baba2];
  const dark=new T.MeshStandardMaterial({color:0x353e3b,roughness:.99});
  const iron=new T.MeshStandardMaterial({color:0x413a32,roughness:.66,metalness:.5});
  const brass=new T.MeshStandardMaterial({color:0xa58b53,roughness:.58,metalness:.36});
@@ -14,7 +14,20 @@ export function buildRampart(T,slots){
   for(let i=0;i<280;i++){let x=rng()*192,y=rng()*192;ctx.fillStyle=i%2?'#524f3e2e':'#eee7cd22';ctx.fillRect(x,y,1+rng()*10,.6+rng()*2);}
  }
  const map=ctx?new T.CanvasTexture(c):null;if(map){map.colorSpace=T.SRGBColorSpace;map.anisotropy=4;map.wrapS=map.wrapT=T.RepeatWrapping;map.repeat.set(1.75,1.75);}
- const stone=new T.MeshStandardMaterial({color:0xffffff,map,bumpMap:map,bumpScale:.035,roughness:.97});
+ const stone=new T.MeshStandardMaterial({color:0xffffff,map,bumpMap:map,bumpScale:.027,roughness:.92});
+ // The high-detail diffuse map is optional; keep the procedural texture on load failure.
+ if(typeof Image!=='undefined'){
+  const tex=new T.TextureLoader();
+  tex.load('./assets/scenery/fort-limestone.webp',detail=>{
+   detail.colorSpace=T.SRGBColorSpace;detail.anisotropy=6;
+   detail.wrapS=detail.wrapT=T.RepeatWrapping;
+   detail.repeat.set(1.33,1.33);stone.map=detail;stone.needsUpdate=true;
+  },undefined,()=>{});
+  tex.load('./assets/scenery/fort-limestone-normal.webp',normal=>{
+   normal.anisotropy=6;normal.wrapS=normal.wrapT=T.RepeatWrapping;normal.repeat.set(1.33,1.33);
+   stone.bumpMap=null;stone.normalMap=normal;stone.normalScale.set(.53,.53);stone.needsUpdate=true;
+  },undefined,()=>{});
+ }
  const blockFace=new T.Shape();
  blockFace.moveTo(-.46,-.46);blockFace.lineTo(.46,-.46);blockFace.lineTo(.46,.46);blockFace.lineTo(-.46,.46);blockFace.closePath();
  const unit=new T.ExtrudeGeometry(blockFace,{depth:.92,steps:1,bevelEnabled:true,bevelSize:.04,bevelThickness:.04,bevelSegments:1,curveSegments:1});unit.center();

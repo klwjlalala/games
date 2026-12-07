@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import {AssetManager,ASSETS_CONFIG} from './AssetManager.js';
-import {buildRampart} from './wall-model.js?v=11';
+import {buildRampart} from './wall-model.js?v=15';
 
 const TILE=65,GATE=181,LANE0=209,WIDTH=1080,HEIGHT=480;
 const vec=(x=0,y=0,z=0)=>new THREE.Vector3(x,y,z);

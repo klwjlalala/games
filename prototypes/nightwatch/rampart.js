@@ -8,7 +8,8 @@
   {id:'arcane',name:'东垛 · 奥术台',x:-.68,y:1.57,z:2.38}
  ];
  const eye={x:-2.76,y:2.73,z:0};
- let selected=null,last=0,drawer=false,keyState='';
+ let selected=null,last=0,drawer=false,keyState='',walkDistance=0,walkPulse=0;
+ const reduced=window.matchMedia('(prefers-reduced-motion: reduce)');
  const stats=()=>window.__nightwatch;
  const inWall=()=>window.NightwatchView?.active()==='wall';
  const isPrep=()=>stats()?.state.phase==='prepare';
@@ -37,7 +38,16 @@
    return {...m,x:m.x-n*.58,z:m.z+(n%2?.28:0),y:m.y+n*.02};
   });
  }
- function step(dx,dz){if(!inWall()||drawer)return;eye.x=limit(eye.x+dx,-3.69,-1.74);eye.z=limit(eye.z+dz,-3.48,3.48);window.NightwatchAudio?.step(performance.now()/1000);refresh();}
+ function step(dx,dz){
+  if(!inWall()||drawer)return;
+  const x=limit(eye.x+dx,-3.69,-1.74),z=limit(eye.z+dz,-3.48,3.48);
+  const moved=Math.hypot(x-eye.x,z-eye.z);eye.x=x;eye.z=z;
+  if(moved>.0001){
+   walkDistance+=moved;walkPulse=1;
+   window.NightwatchAudio?.step(performance.now()/1000);
+  }
+  refresh();
+ }
  function message(t){by('wallMessage').textContent=t;}
  function arm(id){
   if(!isPrep())return;
@@ -107,6 +117,8 @@
    const n=Math.hypot(x,z),yaw=window.NightwatchView.yaw();
    if(n){const v=2.55*delta/n;step((Math.cos(yaw)*x-Math.sin(yaw)*z)*v,(Math.sin(yaw)*x+Math.cos(yaw)*z)*v);}
   }
+  walkPulse=Math.max(0,walkPulse-delta*4.6);
+  eye.y=2.73+(reduced.matches?0:Math.sin(walkDistance*10.9)*.027*walkPulse);
   refresh();
  }
  window.addEventListener('blur',()=>keys.clear());
@@ -124,5 +136,5 @@
  const moves={left:[0,-.42],right:[0,.42],forward:[.36,0],back:[-.36,0]};
  for(const b of document.querySelectorAll('[data-walk]'))b.onclick=()=>step(...moves[b.dataset.walk]);
  by('bagToggle').onclick=()=>openBag();by('closeBag').onclick=()=>openBag(false);by('stationAction').onclick=use;
- window.NightwatchRampart={eye,slots,near,target,at,mount,mountAll,tick,refresh,reset(){eye.x=-2.76;eye.z=0;selected=null;keys.clear();keyState='';}};
+ window.NightwatchRampart={eye,slots,near,target,at,mount,mountAll,tick,refresh,reset(){eye.x=-2.76;eye.y=2.73;eye.z=0;walkDistance=0;walkPulse=0;selected=null;keys.clear();keyState='';}};
 })();

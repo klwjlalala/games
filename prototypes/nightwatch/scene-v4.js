@@ -1,11 +1,33 @@
 /* V4: low-poly miniature battlefield. World-space mesh geometry, orthographic camera, face lighting. */
 (()=>{'use strict';
-const canvas=document.querySelector('#battlefield'),c=canvas.getContext('2d'),W=1080,H=480,PI=Math.PI,TAU=PI*2;
+const canvas=document.querySelector('#battlefield'),W=1080,H=480,PI=Math.PI,TAU=PI*2;
+let c=canvas.getContext('2d');
+const wallLayer=Object.assign(document.createElement('canvas'),{width:W,height:H});
+const wallCtx=wallLayer.getContext('2d');let lastWall='';
 const view=window.NightwatchView;let wall=false,frame=null,masonry=false;
 const matte=new Image();matte.src='./assets/scenery/moonlit-pass.webp';
+const quarry=new Image();quarry.src='./assets/scenery/fort-limestone.webp';
 const silhouettes=Object.fromEntries(Object.entries({"staff":[114,260,5],"rat":[240,183,3]}).map(([kind,[w,h,n]])=>{
  const im=new Image();im.src='./assets/scenery/'+kind+'-turntable.webp';return [kind,{im,w,h,n}];
 }));
+const ratClips=Object.fromEntries(Object.entries({"walk":[106,86,7],"death":[106,86,6]}).map(([name,[w,h,n]])=>{
+ const im=new Image();im.src='./assets/scenery/rat-'+name+'.webp';return [name,{im,w,h,n}];
+}));
+const reducedMotion=window.matchMedia('(prefers-reduced-motion: reduce)');
+function animatedRat(name,x,z,angle,k,opacity=1,hit=0){
+ const sp=ratClips[name];if(!sp.im.complete||!sp.im.naturalWidth)return false;
+ const ground=toView([x,0,z]),head=toView([x,45,z]);
+ if(ground[2]<.15||head[2]<.15)return true;
+ const [px,py]=view.perspective(ground),[,cap]=view.perspective(head);
+ const height=Math.min(260,Math.max(3,py-cap)),width=height*sp.w/sp.h;
+ if(px+width/2<0||px-width/2>W)return true;
+ const row=angle<-.30?0:angle>.30?2:1;
+ const frame=reducedMotion.matches?(name==='death'?sp.n-1:0):Math.min(sp.n-1,Math.max(0,Math.floor(k*sp.n)));
+ c.save();c.globalAlpha=opacity;c.translate(px,py);
+ if(hit>.005)c.rotate(hit*.09);
+ c.drawImage(sp.im,frame*sp.w,row*sp.h,sp.w,sp.h,-width/2,-height,width,height);
+ c.restore();return true;
+}
 function renderModelFrame(kind,worldX,baseY,worldZ,topY,angle,{bob=0,roll=0}={}){
  const sprite=silhouettes[kind];if(!sprite?.im.complete||!sprite.im.naturalWidth)return false;
  const ground=toView([worldX,baseY,worldZ]),head=toView([worldX,topY,worldZ]);
@@ -29,7 +51,7 @@ function clip(vertices){
  const result=[];
  for(let i=0,j=vertices.length-1;i<vertices.length;j=i++){
   const a=vertices[j],b=vertices[i],nearA=a[2]>=NEAR,nearB=b[2]>=NEAR;
-  if(nearA!==nearB){const t=(NEAR-a[2])/(b[2]-a[2]);result.push([a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,NEAR]);}
+  if(nearA!==nearB){const t=(NEAR-a[2])/(b[2]-a[2]);result.push(a.map((value,j)=>j===2?NEAR:value+(b[j]-value)*t));}
   if(nearB)result.push(b);
  }
  return result;
@@ -44,23 +66,51 @@ function mesh(v,fs,color,two=false){
   const facing=dot(n,eye?sub(eye,mid):camera);if(facing<-.01&&!two)continue;if(two&&facing<0)n=mul(n,-1);
   let k=.32+Math.max(0,dot(n,light))*.75+Math.max(0,n[1])*.12;
   if(wall){
-   const clipped=clip(vs.map(toView));if(clipped.length<3)continue;
-   const d=toView(mid)[2];
+   const d=toView(mid)[2],points=vs.map(toView);
+   const drawTexture=masonry&&vs.length<=4&&d<6.3&&quarry.complete&&quarry.naturalWidth;
+   if(drawTexture){
+    const axes=[0,1,2].sort((a,b)=>Math.abs(n[a])-Math.abs(n[b])).slice(0,2);
+    const vary=(.5+.5*Math.sin(center[0]*.687+center[1]*.552+center[2]*.939)),crop=.64+vary*.34;
+    const flip=(Math.floor(vary*31)%2)?1:-1;
+    for(let i=0;i<2;i++){
+     const values=vs.map(a=>a[axes[i]]),lo=Math.min(...values),span=Math.max(.001,Math.max(...values)-lo);
+     for(let j=0;j<vs.length;j++){const u=(values[j]-lo)/span;points[j].push(((i===0&&flip<0?1-u:u)*crop+(1-crop)*vary)*quarry.naturalWidth);}
+    }
+   }
+   const clipped=clip(points);if(clipped.length<3)continue;
    if(mid[0]>-63&&mid[0]<158&&mid[1]>90){
     const lampZ=[-167,2,246,415].reduce((best,z)=>Math.abs(z-mid[2])<Math.abs(best-mid[2])?z:best,2);
     k+=.30/(1+((mid[0]-116)/66)**2+((mid[1]-151)/52)**2+((mid[2]-lampZ)/49)**2);
    }
-   faces.push({v:clipped.map(view.perspective),d:-d,color:shade(color,k),stone:masonry});
+   const screen=clipped.map(view.perspective);
+   if(screen.every(v=>v[0]<0)||screen.every(v=>v[0]>W)||screen.every(v=>v[1]<0)||screen.every(v=>v[1]>H))continue;
+   faces.push({v:screen,uv:drawTexture?clipped.map(v=>v.slice(3)):null,d:-d,color:shade(color,k),stone:masonry});
   }else faces.push({v:vs.map(a=>P(...a)),d:dot(mid,camera),color:shade(color,k)});
  }
 }
 let grainPattern=null;
+// Texture coordinates are fixed to faces, not to the screen. Clip UVs along with near-plane geometry.
+function fillStone(f){
+ const uv=f.uv;if(!uv)return false;
+ c.save();c.globalCompositeOperation='overlay';c.globalAlpha=.82;c.imageSmoothingEnabled=true;
+ for(let i=1;i<f.v.length-1;i++){
+  const [u,v]=uv[0],[u1,v1]=uv[i],[u2,v2]=uv[i+1],[x,y]=f.v[0],[x1,y1]=f.v[i],[x2,y2]=f.v[i+1];
+  const du=u1-u,dv=v1-v,eu=u2-u,ev=v2-v,det=du*ev-eu*dv;
+  if(Math.abs(det)<.001)continue;
+  const a=((x1-x)*ev-(x2-x)*dv)/det,b=((y1-y)*ev-(y2-y)*dv)/det;
+  const d=((x2-x)*du-(x1-x)*eu)/det,e=((y2-y)*du-(y1-y)*eu)/det;
+  const shape=new Path2D();shape.moveTo(x,y);shape.lineTo(x1,y1);shape.lineTo(x2,y2);shape.closePath();c.save();c.clip(shape);
+  c.transform(a,b,d,e,x-a*u-d*v,y-b*u-e*v);c.drawImage(quarry,0,0);c.restore();
+ }
+ c.restore();return true;
+}
 function flush(){
  faces.sort((a,b)=>a.d-b.d);
  for(const f of faces){
   c.beginPath();c.moveTo(...f.v[0]);for(let i=1;i<f.v.length;i++)c.lineTo(...f.v[i]);c.closePath();
   c.fillStyle=f.color;c.fill();
-  if(f.stone){
+  if(f.stone&&fillStone(f)){c.strokeStyle='#17202c78';c.lineWidth=.75;c.stroke();}
+  else if(f.stone){
    if(!grainPattern){
     const tile=document.createElement('canvas');tile.width=144;tile.height=144;
     const tc=tile.getContext('2d'),rand=seed(927);
@@ -74,6 +124,15 @@ function flush(){
   }else{c.strokeStyle=f.color;c.lineWidth=.7;c.stroke();}
  }
  faces.length=0;
+}
+function stoneBlock(x,y,z,w,h,d,col){
+ const m=Math.min(w,h,d)*.22,vs=[],fs=[];
+ for(const [inset,yy] of [[m,y],[0,y+m],[0,y+h-m],[m,y+h]]){
+  for(const [a,b] of [[-1,-1],[1,-1],[1,1],[-1,1]])vs.push([x+a*(w/2-inset),yy,z+b*(d/2-inset)]);
+ }
+ fs.push([0,1,2,3],[12,15,14,13]);
+ for(let i=0;i<3;i++)for(let j=0;j<4;j++)fs.push([i*4+j,i*4+(j+1)%4,(i+1)*4+(j+1)%4,(i+1)*4+j]);
+ mesh(vs,fs,col);
 }
 function box(x,y,z,a,b,d,col){const v=[[x-a/2,y,z-d/2],[x+a/2,y,z-d/2],[x+a/2,y,z+d/2],[x-a/2,y,z+d/2],[x-a/2,y+b,z-d/2],[x+a/2,y+b,z-d/2],[x+a/2,y+b,z+d/2],[x-a/2,y+b,z+d/2]];mesh(v,[[0,1,2,3],[4,7,6,5],[0,4,5,1],[1,5,6,2],[2,6,7,3],[3,7,4,0]],col)}
 function tube(a,b,r1,r2,col,n=7){const axis=norm(sub(b,a)),u=norm(cross(axis,Math.abs(axis[1])>.85?[1,0,0]:[0,1,0])),v=norm(cross(axis,u)),verts=[];for(let j=0;j<2;j++)for(let i=0;i<n;i++){const q=i*TAU/n;verts.push(add(j?b:a,add(mul(u,Math.cos(q)*(j?r2:r1)),mul(v,Math.sin(q)*(j?r2:r1)))))}const fs=[Array.from({length:n},(_,i)=>i),Array.from({length:n},(_,i)=>i+n)];for(let i=0;i<n;i++)fs.push([i,(i+1)%n,(i+1)%n+n,i+n]);mesh(verts,fs,col)}
@@ -115,7 +174,8 @@ function monster(m,t){const x=m.x+7*Math.min(1,(m.hitPulse||0)/.22),z=Z(m.y),pha
  if(wall&&m.type==='rat'){
   const hit=Math.max(0,Math.min(1,(m.hitPulse||0)/.22));
   const oceanSide=(view.eye.z-(z-124)/80)/Math.max(2,(x-181)/65-view.eye.x),bounce=Math.abs(Math.sin(phase))*2.4;
-  if(renderModelFrame('rat',x,0,z,43,oceanSide*3,{bob:-bounce,roll:Math.sin(phase)*.048+.085*hit})){
+  const gait=(((1240-m.x)/50+(m.bodyTime||0)*.083)%1+1)%1;
+  if(animatedRat('walk',x,z,oceanSide,gait,1,hit)||renderModelFrame('rat',x,0,z,43,oceanSide*3,{bob:-bounce,roll:Math.sin(phase)*.048+.085*hit})){
    const q=P(x,50,z),life=m.hp/m.maxHp;
    if(life<1&&q[0]>10&&q[0]<W-10){
     c.fillStyle='#182833';c.fillRect(q[0]-9,q[1]-1,18,2.8);c.fillStyle='#e3be85';c.fillRect(q[0]-8,q[1],16*life,1.5);
@@ -205,11 +265,22 @@ function wallScene(s,game,t){
   c.save();c.globalAlpha=.45;c.translate(j,y);c.scale(1,.12);glow(0,0,195,'#93bed2');c.restore();
  }
  crowded=s.monsters.length>18;
+ for(const f of s.combatMarks??[]){
+  if(!f.killed||f.targetType!=='rat')continue;
+  const z=Z(f.y),side=(view.eye.z-(z-124)/80)/Math.max(2,(f.x-181)/65-view.eye.x);
+  const progress=Math.max(0,1-f.life/f.total),opacity=progress<.74?1:Math.max(0,1-(progress-.74)/.26);
+  animatedRat('death',f.x+progress*18,z,side,Math.min(1,progress*1.4),opacity);
+ }
  s.monsters.slice().sort((a,b)=>b.x-a.x).forEach(m=>monster(m,t));
  // Near architecture shares the rampart's walkable footprint with WebGL.
- const WB=(x,y,z,w,h,d,color)=>box(181+65*x,65*y,124+80*z,w*65,h*65,d*80,color);
+ const WB=(x,y,z,w,h,d,color)=>(masonry?stoneBlock:box)(181+65*x,65*y,124+80*z,w*65,h*65,d*80,color);
+ // The stone doesn't animate; keep translucent combat, fog and flames on independent passes.
+ const cameraKey=[view.eye.x,view.eye.y,view.eye.z,view.yaw(),view.pitch,quarry.complete?quarry.naturalWidth:0].join('|');
+ if(cameraKey!==lastWall){
+  const live=c;c=wallCtx;c.clearRect(0,0,W,H);
+  try{
  WB(-2.10,0,0,3.32,1.487,9.15,'#434944');flush();masonry=true;
- const stones=['#767974','#77766d','#666b66','#918779','#6e716b','#838079'];
+ const stones=['#797a74','#7a766e','#6a6c6c','#878176','#707271','#827d74'];
  for(let r=0;r<7;r++)for(let i=-9;i<=9;i++){
   const z=i*.50+(r%2?.24:0),x=-3.55+r*.46;if(Math.abs(z)>4.58)continue;
   WB(x,1.49,z,.44,.076+(i+r+9)%3*.006,.472,stones[(i+9+r*5)%6]);
@@ -217,23 +288,19 @@ function wallScene(s,game,t){
  for(let i=-9;i<=9;i++){
   const z=i*.48;
   WB(-.47,1.52,z,.37,.20,.46,stones[(i+9)%6]);
-  WB(-.47,1.72,z,.42,.062,.476,'#9b9076');
+  WB(-.47,1.72,z,.42,.062,.476,'#817e70');
   if(i%2===0&&Math.abs(z)>.50){
    WB(-.48,1.782,z,.348,.128,.347,stones[(i+9)%6]);
    WB(-.48,1.91,z,.34,.113,.335,'#707670');
-   WB(-.48,2.023,z,.401,.085,.387,'#a39a84');
+   WB(-.48,2.023,z,.401,.085,.387,'#8b8778');
   }
  }
  for(const side of [-1,1]){
   for(let i=0;i<5;i++){
    WB(-.58-i*.66,1.54,side*4.37,.63,.40,.40,stones[i]);
-   WB(-.58-i*.66,1.94,side*4.37,.67,.095,.43,'#a89d84');
+   WB(-.58-i*.66,1.94,side*4.37,.67,.095,.43,'#938d7f');
   }
   WB(-1.12,1.55,side*3.9,.085,1.40,.085,'#6d5b45');
-  const z=side*3.9,f=(i)=>Math.sin(t*1.8+i*.65+side)*.09;
-  const top=[-1.12,2.92,z-.33],bot=[-1.12,2.92,z+.33];
-  worldPoly([top,bot,[-1.12+f(1),2.09,z+.32],[-1.12+f(2),1.93,z],[-1.12+f(3),2.12,z-.33]],'#753743');
-  worldPoly([[-1.126,2.69,z],[-1.126,2.54,z+.109],[-1.126,2.39,z],[-1.126,2.54,z-.109]],'#c9a566');
  }
  flush();masonry=false;
  // Twin masonry watch turrets frame the view when the player patrols to either end.
@@ -253,9 +320,22 @@ function wallScene(s,game,t){
   }
  }
  flush();masonry=false;
+   lastWall=cameraKey;
+  }finally{masonry=false;faces.length=0;c=live;}
+ }
+ c.drawImage(wallLayer,0,0);
+ for(const side of [-1,1]){
+  const z=side*3.9,f=(i)=>Math.sin(t*1.8+i*.65+side)*.09;
+  const top=[-1.12,2.92,z-.33],bot=[-1.12,2.92,z+.33];
+  worldPoly([top,bot,[-1.12+f(1),2.09,z+.32],[-1.12+f(2),1.93,z],[-1.12+f(3),2.12,z-.33]],'#753743');
+  worldPoly([[-1.126,2.69,z],[-1.126,2.54,z+.109],[-1.126,2.39,z],[-1.126,2.54,z-.109]],'#c9a566');
+ }
  const lamps=[];
  for(const z of [-3.64,-1.53,1.53,3.64]){
   WB(-.98,1.54,z,.105,.73,.11,'#4f4741');
+  const tx=181-.98*65,tz=124+80*z;
+  for(const height of [104,116,133,144])tube([tx,height,tz],[tx,height+2.3,tz],4.4,4.8,'#776044',8);
+  tube([tx,152,tz],[tx,153.4,tz],8.4,8.8,'#b09e7d',10);
   const mid=181-.98*65,cz=124+z*80;
   tube([mid,147,cz],[mid,154,cz],5.4,8.1,'#897253',8);
   tube([mid,154,cz],[mid,157,cz],8.1,8.8,'#b09a6e',8);
@@ -316,9 +396,9 @@ function wallScene(s,game,t){
  }
  for(const w of s.items.filter(it=>it.x!==null&&['shield','bastion','citadel'].includes(it.type)).slice(0,3)){
   const pad=ramp?.mount(w.type,w.id%3)??view.mount(w.id%3,true),x=181+pad.x*65,z=124+pad.z*80,h=pad.y*65;
-  const q=[[-15,43],[15,43],[17,36],[15,17],[9,8],[0,3],[-9,8],[-15,17],[-17,36]];
+  const q=[[-15,41],[0,47],[15,41],[17,36],[15,17],[9,8],[0,3],[-9,8],[-15,17],[-17,36]];
   const shape=(dx,k,col)=>mesh(q.map(([zz,yy])=>[x+dx,h+25+(yy-25)*k,z+zz*k]),[q.map((_,i)=>i)],col,true);
-  box(x,h+4,z,13,28,11,'#51483a');shape(-4,1,'#9d8b6c');shape(-4.9,.86,'#584a3b');
+  box(x,h+4,z,13,28,11,'#51483a');shape(-4,1,'#ad9c78');shape(-4.9,.89,'#3b4650');shape(-5.05,.78,'#584637');
   shape(-5.5,.61,'#724f42');
   ell(x-6,h+27,z,2.7,5.2,4.8,'#c3ac84',7,4);
   for(const side of [-1,1])tube([x-5,h+12,z+side*6],[x-5,h+39,z+side*8],1.4,1.4,'#b09874',5);
