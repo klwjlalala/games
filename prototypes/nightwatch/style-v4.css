@@ -54,3 +54,15 @@ body[data-phase="battle"] .bag-hint,body[data-phase="battle"] .build-preview{dis
 #defenseInfo[data-level="block"]{color:#ffe59d}
 body[data-phase="battle"] .dock .item-actions{display:none}
 @media(max-width:740px){.combat-feed{margin-top:8px;padding-top:7px;grid-template-columns:1fr 1fr}.combat-feed h3{grid-column:1/-1}.combat-feed b{font-size:11px}}
+
+/* First-person wall station. The battlefield stays the main viewport. */
+.view-bar{display:flex;align-items:center;gap:5px;flex-wrap:wrap;padding:6px 10px;background:#172a25;border-bottom:1px solid #a89a6955}
+.view-bar button{font:inherit;font-size:12px;padding:5px 9px;border:1px solid #8f967066;background:#263c32;color:#d7ddbf;border-radius:4px;cursor:pointer}
+.view-bar button[aria-pressed="true"]{background:#644e2f;border-color:#c6ad71;color:#fff0c9}
+.view-bar button:focus-visible{outline:2px solid #ffdf94;outline-offset:1px}
+.view-bar button:disabled{opacity:.4;cursor:default}
+#viewEngine{font-size:10px;color:#c5cbb4;margin-left:4px}
+#wallLook{display:flex;gap:4px;margin-left:auto}
+body[data-view="wall"] .arena-inner{background:#0a1420}
+body[data-view="wall"] .field-order{top:8px}
+@media(max-width:430px){.view-bar{padding:4px 6px;gap:3px}.view-bar button{padding:4px 5px;font-size:10px}#viewEngine{font-size:9px;margin:0}#wallLook{gap:2px}}

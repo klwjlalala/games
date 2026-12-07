@@ -292,6 +292,7 @@ function requestLoop(){
    const elapsed=dt*speed,slices=Math.max(1,Math.ceil(elapsed/.024)),step=elapsed/slices;
    for(let i=0;i<slices;i++){if(s.phase!=='battle')break;updateBattle(step)}
   }
+  window.NightwatchView?.sync(s.phase,window.__nightwatch.renderMode);
   updateVisuals(dt);drawScene(visualTime);
   hudTick+=dt;if(hudTick>.16&&s.phase==='battle'){hudTick=0;updateCombatReadout();
    $('#gateLabel').textContent=s.gate+' / '+s.maxGate;$('#goldLabel').textContent=s.gold;

@@ -1,10 +1,11 @@
 /* V4: low-poly miniature battlefield. World-space mesh geometry, orthographic camera, face lighting. */
 (()=>{'use strict';
 const canvas=document.querySelector('#battlefield'),c=canvas.getContext('2d'),W=1080,H=480,PI=Math.PI,TAU=PI*2;
-const P=(x,y,z)=>[38+x*.89-(z-130)*.25,216+x*.018+z*.69-y*.91];
+const view=window.NightwatchView;let wall=false;
+const P=(x,y,z)=>wall?view.project((x-181)/65,y/65,(z-124)/80):[38+x*.89-(z-130)*.25,216+x*.018+z*.69-y*.91];
 const Z=y=>44+(y-209)*1.23;
 const add=(a,b)=>a.map((v,i)=>v+b[i]),sub=(a,b)=>a.map((v,i)=>v-b[i]),mul=(a,k)=>a.map(v=>v*k),dot=(a,b)=>a.reduce((v,x,i)=>v+x*b[i],0),cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],norm=a=>mul(a,1/(Math.hypot(...a)||1));
-const camera=norm([.28,.76,1]),light=norm([.65,1,.65]);let faces=[],ground=null,crowded=false;
+const overview=norm([.28,.76,1]),light=norm([.65,1,.65]);let camera=overview;let faces=[],ground=null,crowded=false;
 const shades=new Map();function shade(color,k){let key=color+Math.round(k*20);if(shades.has(key))return shades.get(key);const n=parseInt(color.slice(1),16),a=[n>>16&255,n>>8&255,n&255].map(v=>Math.round(Math.min(255,v*k)));const v='rgb('+a.join(',')+')';shades.set(key,v);return v}
 function mesh(v,fs,color,two=false){const center=mul(v.reduce((a,b)=>add(a,b),[0,0,0]),1/v.length);for(const f of fs){const vs=f.map(i=>v[i]),mid=mul(vs.reduce((a,b)=>add(a,b),[0,0,0]),1/vs.length);let n=norm(cross(sub(vs[1],vs[0]),sub(vs[2],vs[0])));if(dot(n,sub(mid,center))<0)n=mul(n,-1);let view=dot(n,camera);if(view<-.01&&!two)continue;if(two&&view<0)n=mul(n,-1);const k=.32+Math.max(0,dot(n,light))*.75+Math.max(0,n[1])*.12;faces.push({v:vs.map(a=>P(...a)),d:dot(mid,camera),color:shade(color,k)})}}
 function flush(){faces.sort((a,b)=>a.d-b.d);for(const f of faces){c.beginPath();c.moveTo(...f.v[0]);for(let i=1;i<f.v.length;i++)c.lineTo(...f.v[i]);c.closePath();c.fillStyle=f.color;c.fill();c.strokeStyle=f.color;c.lineWidth=.7;c.stroke()}faces.length=0}
@@ -58,7 +59,82 @@ function monster(m,t){const x=m.x+7*Math.min(1,(m.hitPulse||0)/.22),z=Z(m.y),pha
  flush();const top=P(x,(m.type==='boss'?100:m.type==='mage'?73:m.type==='bat'||m.type==='wisp'?74:m.type==='brute'?75:50)*k,z),w=m.type==='boss'?76:36,ratio=Math.max(0,Math.min(1,m.hp/m.maxHp));if(m.hitPulse>0)glow(...P(x,20,z),31,'#f5d5a3');if(m.burnTime>0)glow(...P(x,10,z),19,'#f0a161');if(m.slowTime>0)line([P(x-14,0,z),P(x,1,z+12),P(x+14,0,z)],'#9fdcdf',2);if(m.poisonTime>0)ellipse(...P(x,1,z),20,8,'#a9c68048');c.fillStyle='#102322';c.fillRect(top[0]-w/2-1,top[1]-1,w+2,6);c.fillStyle='#583c3d';c.fillRect(top[0]-w/2,top[1],w,4);c.fillStyle=m.type==='boss'?'#e5b97c':'#c0d4a2';c.fillRect(top[0]-w/2,top[1],w*ratio,4)
 }
 function turret(w,i,t){const z=Z(w.y??[209,274,337][i%3]),x=180+i%3*9,magic=w.element==='magic',col=magic?'#aa9dd3':w.burn?'#efae74':w.slow?'#91d3d6':'#d9c398';box(x,0,z,35,7,28,'#586c61');tube([x,7,z],[x,22,z],14,11,'#79877b',8);if(magic){tube([x,21,z],[x,35,z],10,6,'#8c8a9b',7);ell(x,40,z,8,13,8,col,7,4)}else{box(x,22,z,34,9,11,'#ad9064');tube([x+4,27,z-15],[x+4,27,z+15],2.4,2.4,'#c1aa7c',6);tube([x-10,28,z],[x+25,28,z],3.8,2.5,'#d0bf9c',6)}flush();const p=P(x+19,31,z);glow(...p,10+(w.cool>w.rate-.2?9:0),col)}
-function paint(t){const game=window.__nightwatch;if(!game)return;const s=game.state;if(!s)return;if(!ground){const tmp=document.createElement('canvas');tmp.width=W;tmp.height=H;landscape();tmp.getContext('2d').drawImage(canvas,0,0,W,H);ground=tmp}c.clearRect(0,0,W,H);c.drawImage(ground,0,0);for(let j=0;j<3;j++){const x=(t*8+j*360)%(W+240)-120,y=220+j*68;const f=c.createRadialGradient(x,y,0,x,y,190);f.addColorStop(0,'#d4dfc218');f.addColorStop(1,'#d4dfc200');c.fillStyle=f;c.fillRect(x-190,y-27,380,54)}const guns=s.phase==='battle'?s.turrets:game.build().weapons;guns.forEach((w,i)=>turret(w,i,t));crowded=s.monsters.length>18;s.monsters.slice().sort((a,b)=>(Z(a.y)-Z(b.y))*camera[2]+(a.x-b.x)*camera[0]).forEach(m=>monster(m,t));for(const p of s.shots){const a=P(p.x,24,Z(p.y)),b=P(p.targetX??p.x+1,24,Z(p.targetY??p.y)),dx=b[0]-a[0],dy=b[1]-a[1],d=Math.hypot(dx,dy)||1;line([[a[0]-dx/d*34,a[1]-dy/d*34],a],p.color,3);glow(...a,p.element==='magic'?20:12,p.color);ellipse(...a,3.2,3.2,'#ffefd3')}for(const b of s.bursts){let a=P(b.x,8,Z(b.y)),k=b.life/b.max;c.globalAlpha=k*.8;c.strokeStyle=b.color;c.lineWidth=2.2;c.beginPath();c.ellipse(...a,Math.max(2,b.r*(1.2-k*.2)),Math.max(1,b.r*.38),0,0,TAU);c.stroke();c.globalAlpha=1}for(const p of s.particles){const a=P(p.x,25,Z(p.y));c.globalAlpha=Math.max(0,p.life/p.total);if(p.text){c.font='bold 12px Georgia,serif';c.textAlign='center';c.fillStyle=p.color;c.fillText(p.text,...a)}else ellipse(...a,p.size*.6,p.size*.6,p.color);c.globalAlpha=1}window.NightwatchFX?.marks(c,s.combatMarks,(x,y,h)=>P(x,h,Z(y)));
+function wallScene(s,game,t){
+ const V=(x,y,z)=>P(181+x*65,y*65,124+z*80);
+ const sky=c.createLinearGradient(0,0,0,H);
+ sky.addColorStop(0,'#0e1a31');sky.addColorStop(.50,'#4c6771');sky.addColorStop(1,'#172c2d');
+ c.fillStyle=sky;c.fillRect(0,0,W,H);
+ const shift=Math.tan(view.yaw())*440,moon=750-shift;
+ glow(moon,83,125,'#dfc69c');ellipse(moon,83,29,29,'#e6d1a7');
+ const rnd=seed(71);
+ for(let i=0;i<48;i++)ellipse(rnd()*W,rnd()*130,.7,.7,'#dfdbb49b');
+ for(let k=0;k<3;k++){
+  const pts=Array.from({length:18},(_,i)=>[i*85-180-shift*.55,148+k*24-(Math.sin(i*1.19+k)*20+rnd()*48)]);
+  poly([...pts,[W+210,270],[-260,270]],['#3d5869','#324d54','#243d42'][k]);
+ }
+ poly([V(-.22,0,-7),V(30,0,-7),V(30,0,7),V(-.22,0,7)],'#304943');
+ for(let row=-1;row<=1;row++){
+  const q=[V(0,0,row-.36),V(28,0,row-.36),V(28,0,row+.36),V(0,0,row+.36)];
+  poly(q,['#777966','#666c5b','#777966'][row+1]);
+  line([q[0],q[1]],'#a0a18892',1);line([q[2],q[3]],'#b3ad8d65',1);
+ }
+ for(let i=0;i<20;i++){
+  const x=4+i*1.08,z=(i%2?1:-1)*(2.4+rnd()*1.6),y=.48+rnd()*.6;
+  const foot=V(x,0,z),tip=V(x,y,z);
+  poly([tip,[foot[0]-8,foot[1]],[foot[0]+8,foot[1]]],'#1d3938');
+ }
+ crowded=s.monsters.length>18;
+ s.monsters.slice().sort((a,b)=>b.x-a.x).forEach(m=>monster(m,t));
+ // Stone walkway and near parapet. Keep the middle gap low, where the player looks out.
+ box(73,0,124,133,100,600,'#53655d');box(148,98,124,24,15,606,'#a19577');
+ for(let i=0;i<12;i++){
+  const z=-166+i*52;if(i%3!==2&&Math.abs(z-124)>28)box(148,113,z,20,18,26,'#889080');
+ }
+ for(const z of [-96,335]){
+  box(145,103,z,15,50,14,'#5e6252');ell(149,155,z,6,10+Math.sin(t*9)*2,6,'#ffcc7e',6,3);
+ }
+ flush();
+ const weapons=s.phase==='battle'||s.phase==='reward'?s.turrets:game.build().weapons;
+ const mounts=new Map();
+ for(let i=0;i<weapons.length;i++){
+  const w=weapons[i],pad=view.mount(i),x=181+pad.x*65,z=124+pad.z*80,h=pad.y*65,magic=w.element==='magic';
+  mounts.set(w.itemId,{x,h,z,magic});
+  box(x,h-1,z,44,8,42,'#8c8d73');
+  if(magic){
+   const focus= view.charge(w,s),lift=focus*6;
+   tube([x,h+7,z],[x,h+43+lift,z],12,7,'#889895',8);
+   tube([x,h+39+lift,z],[x,h+57+lift,z],9,7,'#c3ac82',7);
+   ell(x+3,h+58+lift,z,8+focus*3,12+focus*3,8,'#8b86ed',7,4);flush();
+   const at=P(x+3,h+58+lift,z);glow(...at,16+focus*22,'#9b9eff');
+   if(w.fireCount>0&&w.cool>w.rate-.14)window.NightwatchFX?.flash(c,...at,(w.rate-w.cool)/.14,true);
+  }else{
+   tube([x,h+6,z],[x,h+26,z],11,8,'#657868',7);
+   box(x,h+26,z,32,7,8,'#bb9a69');
+   tube([x+2,h+29,z-18],[x+2,h+29,z+18],3,3,'#dbc299',6);
+   tube([x-3,h+31,z],[x+24,h+31,z],3,2,'#d9c799',6);flush();
+  }
+ }
+ for(const w of s.items.filter(it=>it.x!==null&&['shield','bastion','citadel'].includes(it.type)).slice(0,3)){
+  const pad=view.mount(w.id%3,true),x=181+pad.x*65,z=124+pad.z*80,h=pad.y*65;
+  box(x,h+5,z,8,37,28,'#988362');box(x+2,h+18,z,5,13,12,'#ccba8f');
+ }
+ flush();
+ for(const p of s.shots){
+  const mount=mounts.get(p.sourceId),z=Z(p.y),targetZ=Z(p.targetY),dx=p.targetX-p.x,dy=p.targetY-p.y,len=Math.hypot(dx,dy)||1;
+  const span=Math.hypot(p.targetX-p.originX,p.targetY-p.originY)||1;
+  const k=Math.max(0,Math.min(1,1-len/span));
+  const xx=mount?mount.x+(p.targetX-mount.x)*k:p.x;
+  const zz=mount?mount.z+(targetZ-mount.z)*k:z;
+  const y=mount?(mount.h+(mount.magic?58:31))*(1-k)+23*k+Math.sin(Math.PI*k)*22:24;
+  const at=P(xx,y,zz),trail=P(xx-dx/len*28,y+2,zz-dy/len*34);
+  line([trail,at],p.color,3.1);glow(...at,p.element==='magic'?15:9,p.color);ellipse(...at,2.8,2.8,'#fff1ce');
+ }
+ window.NightwatchFX?.marks(c,s.combatMarks,(x,y,h)=>P(x,h,Z(y)));
+ if(s.phase==='battle')window.NightwatchFX?.gate(c,s.monsters,(x,y,h)=>P(x,h,Z(y)),181);
+ if(s.gateFlash>0){c.fillStyle='rgba(214,92,75,'+(s.gateFlash*.34)+')';c.fillRect(0,0,W,H);}
+ if(s.phase==='battle'&&gamePaused){c.fillStyle='#101d22a0';c.fillRect(0,0,W,H);c.fillStyle='#efdfb9';c.font='600 25px system-ui';c.textAlign='center';c.fillText('战斗已暂停',W/2,H/2);}
+}
+function paint(t){const game=window.__nightwatch;if(!game)return;const s=game.state;if(!s)return;wall=view?.active()==='wall';camera=wall?norm([-1,.12,-Math.sin(view.yaw())]):overview;if(wall){wallScene(s,game,t);return;}if(!ground){const tmp=document.createElement('canvas');tmp.width=W;tmp.height=H;landscape();tmp.getContext('2d').drawImage(canvas,0,0,W,H);ground=tmp}c.clearRect(0,0,W,H);c.drawImage(ground,0,0);for(let j=0;j<3;j++){const x=(t*8+j*360)%(W+240)-120,y=220+j*68;const f=c.createRadialGradient(x,y,0,x,y,190);f.addColorStop(0,'#d4dfc218');f.addColorStop(1,'#d4dfc200');c.fillStyle=f;c.fillRect(x-190,y-27,380,54)}const guns=s.phase==='battle'?s.turrets:game.build().weapons;guns.forEach((w,i)=>turret(w,i,t));crowded=s.monsters.length>18;s.monsters.slice().sort((a,b)=>(Z(a.y)-Z(b.y))*camera[2]+(a.x-b.x)*camera[0]).forEach(m=>monster(m,t));for(const p of s.shots){const a=P(p.x,24,Z(p.y)),b=P(p.targetX??p.x+1,24,Z(p.targetY??p.y)),dx=b[0]-a[0],dy=b[1]-a[1],d=Math.hypot(dx,dy)||1;line([[a[0]-dx/d*34,a[1]-dy/d*34],a],p.color,3);glow(...a,p.element==='magic'?20:12,p.color);ellipse(...a,3.2,3.2,'#ffefd3')}for(const b of s.bursts){let a=P(b.x,8,Z(b.y)),k=b.life/b.max;c.globalAlpha=k*.8;c.strokeStyle=b.color;c.lineWidth=2.2;c.beginPath();c.ellipse(...a,Math.max(2,b.r*(1.2-k*.2)),Math.max(1,b.r*.38),0,0,TAU);c.stroke();c.globalAlpha=1}for(const p of s.particles){const a=P(p.x,25,Z(p.y));c.globalAlpha=Math.max(0,p.life/p.total);if(p.text){c.font='bold 12px Georgia,serif';c.textAlign='center';c.fillStyle=p.color;c.fillText(p.text,...a)}else ellipse(...a,p.size*.6,p.size*.6,p.color);c.globalAlpha=1}window.NightwatchFX?.marks(c,s.combatMarks,(x,y,h)=>P(x,h,Z(y)));
  if(s.phase==='battle')window.NightwatchFX?.gate(c,s.monsters,(x,y,h)=>P(x,h,Z(y)),181);
  for(let i=0;i<20;i++){const x=(i*119.7+t*5)%W,y=180+(i*31)%263+Math.sin(t+i)*6;ellipse(x,y,.8,.8,'#f5dba68a')}
  if(s.phase==='prepare'){c.textAlign='center';c.fillStyle='#f1dcb3';c.shadowColor='#132a26';c.shadowBlur=12;c.font='600 28px Georgia,serif';c.fillText('THE LAST WATCH',544,70);c.font='10px Georgia,serif';c.fillStyle='#d0bd99';c.fillText('THE KINGDOM SLEEPS. THE GATE REMAINS.',544,91);c.shadowBlur=0;line([[434,100],[654,100]],'#d6be8666')}

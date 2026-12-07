@@ -19,8 +19,10 @@ function start(){
  renderer.domElement.className='nw-webgl';renderer.domElement.setAttribute('aria-hidden','true');
  parent.insertBefore(renderer.domElement,overlay);overlay.classList.add('nw-overlay');
  const scene=new THREE.Scene();scene.background=new THREE.Color(0x263d43);scene.fog=new THREE.Fog(0x263d43,18,34);
- const camera=new THREE.OrthographicCamera(-8.4,8.4,3.733,-3.733,.1,100);
- camera.position.set(6.25,12,15);camera.lookAt(6.25,.25,0);
+ const topCamera=new THREE.OrthographicCamera(-8.4,8.4,3.733,-3.733,.1,100);
+ topCamera.position.set(6.25,12,15);topCamera.lookAt(6.25,.25,0);
+ const view=window.NightwatchView,wallCamera=new THREE.PerspectiveCamera(view?.fov??48,WIDTH/HEIGHT,.13,90);
+ let camera=topCamera,wallView=false,lookAngle=0;
  const hemi=new THREE.HemisphereLight(0xd6e7ff,0x48543d,2.1);scene.add(hemi);
  const sun=new THREE.DirectionalLight(0xffdfb8,2.8);sun.position.set(-3,11,7);sun.target.position.set(5,0,0);sun.castShadow=true;
  sun.shadow.mapSize.set(2048,2048);sun.shadow.camera.left=-12;sun.shadow.camera.right=12;sun.shadow.camera.top=9;sun.shadow.camera.bottom=-9;sun.shadow.camera.near=.5;sun.shadow.camera.far=32;sun.shadow.bias=-.0002;sun.shadow.normalBias=.035;sun.shadow.radius=3;scene.add(sun,sun.target);
@@ -39,6 +41,54 @@ function start(){
  place('castle_wall',-1.63,-1.56,0,1.2);place('castle_wall',-1.63,1.56,0,1.2);
  place('torch',-.60,-1.78,0,1);place('torch',-.60,1.78,0,1);
  place('banner',-1.32,-1.24,0,1.1);
+ const classicFort=decor.slice();
+ const wallStage=new THREE.Group();scene.add(wallStage);for(const h of classicFort)h.root.visible=false;
+ const ash=new THREE.MeshStandardMaterial({color:0x788178,roughness:.95});
+ const dark=new THREE.MeshStandardMaterial({color:0x3b5050,roughness:.94});
+ const coping=new THREE.MeshStandardMaterial({color:0xb9ad90,roughness:1});
+ const seam=new THREE.MeshStandardMaterial({color:0x5d6965,roughness:1});
+ function slab(x,y,z,w,h,d,material=ash){
+  const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),material);
+  m.position.set(x,y+h/2,z);m.castShadow=m.receiveShadow=true;wallStage.add(m);return m;
+ }
+ slab(-1.70,0,0,2.45,1.48,7.65,dark);
+ slab(-1.73,1.46,0,2.53,.11,7.7,ash);
+ slab(-.48,1.48,0,.24,.24,7.65,ash);
+ slab(-.46,1.72,0,.29,.065,7.71,coping);
+ // Gate is on the front of the same wall in both views; cosmetic, not a new collision shape.
+ const doorShape=new THREE.Shape();
+ doorShape.moveTo(-.65,0);doorShape.lineTo(.65,0);doorShape.lineTo(.65,.57);
+ doorShape.absarc(0,.57,.65,0,Math.PI,false);doorShape.closePath();
+ const door=new THREE.Mesh(new THREE.ShapeGeometry(doorShape,16),new THREE.MeshStandardMaterial({color:0x503e32,roughness:1}));
+ door.rotation.y=Math.PI/2;door.position.set(-.465,0,0);wallStage.add(door);
+ for(const z of [-.7,.7])slab(-.40,0,z,.18,.67,.15,coping);
+ for(let i=0;i<=8;i++){
+  const a=Math.PI*i/8,b=slab(-.39,.57+.71*Math.sin(a),.71*Math.cos(a),.19,.11,.14,coping);b.rotation.x=a;
+ }
+ for(const y of [.26,.54])slab(-.45,y,0,.04,.037,1.25,seam);
+ for(let i=0;i<12;i++){
+  const z=-3.65+i*.66;
+  slab(-1.68,1.571,z,2.36,.012,.018,seam);
+  if(i%3!==2&&Math.abs(z)>.35)slab(-.46,1.785,z,.30,.31,.28,ash);
+ }
+ for(const z of [-1.45,1.33,2.24])slab(-.65,1.56,z,.98,.09,.89,coping);
+ for(const z of [-3.02,3.05]){
+  slab(-.49,1.56,z,.23,.72,.24,dark);slab(-.48,2.22,z,.31,.15,.31,coping);
+  const torch=new THREE.PointLight(0xffb162,5,5,2);torch.position.set(-.42,2.48,z);wallStage.add(torch);
+  const flame=new THREE.Mesh(new THREE.OctahedronGeometry(.13),new THREE.MeshBasicMaterial({color:0xffbd64}));
+  flame.scale.y=1.6;flame.position.copy(torch.position);wallStage.add(flame);
+ }
+ const chargeGeo=new THREE.OctahedronGeometry(.092);
+ const chargeMat=new THREE.MeshBasicMaterial({color:0xa8c2ff,transparent:true,opacity:.76,depthWrite:false});
+ function selectCamera(dt){
+  wallView=view?.active()==='wall';camera=wallView?wallCamera:topCamera;
+  if(wallView){
+   const target=view.yaw();lookAngle=lerp(lookAngle,target,Math.min(1,dt*9));
+   const {x,y,z}=view.eye;wallCamera.position.set(x,y,z);
+   wallCamera.lookAt(x+Math.cos(lookAngle)*8,y+Math.tan(view.pitch)*8,z+Math.sin(lookAngle)*8);
+  }else lookAngle=0;
+  camera.updateMatrixWorld(true);
+ }
  place('ruins',11.8,-4.2,.4,1);place('mountain',9,-7.8,0,1.6);place('mountain',2,-8.5,.7,1.5);
  for(let i=0;i<12;i++){const x=-.4+i*1.24,z=-2.8-(i%3)*.42;place(i%4===0?'dead_tree':i%2?'pine_tree_a':'pine_tree_b',x,z,i*1.7,.87+(i%3)*.16);}
  for(let i=0;i<10;i++){const x=-.5+i*1.42,z=2.3+(i%2)*.55;place(i%3===0?'rock_a':i%3===1?'bush':'rock_b',x,z,i*2.1,.85);place('grass_clump',x+.36,z-.23,i*.9);}
@@ -70,7 +120,7 @@ function start(){
  let lastState=null,lastT=null,sceneFailed=false,frameMs=16.67;
  const shotType=p=>p.sourceType==='apocalypse'?'meteor':p.sourceType==='thunderfire'||p.sourceType==='storm'?'thunder_orb':p.poison?'poison_orb':p.slow?'ice_shard':p.burn?'fire_bolt':p.element==='magic'?'arcane_orb':p.sourceType==='repeater'?'bolt':'arrow';
  function createActor(type,map,key,kind){const h=assets.create(type);scene.add(h.root);h.kind=kind;h.lastFire=-1;h.lastPulse=0;h.spawned=true;map.set(key,h);return h;}
- function disposeActor(map,key){const h=map.get(key);h?.dispose();map.delete(key);clearDebug(key);}
+ function disposeActor(map,key){const h=map.get(key);h?.chargeOrb?.removeFromParent();h?.dispose();map.delete(key);clearDebug(key);}
  function resetActors(){for(const [k] of guns)disposeActor(guns,k);for(const [k] of enemies)disposeActor(enemies,k);for(const h of shots.values())h.dispose();shots.clear();for(const h of dying)h.dispose();dying.length=0;for(const h of coins)h.dispose();coins.length=0;for(const h of biting)h.dispose();biting.length=0;}
  function actors(s,t,dt){
   const equipped=s.items.filter(x=>x.x!==null);
@@ -79,14 +129,27 @@ function start(){
   // Existing shields still contribute global gate reduction, not a fabricated collision body.
   for(const it of equipped.filter(x=>['shield','bastion','citadel'].includes(x.type)))display.push({id:it.id,type:it.type,w:null,i:display.length,wall:true});
   for(const d of display){const key='g'+d.id;liveGunIds.add(key);let h=guns.get(key);if(h&&h.id!==d.type){disposeActor(guns,key);h=null;}if(!h)h=createActor(d.type,guns,key,'gun');
-   const row=d.i%3,col=Math.floor(d.i/3);h.root.position.set(.50+col,0,row-1);
+   const row=d.i%3,col=Math.floor(d.i/3),pad=view?.mount(d.i,d.wall)??{x:.50+col,y:0,z:row-1};
+   h.root.position.set(pad.x,pad.y,pad.z);
+   h.root.scale.setScalar(view&&d.wall ? .79 : 1);
    const aim=d.w?.lastAim;
    h.root.rotation.y=aim?Math.atan2(h.root.position.z-gridZ(aim.y),Math.max(.08,gridX(aim.x)-h.root.position.x)):0;
    if(d.w&&d.w.fireCount!==undefined&&h.lastFire!==d.w.fireCount){if(h.lastFire>=0&&d.w.fireCount>h.lastFire)h.fire=t;h.lastFire=d.w.fireCount;}
    const f=t-h.fire,attacking=f>=0&&f<.28;const native=h.animation?.play(attacking?'attack':'idle');h.animation?.update(dt);
    h.motion.position.set(0,h.cfg.groundOffset,0);h.motion.rotation.set(0,0,0);h.motion.scale.set(1,1,1);
-   if(!native){const breathe=1+.016*Math.sin(t*2.7+d.i);h.motion.scale.set(1,breathe,1);
+   if(!native){const breathe=1+.016*Math.sin(t*2.7+d.i),charge=view?.charge(d.w,s)??0;
+    h.motion.scale.set(1,breathe+charge*.065,1);
+    h.motion.rotation.z=-charge*.11;
     if(attacking){const k=f/.28,burst=Math.sin(k*Math.PI);h.motion.position.x=.095*burst-.025*Math.sin(k*2*Math.PI);h.motion.scale.set(1+.045*burst,1-.10*burst,1+.025*burst);}}
+   const charge=view?.charge(d.w,s)??0;
+   if(charge>0||h.chargeOrb){
+    if(!h.chargeOrb){h.chargeOrb=new THREE.Mesh(chargeGeo,chargeMat);scene.add(h.chargeOrb);}
+    h.chargeOrb.visible=charge>.05&&h.loaded;
+    if(h.chargeOrb.visible){
+     h.chargeOrb.position.copy(h.motion.localToWorld(h.muzzle.clone()));
+     h.chargeOrb.rotation.y=t*5;h.chargeOrb.scale.setScalar(.40+charge*1.80);
+    }
+   }
    syncDebug(key,h,'gun');
   }
   for(const [key] of guns)if(!liveGunIds.has(key))disposeActor(guns,key);
@@ -132,7 +195,7 @@ function start(){
    const target=enemies.get('e'+p.target),dest=target?target.root.position.clone().add(vec(0,target.cfg.groundOffset+target.height*.52,0)):vec(gridX(p.targetX),.35,gridZ(p.targetY));
    const dx=p.targetX-(p.originX??p.x),dy=p.targetY-(p.originY??p.y),len=Math.hypot(dx,dy)||1;
    const k=clamp(1-Math.hypot(p.targetX-p.x,p.targetY-p.y)/len,0,1);h.root.position.copy(h.launch).lerp(dest,k);
-   h.root.position.y+=Math.sin(k*Math.PI)*.055;
+   h.root.position.y+=Math.sin(k*Math.PI)*(view ? .31 : .055);
    const direction=dest.sub(h.root.position);if(direction.lengthSq()>1e-8)h.root.quaternion.setFromUnitVectors(vec(1,0,0),direction.normalize());
   }
   for(const [p,h] of shots)if(!liveShots.has(p)){h.dispose();shots.delete(p);}
@@ -165,7 +228,7 @@ function start(){
  renderer.domElement.addEventListener('webglcontextlost',e=>{e.preventDefault();fallback('WebGL context lost');});
  function paint(t){if(sceneFailed)return;try{const s=game.state;if(!s)return;if(lastState!==s){resetActors();lastState=s;lastT=t;}
    const elapsed=lastT==null?.016:clamp(t-lastT,0,.06);lastT=t;const paused=s.phase==='battle'&&typeof gamePaused!=='undefined'&&gamePaused;const dt=paused?0:elapsed;frameMs=lerp(frameMs,Math.max(1,elapsed*1000),.05);
-   actors(s,t,dt);renderer.render(scene,camera);drawHud(s,t);
+   selectCamera(elapsed);actors(s,t,dt);renderer.render(scene,camera);drawHud(s,t);
    if(debugGroup.visible){const status=Object.values(assets.status);debugPanel.textContent='F2  ASSETS / V4 LOGIC\n'+Math.round(1000/frameMs)+' fps | '+renderer.info.render.calls+' draws\n'+status.filter(x=>x.state==='loaded').length+' / '+Object.keys(ASSETS_CONFIG).length+' loaded\n'+status.filter(x=>x.state==='fallback').length+' fallback\nCyan: model bounds | red: muzzle\nYellow: legacy hit radius | blue: +X facing';}
   }catch(e){fallback(e);}}
  game.renderMode='three';game.assets={status:assets.status,errors:assets.errors,preload:()=>assets.preloadAll(),config:ASSETS_CONFIG,debug:()=>debugGroup.visible,
