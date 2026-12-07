@@ -1,15 +1,15 @@
 'use strict';
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
 const files=['engine.js','render.js'].map(name=>fs.readFileSync(path.join(__dirname,name),'utf8'));
-const element=()=>({style:{},innerHTML:'',textContent:'',classList:{add(){},remove(){},toggle(){}},setAttribute(){},addEventListener(){},querySelectorAll(){return []}});
+const element=()=>({style:{},dataset:{},focus(){},replaceChildren(){},append(){},innerHTML:'',textContent:'',classList:{add(){},remove(){},toggle(){}},setAttribute(){},addEventListener(){},querySelectorAll(){return []}});
 let drawCalls=0;const ctx=new Proxy({createLinearGradient(){return{addColorStop(){}}},createRadialGradient(){return{addColorStop(){}}}},{
  get(t,k){return k in t?t[k]:()=>{drawCalls++}},set(t,k,v){t[k]=v;return true}
 });
 const canvas=element();canvas.getContext=()=>ctx;
-const els=new Map(),document={hidden:false,activeElement:{tagName:'BODY'},querySelector(x){if(x==='#battlefield')return canvas;if(!els.has(x))els.set(x,element());return els.get(x)},querySelectorAll(){return []},addEventListener(){}};
+const els=new Map(),document={hidden:false,body:element(),createElement:()=>Object.assign(element(),{getContext:()=>ctx}),activeElement:{tagName:'BODY'},querySelector(x){if(x==='#battlefield')return canvas;if(!els.has(x))els.set(x,element());return els.get(x)},querySelectorAll(){return []},addEventListener(){}};
 const storage={m:new Map(),getItem(k){return this.m.get(k)||null},setItem(k,v){this.m.set(k,v)}};
-const g=new Function('document','window','localStorage','requestAnimationFrame','cancelAnimationFrame','setTimeout','clearTimeout',
- files.join('\n')+'\nreturn window.__nightwatch')(document,{},storage,()=>1,()=>{},()=>1,()=>{});
+const g=new Function('document','window','localStorage','requestAnimationFrame','cancelAnimationFrame','setTimeout','clearTimeout','ResizeObserver',
+ files.join('\n')+'\nwindow.__nightwatch.chooseFieldOrder=chooseFieldOrder;window.__nightwatch.testShot=shoot;return window.__nightwatch')(document,{},storage,()=>1,()=>{},()=>1,()=>{},class {observe(){}});
 const expect=(condition,msg)=>assert(condition,msg);
 expect(Object.keys(g.data.monsters).length===8,'8 monster types expected');
 expect(g.data.recipes.length===15,'15 crafting recipes expected');
@@ -53,4 +53,27 @@ for(let seed=1;seed<=10;seed++){base+=play(seed*719+33,false);active+=play(seed*
 expect(active>base+10,'reward equipment must meaningfully extend survival');
 console.log('PASS: '+recipePass+' synthesized recipes; coin safety; animated field; reward & codex; boss scheduling; turret attacks.');
 console.log('BALANCE: baseline average '+(base/10).toFixed(1)+' waves; actively adding weapons '+(active/10).toFixed(1)+' waves over 10 seeds.');
+
+function applyField(order){
+ g.reset();g.startWave();g.step(1.71);
+ const s=g.state;
+ expect(s.fieldOpen&&s.spawnIndex===2,'command should open after the two scouts');
+ g.chooseFieldOrder(order);
+ return s;
+}
+const charge=applyField('charge');
+g.chooseFieldOrder('guard');
+expect(charge.fieldOrder==='charge'&&charge.blocksLeft===0,'only one command per wave');
+g.testShot(charge.turrets[0],charge.monsters[0]);
+assert.equal(charge.shots.at(-1).damage,charge.turrets[0].damage*1.3);
+const guard=applyField('guard');
+guard.turrets=[];guard.shots=[];guard.monsters.forEach(m=>m.x=180);
+g.step(.002);
+expect(guard.gate===24&&guard.blocksLeft===0,'two leaks must be blocked');
+g.step(2);guard.monsters[0].x=180;g.step(.002);
+expect(guard.gate===23&&guard.totalLeaks===1,'third leak must deal normal damage');
+const second=g.makeWave(2);
+expect(second.length===8&&second.filter(x=>x.type==='bat').length===4,'wave 2 mix incorrect');
+console.log('PASS: choice available after two scouts, +30% outgoing damage, exactly two blocked leaks, four bats in wave 2.');
+
 console.log('BOUNDARY: real browser visual checks and human replay desire require separate validation.');

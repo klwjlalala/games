@@ -112,18 +112,19 @@ function equipped(){return s.items.filter(x=>x.x!==null)};
 function gridMap(){const m=new Map();for(const it of equipped()){const r=rect(it);for(let y=r.y;y<r.y+r.h;y++)for(let x=r.x;x<r.x+r.w;x++)m.set(x+','+y,it)}return m}
 function fits(it,x,y){const wh=size(it),map=gridMap();if(x<0||y<0||x+wh.w>5||y+wh.h>4)return false;for(let yy=y;yy<y+wh.h;yy++)for(let xx=x;xx<x+wh.w;xx++){const occupant=map.get(xx+','+yy);if(occupant&&occupant.id!==it.id)return false}return true}
 function calculate(){
- const eq=equipped(),weapons=[];let guard=0,regen=0,activeCount=0;
+ const eq=equipped(),weapons=[],linksByItem=[];let guard=0,regen=0,activeCount=0;
  for(const it of eq){const d=ITEMS[it.type];if(d.kind==='wall'){guard+=d.guard||0;regen+=d.regen||0}
  if(d.damage){const w={itemId:it.id,type:it.type,icon:d.icon,name:d.name,damage:d.damage,rate:d.rate,range:d.range,element:d.element||'physical',burn:d.burn||0,poison:d.poison||0,slow:d.slow||0,splash:d.splash||0,chain:d.chain||1};
  const links=[];
- for(const p of eq){if(p.id===it.id||!adjacent(it,p))continue;const pd=ITEMS[p.type];if(pd.kind!=='support')continue;
+ for(const p of eq){if(p.id===it.id||!adjacent(it,p))continue;const pd=ITEMS[p.type];if(pd.kind!=='support')continue;const before=links.length;
  if(p.type==='ember'||p.type==='brazier'){w.burn=Math.max(w.burn,p.type==='brazier'?5:2);links.push('燃烧')}
  if(p.type==='frost'||p.type==='glacial'){w.slow=Math.max(w.slow,p.type==='glacial'?.55:.30);links.push('减速')}
  if(p.type==='venom'||p.type==='blight'){w.poison=Math.max(w.poison,p.type==='blight'?6:3);links.push('中毒')}
  if((p.type==='whet'||p.type==='forge')&&w.element==='physical'){w.damage+=p.type==='forge'?9:4;links.push('强化')}
+ if(links.length>before)linksByItem.push({source:p,target:it,effect:links.at(-1)});
  }w.links=links;weapons.push(w);activeCount++}
  }
- return{weapons,guard:Math.min(6,guard),regen,dps:weapons.reduce((acc,w)=>acc+w.damage/w.rate,0),links:weapons.flatMap(w=>w.links),activeCount,used:eq.reduce((n,it)=>{const v=size(it);return n+v.w*v.h},0)};
+ return{weapons,linksByItem,guard:Math.min(6,guard),regen,dps:weapons.reduce((acc,w)=>acc+w.damage/w.rate,0),links:weapons.flatMap(w=>w.links),activeCount,used:eq.reduce((n,it)=>{const v=size(it);return n+v.w*v.h},0)};
 }
 function stockFor(wave){const r=rng(s.seed+wave*33133),pool=[...BASIC];for(let i=pool.length-1;i>0;i--){const j=Math.floor(r()*(i+1));[pool[i],pool[j]]=[pool[j],pool[i]]}return wave===1?['bow','staff','ember']:pool.slice(0,3)}
 function newGame(){if(frameId)cancelAnimationFrame(frameId);idSeq=0;
@@ -166,6 +167,8 @@ function buy(index){if(s.phase!=='prepare')return;const offer=s.shop[index];if(!
 }
 function repair(){if(s.phase!=='prepare')return;if(s.gate===s.maxGate){tip('城门已经满血');return}if(s.gold<8){tip('修复需要8金币');return}s.gold-=8;s.gate=Math.min(s.maxGate,s.gate+5);tip('修复城门 +5');render()}
 function makeWave(wave){
+ if(wave===1)return [0,2,1,0,2,1].map((lane,i)=>({type:'rat',lane,delay:[.42,1.32,3.25,3.55,3.9,4.3][i]}));
+ if(wave===2)return ['rat','rat','bat','bat','rat','bat','bat','rat'].map((type,i)=>({type,lane:[1,0,2,1,2,0,1,0][i],delay:[.45,1.3,2.55,3.05,3.65,4.25,4.7,5.4][i]}));
  const r=rng(s.seed+wave*19777),pool=['rat'],picks=[];
  if(wave>=2)pool.push('bat');if(wave>=3)pool.push('shell');if(wave>=4)pool.push('wolf');
  if(wave>=6)pool.push('mage');if(wave>=7)pool.push('wisp');if(wave>=8)pool.push('brute');
@@ -180,9 +183,19 @@ function waveForecast(){const list=makeWave(s.wave),kinds=[...new Set(list.map(x
 function startWave(){if(s.phase!=='prepare')return;const b=calculate();if(!b.weapons.length){tip('先装一件可以攻击的装备（弓、法杖或合成武器）');return}
  s.waveQueue=makeWave(s.wave);s.spawnIndex=0;s.elapsed=0;s.monsters=[];s.shots=[];s.particles=[];s.bursts=[];s.notes=[];
  s.turrets=b.weapons.map((w,i)=>({...w,lane:i%3,y:LANES[i%3]-(Math.floor(i/3)*17-8),cool:.22+i*.18,fireCount:0}));
- s.currentBuild=b;s.phase='battle';gamePaused=false;speed=1;$('#pauseBtn').textContent='⏸ 暂停';$('#speedBtn').textContent='速度 ×1';toastBattle('第 '+s.wave+' 波来袭！防线自动开火');render();
+ s.currentBuild=b;s.fieldOrder=null;s.fieldOpen=false;s.blocksLeft=0;s.phase='battle';gamePaused=false;speed=1;$('#pauseBtn').textContent='⏸ 暂停';$('#speedBtn').textContent='速度 ×1';toastBattle('第 '+s.wave+' 波来袭！防线自动开火');render();
 }
 function pause(){if(s.phase!=='battle')return;gamePaused=!gamePaused;$('#pauseBtn').textContent=gamePaused?'▶ 继续':'⏸ 暂停';$('#waveTag').textContent=gamePaused?'已暂停':'交战中'}
+function refreshFieldOrder(){
+ const card=$('#fieldOrder'),active=s.phase==='battle'&&s.wave===1&&s.fieldOpen&&!s.fieldOrder;
+ card.hidden=!active;
+ $('#orderStatus').textContent=s.phase==='battle'&&s.wave===1&&s.fieldOrder?(s.fieldOrder==='charge'?'强攻生效 · 火力 +30%':'固守生效 · 还可挡 '+s.blocksLeft+' 次漏怪'):'';
+}
+function chooseFieldOrder(order){
+ if(s.phase!=='battle'||s.wave!==1||!s.fieldOpen||s.fieldOrder||!['charge','guard'].includes(order))return;
+ s.fieldOrder=order;s.blocksLeft=order==='guard'?2:0;refreshFieldOrder();toastBattle(order==='charge'?'强攻 · 本波后续伤害 +30%':'固守 · 本波抵挡接下来的两次漏怪');
+ $('#pauseBtn').focus({preventScroll:true});
+}
 function toggleSpeed(){if(s.phase!=='battle')return;speed=speed===1?2:1;$('#speedBtn').textContent='速度 ×'+speed}
 function encounter(m){if(!s.discovered.has(m.type)){s.discovered.add(m.type);save('codex',[...s.discovered]);$('#bestiaryCounter').textContent=s.discovered.size+' / 8';if(m.type==='boss')toastBattle('⚠ 永夜龙出现了！')} }
 function spawnMonster(template){const d=MONSTERS[template.type],scale=1+(s.wave-1)*.16,boost=s.wave>5?Math.floor((s.wave-5)/5):0;
@@ -206,14 +219,16 @@ function projectileHit(p,m){if(!m||m._dead)return;let targets=[m];if(p.splash){f
  if(i>0)s.bursts.push({x:e.x,y:e.y,r:6,life:.20,max:.2,color:'#b1ceff'})}
  if(p.splash||p.chain>1)s.bursts.push({x:m.x,y:m.y,r:p.splash||55,life:.43,max:.43,color:p.burn?'#ffad67':'#95d0f8'});
  vfx(m.x,m.y,p.element==='magic'?'#b2b4ff':'#ffbc78',8,115);
+ s.bursts.push({x:m.x,y:m.y,r:22,life:.20,max:.20,color:p.element==='magic'?'#b8c0ff':'#ffe4a1'});
 }
 function enemyTarget(weapon){return s.monsters.filter(m=>!m._dead&&m.hp>0&&m.x-GATE<=weapon.range).sort((a,b)=>a.x-b.x)[0]||null}
 function shoot(w,tgt){const originY=w.y,originX=186+(w.lane%3)*8;const magic=w.element==='magic';
- s.shots.push({sourceId:w.itemId,sourceType:w.type,originX,originY,x:originX,y:originY,target:tgt.id,targetX:tgt.x,targetY:tgt.y,life:1.35,vel:magic?900:1100,damage:w.damage,element:w.element,burn:w.burn,poison:w.poison,slow:w.slow,splash:w.splash,chain:w.chain,color:w.slow?'#96e4ef':w.burn?'#ffb36d':magic?'#bba3ff':'#ffd59b',r:w.splash?7:4});
+ s.shots.push({sourceId:w.itemId,sourceType:w.type,originX,originY,x:originX,y:originY,target:tgt.id,targetX:tgt.x,targetY:tgt.y,life:1.35,vel:magic?900:1100,damage:w.damage*(s.fieldOrder==='charge'?1.3:1),element:w.element,burn:w.burn,poison:w.poison,slow:w.slow,splash:w.splash,chain:w.chain,color:w.slow?'#96e4ef':w.burn?'#ffb36d':magic?'#bba3ff':'#ffd59b',r:w.splash?7:4});
  w.fireCount++;s.bursts.push({x:originX,y:originY,r:16,life:.14,max:.14,color:magic?'#a59ff8':'#fff0b5'});
 }
 function updateBattle(dt){
  s.elapsed+=dt;const list=s.waveQueue;
+ if(s.wave===1&&!s.fieldOpen&&s.elapsed>=1.7){s.fieldOpen=true;refreshFieldOrder();}
  while(s.spawnIndex<list.length&&list[s.spawnIndex].delay<=s.elapsed){spawnMonster(list[s.spawnIndex]);s.spawnIndex++}
  const boss=s.monsters.find(m=>m.type==='boss'&&!m._dead);
  for(const m of s.monsters){
@@ -227,9 +242,10 @@ function updateBattle(dt){
  if(m.type==='wolf'&&m.hp<m.maxHp*.5)vel*=1.42;
  if(boss&&boss!==m&&Math.hypot(boss.x-m.x,boss.y-m.y)<180)vel*=1.2;
  m.x-=vel*dt;
- if(m.x<=GATE){m._dead=true;let damage=Math.max(1,m.leak-s.currentBuild.guard);s.gate=Math.max(0,s.gate-damage);s.totalLeaks+=damage;s.gateFlash=.55;
+ if(m.x<=GATE){m._dead=true;const blocked=s.fieldOrder==='guard'&&s.blocksLeft>0;if(blocked){s.blocksLeft--;refreshFieldOrder();}
+ let damage=blocked?0:Math.max(1,m.leak-s.currentBuild.guard);s.gate=Math.max(0,s.gate-damage);s.totalLeaks+=damage;s.gateFlash=blocked?0:.55;
  if(m.type==='rat')(s._ratLeaks??=[]).push({id:m.id,y:m.y});
- vfx(GATE,m.y,'#ff9c89',14,175);floatText(GATE,m.y-34,'城门 -'+damage,'#ff9e9c');if(s.gate<=0){defeat();return}}
+ vfx(GATE,m.y,blocked?'#e6cc7e':'#ff9c89',14,175);floatText(GATE,m.y-34,blocked?'固守挡下':'城门 -'+damage,blocked?'#ffe1a0':'#ff9e9c');if(s.gate<=0){defeat();return}}
  }
  for(const w of s.turrets){w.cool-=dt;if(w.cool<=0){const tgt=enemyTarget(w);if(tgt){shoot(w,tgt);w.cool+=w.rate;w.cool=Math.max(.04,w.cool)}else w.cool=0}}
  for(const p of s.shots){p.life-=dt;const target=s.monsters.find(m=>m.id===p.target&&!m._dead);if(!target){p.life=0;continue}
@@ -248,21 +264,23 @@ function rewardChoices(){const r=rng(s.seed+s.wave*33227);const pool=[...BASIC];
 function render(){
  if(!s)return;
  const battle=s.phase==='battle',prep=s.phase==='prepare',build=calculate();
+ document.body.dataset.phase=s.phase;refreshFieldOrder();
  $('#waveHeading').textContent='第 '+s.wave+' 波 · '+(s.wave%5===0?'首领降临':'黎明前');
  $('#waveTag').textContent=s.phase==='battle'?(gamePaused?'已暂停':'交战中'):s.phase==='reward'?'波次通过':s.phase==='gameover'?'防线失守':'准备中';
  $('#waveProgress').textContent=s.wave+' / ∞';
  $('#gateLabel').textContent=s.gate+' / '+s.maxGate;$('#goldLabel').textContent=s.gold;$('#bestLabel').textContent=s.best;
  $('#gateFill').style.width=(s.gate/s.maxGate*100)+'%';
  $('#dangerNote').textContent=battle?'击退 '+(s.spawnIndex)+'/'+s.waveQueue.length+' 名来敌 · 场上 '+s.monsters.length:'城门伤害无法自动回复，别忘了修复城墙';
- $('#forecastText').textContent=battle?'敌潮正在逼近城门':waveForecast();
+ $('#forecastText').textContent=battle?'敌潮正在逼近城门':s.wave===1?'两只探路，四只随后 · 留意战地命令':s.wave===2?'掠粮鼠 + 快速暮影蝠 · 可试减速或强化火力':waveForecast();
  $('#pauseBtn').disabled=!battle;$('#speedBtn').disabled=!battle;$('#startWaveBtn').disabled=!prep;
  $('#startWaveBtn').textContent=prep?'⚔ 开始第 '+s.wave+' 波':battle?'⚔ 正在防守…':s.phase==='reward'?'领取战利品':'游戏结束';
  $('#bagUsage').textContent=build.used+' / 20 格';
  $('#stashCount').textContent=s.items.length+' 件';
  const occ=gridMap(),cells=[];
- for(let y=0;y<4;y++)for(let x=0;x<5;x++){const it=occ.get(x+','+y),atAnchor=it&&it.x===x&&it.y===y;let className='bag-cell'+(it?' occupied':'')+(atAnchor?' anchor':'')+(s.picked&&!it?' can-drop':'')+(it&&s.picked===it.id?' picked':'');
+ for(let y=0;y<4;y++)for(let x=0;x<5;x++){const it=occ.get(x+','+y),atAnchor=it&&it.x===x&&it.y===y;let className='bag-cell'+(it?' occupied':'')+(atAnchor?' anchor':'')+(s.picked&&!it&&s.items.some(p=>p.id===s.picked&&fits(p,x,y))?' can-drop':'')+(it&&s.picked===it.id?' picked':'');
  cells.push('<button class="'+className+'" data-cell="'+x+','+y+'" '+(prep?'':'disabled')+' title="'+(it?ITEMS[it.type].name:'空格')+'">'+(atAnchor?'<span class="bag-art tier-'+ITEMS[it.type].tier+'" style="--iw:'+size(it).w+';--ih:'+size(it).h+'">'+gearArt(it.type)+'<span class="tile-rank">'+['','I','II','III','IV'][ITEMS[it.type].tier]+'</span><i>'+size(it).w+'×'+size(it).h+'</i></span>':'')+'</button>')}
  $('#bagGrid').innerHTML=cells.join('');
+ drawBagLinks(build.linksByItem);
  $('#bagGrid').querySelectorAll('[data-cell]').forEach(el=>el.onclick=()=>{const [x,y]=el.dataset.cell.split(',').map(Number);clickCell(x,y)});
  $('#rotateGear').disabled=!prep||!s.picked;$('#unequipAll').disabled=!prep;
  const stats=[['攻击装置',build.activeCount+' 件'],['每秒基础伤害',build.dps.toFixed(1)],['城门减伤',build.guard+' 点'],['每波自动修门',build.regen+' 点']];
@@ -281,11 +299,51 @@ function render(){
  const parts=selectedParts();for(let i=0;i<2;i++){const slot=$('#material'+(i===0?'A':'B')),p=parts[i];slot.classList.toggle('filled',!!p);slot.innerHTML=p?'<span>'+gearArt(p.type)+'</span><small>'+ITEMS[p.type].name+'</small>':'<span>＋</span><small>材料 '+(i===0?'A':'B')+'</small>'}
  const result=recipeOf(...parts);
  $('#craftResult').classList.toggle('matched',!!result);
- $('#craftResult').innerHTML=result?'<div class="forge-art">'+gearArt(result[2])+'</div><b>'+ITEMS[result[2]].name+'</b><small>耗费 '+result[3]+' 金币 · '+ITEMS[result[2]].desc+'</small>':parts.length===2?'<b>没有匹配的配方</b><small>点击「查看配方图」寻找可行的合成路线</small>':'<b>选择两件材料</b><small>点击仓库物品的「作材料」，自动预览配方</small>';
+ $('#craftResult').innerHTML=result?'<div class="forge-art">'+gearArt(result[2])+'</div><b>'+ITEMS[result[2]].name+'</b><small>耗费 '+result[3]+' 金币 · '+ITEMS[result[2]].desc+'</small>':parts.length===2?'<b>没有匹配的配方</b><small>联动靠相邻摆放，不一定能合成。</small>':'<b>选择两件材料</b><small>点击仓库物品的「作材料」，自动预览配方</small>';
  $('#combineBtn').disabled=!prep||!result||s.gold<result[3];
  $('#combineBtn').textContent=result?'⚒ 合成 '+ITEMS[result[2]].name+' · 🪙 '+result[3]:'⚒ 合成装备';
  $('#clearMaterials').disabled=!prep||!s.materials.length;
+ const selected=parts.at(-1);
+ const available=RECIPES.filter(r=>{
+  const eligible=s.items.some(a=>a.type===r[0]&&s.items.some(b=>b.id!==a.id&&b.type===r[1]));
+  return eligible&&(!selected||r.slice(0,2).includes(selected.type));
+ }).slice(0,3);
+ const help=$('#forgeHelp');help.replaceChildren();
+ for(const r of available){
+  const button=document.createElement('button');button.className='button ghost small';button.disabled=!prep;
+  button.textContent=ITEMS[r[0]].name+' + '+ITEMS[r[1]].name+' → '+ITEMS[r[2]].name;
+  button.onclick=()=>{const a=s.items.find(i=>i.type===r[0]);const b=s.items.find(i=>i.id!==a.id&&i.type===r[1]);s.materials=[a.id,b.id];render();$('#combineBtn').focus({preventScroll:true});};
+  help.append(button);
+ }
+ if(parts.length===2&&!result){const link=document.createElement('button');link.className='button ghost small';link.textContent='查看全部配方';link.onclick=()=>openDialog('recipes');help.append(link);}
  $('#bestiaryCounter').textContent=s.discovered.size+' / 8';
+}
+function drawBagLinks(links){
+ const grid=$('#bagGrid');
+ if(!links.length){$('#linkDetails').replaceChildren();return;}
+ const ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg');
+ svg.setAttribute('class','bag-links');svg.setAttribute('aria-hidden','true');
+ const g=grid.getBoundingClientRect();svg.setAttribute('viewBox','0 0 '+g.width+' '+g.height);
+ const colors={'燃烧':'#ffbd73','减速':'#9ce5fa','中毒':'#b9de86','强化':'#f5dd96'};
+ function extent(it){
+  const a=grid.querySelector('[data-cell="'+it.x+','+it.y+'"]').getBoundingClientRect(),wh=size(it);
+  const b=grid.querySelector('[data-cell="'+(it.x+wh.w-1)+','+(it.y+wh.h-1)+'"]').getBoundingClientRect();
+  return {l:a.left-g.left,t:a.top-g.top,r:b.right-g.left,b:b.bottom-g.top};
+ }
+ const groups=new Map();
+ for(const {source,target,effect} of links){
+  const a=extent(source),b=extent(target),vert=source.x+size(source).w===target.x||target.x+size(target).w===source.x;
+  const left=source.x<target.x,above=source.y<target.y;
+  const x=vert?(left?a.r+b.l:b.r+a.l)/2:(Math.max(a.l,b.l)+Math.min(a.r,b.r))/2;
+  const y=vert?(Math.max(a.t,b.t)+Math.min(a.b,b.b))/2:(above?a.b+b.t:b.b+a.t)/2;
+  const line=document.createElementNS(ns,'line');
+  for(const [k,v] of Object.entries({x1:x-(vert?7:0),y1:y-(vert?0:7),x2:x+(vert?7:0),y2:y+(vert?0:7),stroke:colors[effect],'stroke-width':3,'stroke-linecap':'round'}))line.setAttribute(k,v);
+  svg.append(line);
+  const title=ITEMS[source.type].name+' · '+effect;
+  if(!groups.has(title))groups.set(title,new Set());groups.get(title).add(ITEMS[target.type].name);
+ }
+ grid.append(svg);
+ $('#linkDetails').replaceChildren(...[...groups].map(([name,targets])=>{const chip=document.createElement('span');chip.className='link-chip';chip.textContent=name+' → '+[...targets].join('、');return chip;}));
 }
 function openDialog(mode){
  modalMode=mode;pausedByDialog=s&&s.phase==='battle'&&!gamePaused;if(pausedByDialog){gamePaused=true;$('#pauseBtn').textContent='▶ 继续';}$('#overlay').classList.remove('hidden');$('#overlay').setAttribute('aria-hidden','false');let body='',title='';
@@ -309,6 +367,8 @@ function openReward(){openDialog('reward')}
 function closeDialog(){if(s&&['reward','gameover'].includes(s.phase))return;$('#overlay').classList.add('hidden');modalMode='';if(pausedByDialog&&s&&s.phase==='battle'){gamePaused=false;$('#pauseBtn').textContent='⏸ 暂停';}pausedByDialog=false}
 $('#openCraftBook').onclick=()=>openDialog('recipes');$('#openBestiary').onclick=()=>openDialog('bestiary');$('#showGuide').onclick=()=>openDialog('guide');
 $('#closeOverlay').onclick=closeDialog;$('#overlay').addEventListener('click',e=>{if(e.target===$('#overlay'))closeDialog()});
-document.addEventListener('keydown',e=>{if(e.key==='Escape')closeDialog();if(e.key===' '&&s&&s.phase==='battle'&&!['INPUT','TEXTAREA'].includes(document.activeElement.tagName)){e.preventDefault();pause()}});
+$$('[data-field-order]').forEach(el=>el.onclick=()=>chooseFieldOrder(el.dataset.fieldOrder));
+let bagBoxPrev='';const bagWatch=new ResizeObserver(entries=>{const {width,height}=entries[0].contentRect,key=width+'x'+height;if(key!==bagBoxPrev){bagBoxPrev=key;if(s){ $('#bagGrid .bag-links')?.remove();drawBagLinks(calculate().linksByItem); }}});bagWatch.observe($('#bagGrid'));
+document.addEventListener('keydown',e=>{if(e.key==='Escape')closeDialog();if(e.key===' '&&s&&s.phase==='battle'&&!['INPUT','TEXTAREA','BUTTON','A'].includes(document.activeElement.tagName)){e.preventDefault();pause()}});
 $('#rotateGear').onclick=rotateSelected;$('#unequipAll').onclick=clearBag;$('#combineBtn').onclick=craft;$('#clearMaterials').onclick=()=>{s.materials=[];render()};
 $('#repairGate').onclick=repair;$('#startWaveBtn').onclick=startWave;$('#pauseBtn').onclick=pause;$('#speedBtn').onclick=toggleSpeed;

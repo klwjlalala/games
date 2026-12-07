@@ -12,3 +12,32 @@
 .item-card{display:grid;grid-template-columns:46px minmax(0,1fr);grid-template-rows:auto auto;gap:7px 9px;align-content:start;min-width:224px;max-width:280px;flex:1 0 224px;padding:10px}.item-icon{width:46px;height:46px}.item-info b{font-size:13px;line-height:1.3}.item-info small{font-size:10px;line-height:1.45;color:#c0c7ad}.item-actions{grid-column:1/-1;flex-direction:row;gap:4px}.item-actions .tiny-button{flex:1;min-width:0;padding:5px 4px;font-size:11px}.item-actions .tiny-button:first-child{background:#627756;border-color:#a4b288;color:#f0e5c4}.item-card.material{box-shadow:inset 0 0 0 1px #c5ae77}.dock-body{padding:10px 12px}.dock-status{color:#bac3a8}.panel .micro{color:#b6c1ab}.arena-inner canvas{image-rendering:auto}.arena-bar,.panel-top{box-shadow:inset 0 1px 0 #d1c59a20}.build-stat{background:linear-gradient(135deg,#365044,#283f35)}.build-stat strong{font-size:19px}.build-stat span{font-size:11px;color:#b9c5a8}.stash-list{padding-bottom:7px}.dock-tab{font-size:14px}.bag-foot{display:none}
 @media(min-width:1150px) and (max-height:780px){.game-layout{grid-template-rows:minmax(0,1fr) 151px;padding:9px 14px 10px;gap:9px}.top{height:54px}.game-layout{height:calc(100dvh - 54px);min-height:calc(100dvh - 54px)}.arena-bar{min-height:56px;padding:7px 11px}.wave-ident strong{font-size:17px}.arena-stats b{font-size:18px}.arena-controls{padding:7px 10px}.gate-rail{padding:6px 11px}.panel{padding:10px 12px}.panel-top{padding-bottom:7px;margin-bottom:7px}.panel h2{font-size:17px}.bag-grid{max-width:235px}.bag-controls{margin-top:6px}.bag-hint{display:none}.build-preview{margin-top:7px;padding:7px 0 0}.build-stats{grid-template-columns:repeat(4,minmax(0,1fr));gap:3px;margin-top:5px}.build-stat{padding:5px 2px;text-align:center}.build-stat strong{font-size:13px}.build-stat span{font-size:8px;line-height:1.25;display:block}.build-preview .micro{margin:5px 0;font-size:10px}.dock-tabs{padding-top:3px}.dock-tab{padding:6px 15px}.dock-body{padding:7px 9px}.item-card{padding:7px;gap:5px 7px}.item-actions .tiny-button{padding:4px;font-size:10px}.item-icon{width:39px;height:39px}}
 @media(max-width:740px){.item-card{min-width:0;max-width:none;grid-template-columns:43px minmax(0,1fr);padding:8px}.item-actions{flex-direction:row}.item-info small{font-size:10px}.bag-grid{max-width:320px}.bag-panel .build-stat strong{font-size:14px}.bag-panel .build-stat span{font-size:9px}.top .quiet{padding:6px}.brand small{font-size:7px}.dock-tab{font-size:12px}.dock-body{padding:9px}.stash-list{max-height:300px}.item-card{min-height:92px}}
+
+/* First-watch playtest polish: keep the board and decisions in focus. */
+[hidden]{display:none!important}
+.bag-grid{position:relative}
+.bag-links{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:4;overflow:visible;filter:drop-shadow(0 0 4px #f4bd6770)}
+.link-details{display:flex;flex-wrap:wrap;gap:5px;margin-top:6px}
+.link-details:empty{display:none}
+.link-chip{padding:4px 7px;font-size:11px;line-height:1.35;border-radius:4px;color:#ffdfaf;background:#53412b;border:1px solid #ae8a56}
+#bagGrid .bag-cell.can-drop{border-color:#bfb37f;background:#52634b}
+.forecast b{font-size:13px;color:#ecdfb5;line-height:1.45}
+#orderStatus{display:block;color:#fbd38b;font-size:12px;margin-top:2px}
+#orderStatus:empty{display:none}
+.field-order{position:absolute;z-index:4;left:50%;top:14px;transform:translateX(-50%);width:min(460px,94%);padding:8px 10px 10px;border:1px solid #caab69;border-radius:7px;background:#172b24f2;box-shadow:0 6px 24px #0008;color:#fbebc6}
+.field-order>strong{display:block;text-align:center;font-size:13px;margin-bottom:7px}
+.field-order>div{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+.field-order button{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:2px 7px;min-height:40px;padding:5px 6px;border:1px solid #b69b61;border-radius:4px;color:#ffedc2;background:#594229;font:inherit;cursor:pointer}
+.field-order button+button{background:#304b41;border-color:#96ae9b;color:#e1f2da}
+.field-order button:hover,.field-order button:focus-visible{outline:2px solid #ffe6a1;outline-offset:2px}
+.field-order button b{font-size:15px}
+.field-order button span{font-size:11px}
+.arena-inner:has(.field-order:not([hidden])) .battle-toast{display:none}
+.forge-help{display:flex;flex-wrap:wrap;gap:5px}
+.forge-help:empty{display:none}
+.forge-help button{white-space:normal;text-align:left;line-height:1.35}
+body[data-phase="battle"] .dock-status{color:#b1bcab}
+body[data-phase="battle"] .bag-hint,body[data-phase="battle"] .build-preview{visibility:hidden}
+body[data-phase="battle"] .dock .item-actions{visibility:hidden}
+body[data-phase="battle"] .arena-shell{border-color:#c5ac70}
+@media(max-width:740px){.field-order{top:5px;padding:4px 6px 6px}.field-order>strong{font-size:11px;margin-bottom:4px}.field-order button{min-height:32px}.field-order button b,.forecast b{font-size:12px}.field-order button span{font-size:9px}.forge-actions{flex-wrap:wrap}.forge-help{width:100%}}

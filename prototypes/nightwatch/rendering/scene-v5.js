@@ -113,7 +113,7 @@ function start(){
    const attack=t-h.fire<.45;const state=attack?'attack':'walk';const chosen=h.cfg.animations[state]?state:'idle';const native=chosen===state&&!!h.animation?.play(state);
    if(chosen!==state)h.animation?.play(chosen);
    h.animation?.update(dt);
-   h.motion.position.set(0,h.cfg.groundOffset,0);h.motion.rotation.set(0,0,0);h.motion.scale.set(1,1,1);
+   h.motion.position.set(0,h.cfg.groundOffset,0);h.motion.rotation.set(0,0,0);h.motion.scale.setScalar(1.14);
    if(!native){const q=t*(m.speed/TILE*5+3)+(m.bodyTime||0);h.motion.position.y+=Math.abs(Math.sin(q))*.035;h.motion.rotation.x=Math.sin(q)*.055;h.motion.rotation.z=Math.sin(q)*.035;if(attack)h.motion.position.x=.08*Math.sin(Math.PI*clamp((t-h.fire)/.45,0,1));}
    if(h.hit>0)h.motion.position.z+=Math.sin(t*90)*.025;
    syncDebug(key,h,'enemy',m.r*.5/TILE);
@@ -139,8 +139,13 @@ function start(){
  function drawHud(s,t){
   ctx.clearRect(0,0,WIDTH,HEIGHT);
   for(const h of enemies.values()){const m=h.entity;if(m.hp>=m.maxHp&&m.type!=='boss')continue;const [x,y]=project(h.root.position.clone().add(vec(0,h.height+h.cfg.groundOffset+.13,0))),w=m.type==='boss'?65:29;ctx.fillStyle='#1b302d';ctx.fillRect(x-w/2-1,y-1,w+2,6);ctx.fillStyle='#613c43';ctx.fillRect(x-w/2,y,w,4);ctx.fillStyle=m.type==='boss'?'#e5c17e':'#a9d391';ctx.fillRect(x-w/2,y,w*clamp(m.hp/m.maxHp,0,1),4);}
+  for(const [p,h] of shots){
+   const at=h.root.position,end=at.clone().add(vec(-1,0,0).applyQuaternion(h.root.quaternion).multiplyScalar(p.element==='magic'?.43:.31));
+   const [x,y]=project(at),[tx,ty]=project(end);
+   ctx.beginPath();ctx.lineCap='round';ctx.lineWidth=p.element==='magic'?3:2;ctx.strokeStyle=p.color;ctx.moveTo(tx,ty);ctx.lineTo(x,y);ctx.stroke();
+  }
   for(const p of s.particles){const [x,y]=project(vec(gridX(p.x),.42,gridZ(p.y)));ctx.globalAlpha=clamp(p.life/p.total,0,1);ctx.fillStyle=p.color;if(p.text){ctx.font='bold 13px Georgia,serif';ctx.textAlign='center';ctx.fillText(p.text,x,y);}else{ctx.beginPath();ctx.arc(x,y,Math.max(1,p.size*.6),0,Math.PI*2);ctx.fill();}ctx.globalAlpha=1;}
-  for(const b of s.bursts){const [x,y]=project(vec(gridX(b.x),.25,gridZ(b.y)));ctx.globalAlpha=clamp(b.life/b.max,0,1)*.7;ctx.strokeStyle=b.color;ctx.lineWidth=1.5;ctx.beginPath();ctx.ellipse(x,y,Math.max(2,b.r*.85),Math.max(1,b.r*.30),0,0,Math.PI*2);ctx.stroke();ctx.globalAlpha=1;}
+  for(const b of s.bursts){const [x,y]=project(vec(gridX(b.x),.25,gridZ(b.y)));ctx.globalAlpha=clamp(b.life/b.max,0,1)*.7;ctx.strokeStyle=b.color;ctx.lineWidth=2.1;ctx.beginPath();ctx.ellipse(x,y,Math.max(2,b.r*.85),Math.max(1,b.r*.30),0,0,Math.PI*2);ctx.stroke();ctx.globalAlpha=1;}
   if(s.phase==='prepare'){ctx.fillStyle='#f2dfb9';ctx.textAlign='center';ctx.font='600 23px Georgia,serif';ctx.fillText('THE LAST WATCH',WIDTH/2,48);ctx.font='10px Georgia,serif';ctx.fillText('THE KINGDOM SLEEPS. THE GATE REMAINS.',WIDTH/2,66);}
   if(s.phase==='battle'&&typeof gamePaused!=='undefined'&&gamePaused){ctx.fillStyle='#0b1b20a8';ctx.fillRect(0,0,WIDTH,HEIGHT);ctx.fillStyle='#e8d6b0';ctx.textAlign='center';ctx.font='600 34px Georgia,serif';ctx.fillText('PAUSED',WIDTH/2,HEIGHT/2);}
   if(s.gateFlash>0){ctx.fillStyle='rgba(207,81,67,'+Math.min(.16,s.gateFlash*.25)+')';ctx.fillRect(0,0,WIDTH,HEIGHT);}
