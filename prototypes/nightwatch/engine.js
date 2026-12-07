@@ -228,6 +228,7 @@ function updateBattle(dt){
  if(boss&&boss!==m&&Math.hypot(boss.x-m.x,boss.y-m.y)<180)vel*=1.2;
  m.x-=vel*dt;
  if(m.x<=GATE){m._dead=true;let damage=Math.max(1,m.leak-s.currentBuild.guard);s.gate=Math.max(0,s.gate-damage);s.totalLeaks+=damage;s.gateFlash=.55;
+ if(m.type==='rat')(s._ratLeaks??=[]).push({id:m.id,y:m.y});
  vfx(GATE,m.y,'#ff9c89',14,175);floatText(GATE,m.y-34,'城门 -'+damage,'#ff9e9c');if(s.gate<=0){defeat();return}}
  }
  for(const w of s.turrets){w.cool-=dt;if(w.cool<=0){const tgt=enemyTarget(w);if(tgt){shoot(w,tgt);w.cool+=w.rate;w.cool=Math.max(.04,w.cool)}else w.cool=0}}

@@ -11,6 +11,23 @@
       "triangles": 4050,
       "primitives": 15,
       "generator": "asset-studio/generated/staff/staff.mjs"
+    },
+    {
+      "id": "rat",
+      "path": "asset-studio/generated/rat/rat.glb",
+      "bytes": 413972,
+      "sha": "c1b7d7c904005d5abe80e3f1a66b54d4ede650bb",
+      "sha256": "cf117ea6c227e964fc268735c4a6d06fccbb6bea06dcb0ff3e2c0733cc47555d",
+      "clips": [
+        "RatArmature|Rat_Idle",
+        "RatArmature|Rat_Walk",
+        "RatArmature|Rat_Attack",
+        "RatArmature|Rat_Death"
+      ],
+      "reference": "asset-studio/references/enemies/common/15_rat_掠粮鼠.jpg",
+      "triangles": 11646,
+      "primitives": 77,
+      "generator": "asset-studio/generated/rat/rat.mjs"
     }
   ]
 }

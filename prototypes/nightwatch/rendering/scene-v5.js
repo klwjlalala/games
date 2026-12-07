@@ -66,12 +66,12 @@ function start(){
   if(d.collider)d.collider.position.y=.025;
  }
  function clearDebug(key){const d=debugEntities.get(key);if(!d)return;d.g.removeFromParent();d.g.traverse(n=>{if(n.isMesh||n.isLine){n.geometry?.dispose();n.material?.dispose();}});debugEntities.delete(key);}
- const guns=new Map(),enemies=new Map(),shots=new Map(),dying=[],coins=[];
+ const guns=new Map(),enemies=new Map(),shots=new Map(),dying=[],coins=[],biting=[];
  let lastState=null,lastT=null,sceneFailed=false,frameMs=16.67;
  const shotType=p=>p.sourceType==='apocalypse'?'meteor':p.sourceType==='thunderfire'||p.sourceType==='storm'?'thunder_orb':p.poison?'poison_orb':p.slow?'ice_shard':p.burn?'fire_bolt':p.element==='magic'?'arcane_orb':p.sourceType==='repeater'?'bolt':'arrow';
  function createActor(type,map,key,kind){const h=assets.create(type);scene.add(h.root);h.kind=kind;h.lastFire=-1;h.lastPulse=0;h.spawned=true;map.set(key,h);return h;}
  function disposeActor(map,key){const h=map.get(key);h?.dispose();map.delete(key);clearDebug(key);}
- function resetActors(){for(const [k] of guns)disposeActor(guns,k);for(const [k] of enemies)disposeActor(enemies,k);for(const h of shots.values())h.dispose();shots.clear();for(const h of dying)h.dispose();dying.length=0;for(const h of coins)h.dispose();coins.length=0;}
+ function resetActors(){for(const [k] of guns)disposeActor(guns,k);for(const [k] of enemies)disposeActor(enemies,k);for(const h of shots.values())h.dispose();shots.clear();for(const h of dying)h.dispose();dying.length=0;for(const h of coins)h.dispose();coins.length=0;for(const h of biting)h.dispose();biting.length=0;}
  function actors(s,t,dt){
   const equipped=s.items.filter(x=>x.x!==null);
   const ws=s.phase==='battle'||s.phase==='reward'||s.phase==='gameover'?s.turrets:game.build().weapons;
@@ -88,8 +88,24 @@ function start(){
    syncDebug(key,h,'gun');
   }
   for(const [key] of guns)if(!liveGunIds.has(key))disposeActor(guns,key);
+  // Keep the gate strike purely visual: the engine already applied damage and advanced the wave.
   const liveEnemies=new Set();
-  for(const m of s.monsters){const key='e'+m.id;liveEnemies.add(key);let h=enemies.get(key);if(!h){h=createActor(m.type,enemies,key,'enemy');h.entity=m;h.lastHeal=m.healCd;h.hit=0;}
+  for(const m of s._ratLeaks?.splice(0)||[]){
+   const key='e'+m.id,h=enemies.get(key)||createActor('rat',enemies,key,'enemy');
+   enemies.delete(key);clearDebug(key);
+   h.root.position.set(gridX(GATE),0,gridZ(m.y));h.root.rotation.y=Math.PI;
+   h.motion.position.set(0,h.cfg.groundOffset,0);h.motion.rotation.set(0,0,0);h.motion.scale.set(1,1,1);
+   h.flash(0);h.biteElapsed=0;biting.push(h);
+  }
+  for(let i=biting.length-1;i>=0;i--){
+   const h=biting[i],native=h.animation?.play('attack');
+   const duration=native?h.animation.action.getClip().duration:.45;
+   if(h.biteElapsed>=duration){h.dispose();biting.splice(i,1);continue;}
+   h.animation?.update(dt);h.biteElapsed+=dt;
+   h.motion.position.x=native?0:-.08*Math.sin(Math.PI*clamp(h.biteElapsed/duration,0,1));
+  }
+  // A fatal leak ends the engine step before it removes the marked monster.
+  for(const m of s.monsters){if(m.type==='rat'&&m._dead&&m.hp>0)continue;const key='e'+m.id;liveEnemies.add(key);let h=enemies.get(key);if(!h){h=createActor(m.type,enemies,key,'enemy');h.entity=m;h.lastHeal=m.healCd;h.hit=0;}
    h.entity=m;h.root.position.set(gridX(m.x),0,gridZ(m.y));h.root.rotation.y=Math.PI;
    if((m.hitPulse||0)>(h.lastPulse||0)+.015)h.hit=.1;h.lastPulse=m.hitPulse||0;
    h.hit=Math.max(0,h.hit-dt);h.flash(h.hit>0?1:0);
@@ -137,7 +153,7 @@ function start(){
    if(debugGroup.visible){const status=Object.values(assets.status);debugPanel.textContent='F2  ASSETS / V4 LOGIC\n'+Math.round(1000/frameMs)+' fps | '+renderer.info.render.calls+' draws\n'+status.filter(x=>x.state==='loaded').length+' / '+Object.keys(ASSETS_CONFIG).length+' loaded\n'+status.filter(x=>x.state==='fallback').length+' fallback\nCyan: model bounds | red: muzzle\nYellow: legacy hit radius | blue: +X facing';}
   }catch(e){fallback(e);}}
  game.renderMode='three';game.assets={status:assets.status,errors:assets.errors,preload:()=>assets.preloadAll(),config:ASSETS_CONFIG,debug:()=>debugGroup.visible,
-  snapshot:()=>({mode:game.renderMode,errors:{...assets.errors},status:{...assets.status},guns:[...guns.values()].map(h=>({id:h.id,loaded:h.loaded,position:h.root.position.toArray(),muzzle:h.motion.localToWorld(h.muzzle.clone()).toArray()})),enemies:[...enemies.values()].map(h=>({id:h.id,loaded:h.loaded,state:h.animation?.state,rotation:h.root.rotation.y})),drawCalls:renderer.info.render.calls})};
+  snapshot:()=>({mode:game.renderMode,errors:{...assets.errors},status:{...assets.status},guns:[...guns.values()].map(h=>({id:h.id,loaded:h.loaded,position:h.root.position.toArray(),muzzle:h.motion.localToWorld(h.muzzle.clone()).toArray()})),enemies:[...enemies.values()].map(h=>({id:h.id,loaded:h.loaded,state:h.animation?.state,rotation:h.root.rotation.y})),gateBites:biting.map(h=>({id:h.id,state:h.animation?.state,elapsed:h.biteElapsed})),drawCalls:renderer.info.render.calls})};
  document.addEventListener('keydown',e=>{if(e.key!=='F2'||sceneFailed)return;e.preventDefault();debugGroup.visible=!debugGroup.visible;debugPanel.hidden=!debugGroup.visible;if(!debugGroup.visible)for(const key of [...debugEntities.keys()])clearDebug(key);});
  window.drawScene=paint;game.draw=()=>paint(lastT??0);paint(0);
  // Explicit full-inventory preflight available for the browser regression; ordinary gameplay loads on demand.

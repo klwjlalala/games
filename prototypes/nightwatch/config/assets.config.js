@@ -326,7 +326,7 @@ export const ASSETS_CONFIG = Object.freeze({
   },
   "rat": {
     "category": "enemies",
-    "modelPath": "./assets/models/enemies/rat.glb",
+    "modelPath": "./asset-studio/generated/rat/rat.glb",
     "tileFitRatio": 0.45,
     "rotationOffset": 1.5707963267948966,
     "muzzleOffset": {
