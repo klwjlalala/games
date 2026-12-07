@@ -28,6 +28,18 @@
       "triangles": 11646,
       "primitives": 77,
       "generator": "asset-studio/generated/rat/rat.mjs"
+    },
+    {
+      "id": "arcane_orb",
+      "path": "asset-studio/generated/orb/orb.glb",
+      "bytes": 212760,
+      "sha": "62de7416513e6a28cacff48262d0f99d27c03c47",
+      "sha256": "c28c6e6870e6d3955bff1200b45a1b4006eb411bd0e47720a8d6d57b47fb62f2",
+      "clips": [],
+      "reference": "asset-studio/references/projectiles/33_arcane_orb_奥术能量球.jpg",
+      "triangles": 7252,
+      "primitives": 19,
+      "generator": "asset-studio/generated/orb/orb.mjs"
     }
   ]
 }

@@ -740,7 +740,7 @@ export const ASSETS_CONFIG = Object.freeze({
   },
   "arcane_orb": {
     "category": "projectiles",
-    "modelPath": "./assets/models/projectiles/arcane_orb.glb",
+    "modelPath": "./asset-studio/generated/orb/orb.glb",
     "tileFitRatio": 0.14,
     "rotationOffset": 1.5707963267948966,
     "muzzleOffset": {
