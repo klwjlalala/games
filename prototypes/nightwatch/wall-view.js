@@ -1,10 +1,11 @@
 /* Shared camera and emplacement coordinates; presentation only. */
 (()=>{
- const W=1080,H=480,pitch=-.13,fov=48;
- const eye={x:-2.78,y:2.97,z:0},choices=[-.22,0,.22];
+ const W=1080,H=480,fov=56;
+ const baseEye={x:-2.78,y:2.73,z:0},choices=[-.22,0,.22];
  let manual=null,look=1,phase='',mode='';
  const by=id=>document.getElementById(id);
- const active=()=>manual??(phase==='battle'?'wall':'overview');
+ const active=()=>manual??'wall';
+ const camPitch=eye=>-.21-Math.max(0,Math.min(1,(eye.x+2.76)/1.02))*.15;
  function show(){
   const wall=active()==='wall';
   document.body.dataset.view=active();
@@ -24,7 +25,7 @@
   }
  }
  const project=(x,y,z)=>{
-  const a=choices[look],dx=x-eye.x,dy=y-eye.y,dz=z-eye.z, cs=Math.cos(a),sn=Math.sin(a);
+  const eye=window.NightwatchRampart?.eye??baseEye,pitch=camPitch(eye),a=choices[look],dx=x-eye.x,dy=y-eye.y,dz=z-eye.z, cs=Math.cos(a),sn=Math.sin(a);
   const forward=dx*cs+dz*sn,side=-dx*sn+dz*cs;
   const depth=Math.max(.16,forward*Math.cos(pitch)+dy*Math.sin(pitch));
   const up=dy*Math.cos(pitch)-forward*Math.sin(pitch);
@@ -46,9 +47,9 @@
  by('wallLeft').onclick=()=>turn(-1);by('wallRight').onclick=()=>turn(1);
  by('wallDirection').onclick=()=>{look=1;show();};
  document.addEventListener('keydown',e=>{
-  if(active()!=='wall'||e.altKey||e.ctrlKey||e.metaKey||['INPUT','TEXTAREA','SELECT'].includes(e.target?.tagName)||!['q','e','Q','E'].includes(e.key))return;
+  if(active()!=='wall'||e.altKey||e.ctrlKey||e.metaKey||['INPUT','TEXTAREA','SELECT'].includes(e.target?.tagName)||!['q','r','Q','R'].includes(e.key))return;
   if(document.getElementById('overlay')?.classList.contains('hidden')===false)return;
   turn(e.key.toLowerCase()==='q'?-1:1);
  });
- window.NightwatchView={active,sync,project,mount,charge,eye,pitch,fov,yaw:()=>choices[look]};
+ window.NightwatchView={active,sync,project,mount,charge,get eye(){return window.NightwatchRampart?.eye??baseEye},get pitch(){return camPitch(window.NightwatchRampart?.eye??baseEye)},fov,yaw:()=>choices[look]};
 })();

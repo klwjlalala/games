@@ -66,3 +66,44 @@ body[data-phase="battle"] .dock .item-actions{display:none}
 body[data-view="wall"] .arena-inner{background:#0a1420}
 body[data-view="wall"] .field-order{top:8px}
 @media(max-width:430px){.view-bar{padding:4px 6px;gap:3px}.view-bar button{padding:4px 5px;font-size:10px}#viewEngine{font-size:9px;margin:0}#wallLook{gap:2px}}
+
+/* Walkable wall: a nearly full-screen stage and a single bottom inventory drawer. */
+:root{--night-ink:#0b1519;--night-brass:#bfa675;--night-muted:#c4c4ae}
+.game-layout{display:flex;flex-direction:column;min-height:calc(100dvh - 56px);height:auto;padding:8px 14px 10px;max-width:1780px;gap:8px}
+.top{height:53px}.top .edition{margin-left:auto}.top .exit{display:none}
+.arena-shell{position:relative;height:calc(100dvh - 126px);min-height:450px;flex:none;display:flex;flex-direction:column}
+.arena-bar{min-height:51px;padding:6px 13px}.arena-bar .wave-ident small{display:none}
+.arena-inner{flex:1}.arena-inner canvas,.arena-inner canvas.nw-webgl{width:100%;height:100%;object-fit:contain}
+.gate-rail{padding:5px 11px}.arena-controls{padding:5px 9px;min-height:40px}
+.arena-controls .button{padding:5px 9px}.view-bar{padding:4px 10px}
+.wall-interact{position:absolute;z-index:6;left:50%;bottom:31px;transform:translateX(-50%);display:flex;align-items:center;gap:12px;min-width:min(375px,93%);padding:9px 12px;border:1px solid #ad976c;border-radius:7px;background:#101e20ed;box-shadow:0 7px 21px #000a;pointer-events:auto}
+.wall-interact>div{display:grid;grid-template-columns:1fr auto;gap:3px 8px;flex:1}
+.wall-interact strong{font-size:15px;color:#f5dfb2}.wall-interact small,.wall-interact span{font-size:11px;color:#c6d3bc}
+.wall-interact small{grid-column:1/-1}
+.wall-interact button,.bag-launch button,#closeBag,.deploy-card,.walk-controls button{font:inherit;border:1px solid #a79363;border-radius:5px;background:#293e33;color:#f7e8c5;padding:8px 13px;cursor:pointer}
+.wall-interact button:disabled{opacity:.58;cursor:default}.wall-interact button:not(:disabled){background:#6c512c;border-color:#d9b979}
+.walk-controls,.wall-message{display:none}
+body[data-view="wall"] .walk-controls{position:absolute;z-index:6;left:11px;bottom:23px;display:flex;gap:4px}
+.walk-controls button{font-size:13px;padding:6px 7px;background:#162a29dc}
+body[data-view="wall"] .wall-message{display:block;position:absolute;z-index:6;right:13px;bottom:25px;background:#152627e3;padding:5px 9px;border-radius:4px;color:#e5d3a8;font-size:11px;max-width:30%;line-height:1.42;pointer-events:none}
+.bag-launch{align-self:center;display:flex;align-items:center;gap:9px;min-height:44px;padding:2px 12px;border-radius:8px;border:1px solid #9a886f55;background:linear-gradient(#26362f,#132325);box-shadow:0 5px 18px #0006}
+.bag-launch button{color:#fff1cc;background:#5f472a;font-weight:650;padding:6px 18px}
+.bag-launch span{font-size:11px;color:#d1d3bc}
+.bottom-bag{position:fixed;z-index:14;bottom:0;left:50%;transform:translateX(-50%);width:min(1200px,calc(100% - 20px));max-height:min(73dvh,720px);padding:13px 15px 19px;overflow:auto;background:linear-gradient(145deg,#263b34,#101f21 85%);border:1px solid #b4a179;border-radius:13px 13px 0 0;box-shadow:0 -18px 82px #000c}
+.drawer-head{display:flex;align-items:center;gap:12px;justify-content:space-between;border-bottom:1px solid #97875c75;padding-bottom:8px}
+.drawer-head h2{margin:0;font:650 20px var(--serif);color:#f2dfb7}.drawer-head small{color:#c9b388;font-size:9px;letter-spacing:.19em}
+#drawerTools{display:flex;gap:4px;margin-left:auto}#drawerTools button{position:relative}
+.deploy-inventory p{margin:8px 0 6px;color:#d4dcc9;font-size:12px}
+#deployRack{display:flex;flex-wrap:wrap;gap:6px}
+.deploy-card{flex:1 1 145px;text-align:left;padding:8px 11px;display:grid;gap:4px}
+.deploy-card small{color:#d2d8c0;font-size:11px}.deploy-card:not(:disabled):hover{background:#584533}.deploy-card:disabled{opacity:.55}
+.drawer-content{display:grid;grid-template-columns:minmax(190px,.86fr) minmax(0,2fr);gap:10px;margin-top:10px}
+.drawer-content .bag-panel,.drawer-content .dock{min-height:0;grid-column:auto;overflow:visible}
+.drawer-content .bag-grid{max-width:238px}
+.drawer-content .dock-body{overflow:visible;max-height:none}
+.drawer-content .stash-list{flex-wrap:wrap}
+.drawer-content .item-card{flex-basis:185px;min-width:172px}
+.drawer-content .build-preview{display:block!important;visibility:visible!important}
+.drawer-content .combat-feed{display:none!important}
+.drawer-content .item-actions{display:flex!important;visibility:visible!important}
+@media(max-width:780px){.game-layout{padding:5px 7px}.arena-shell{height:calc(100dvh - 103px);min-height:380px}.drawer-content{grid-template-columns:1fr}.drawer-content .bag-grid{max-width:200px}.wall-interact{bottom:42px;min-width:min(315px,95%);padding:5px 6px}.wall-interact strong{font-size:13px}.wall-interact small,.wall-interact span{font-size:10px}.wall-interact button{font-size:11px;padding:6px}.walk-controls button{padding:4px 7px}body[data-view="wall"] .walk-controls{bottom:12px;left:6px}body[data-view="wall"] .wall-message{bottom:8px;right:5px;max-width:53%;font-size:9px}.bottom-bag{padding:8px}.deploy-card{flex-basis:100px;padding:5px}.deploy-card small{font-size:9px}}

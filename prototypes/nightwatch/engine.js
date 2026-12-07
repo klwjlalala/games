@@ -113,8 +113,8 @@ function gridMap(){const m=new Map();for(const it of equipped()){const r=rect(it
 function fits(it,x,y){const wh=size(it),map=gridMap();if(x<0||y<0||x+wh.w>5||y+wh.h>4)return false;for(let yy=y;yy<y+wh.h;yy++)for(let xx=x;xx<x+wh.w;xx++){const occupant=map.get(xx+','+yy);if(occupant&&occupant.id!==it.id)return false}return true}
 function calculate(){
  const eq=equipped(),weapons=[],linksByItem=[];let guard=0,regen=0,activeCount=0;
- for(const it of eq){const d=ITEMS[it.type];if(d.kind==='wall'){guard+=d.guard||0;regen+=d.regen||0}
- if(d.damage){const w={itemId:it.id,type:it.type,icon:d.icon,name:d.name,damage:d.damage,rate:d.rate,range:d.range,element:d.element||'physical',burn:d.burn||0,poison:d.poison||0,slow:d.slow||0,splash:d.splash||0,chain:d.chain||1};
+ for(const it of eq){const d=ITEMS[it.type];if(d.kind==='wall'){guard+=(d.guard||0)+(it.wallLevel??1)-1;regen+=d.regen||0}
+ if(d.damage){const w={itemId:it.id,type:it.type,icon:d.icon,name:d.name,damage:d.damage*(1+.25*((it.wallLevel??1)-1)),rate:d.rate,range:d.range,element:d.element||'physical',burn:d.burn||0,poison:d.poison||0,slow:d.slow||0,splash:d.splash||0,chain:d.chain||1};
  const links=[];
  for(const p of eq){if(p.id===it.id||!adjacent(it,p))continue;const pd=ITEMS[p.type];if(pd.kind!=='support')continue;const before=links.length;
  if(p.type==='ember'||p.type==='brazier'){w.burn=Math.max(w.burn,p.type==='brazier'?5:2);links.push('燃烧')}
@@ -129,11 +129,11 @@ function calculate(){
 function stockFor(wave){const r=rng(s.seed+wave*33133),pool=[...BASIC];for(let i=pool.length-1;i>0;i--){const j=Math.floor(r()*(i+1));[pool[i],pool[j]]=[pool[j],pool[i]]}return wave===1?['bow','staff','ember']:pool.slice(0,3)}
 function newGame(){if(frameId)cancelAnimationFrame(frameId);idSeq=0;
  s={wave:1,gate:24,maxGate:24,gold:14,seed:(Date.now()^Math.floor(Math.random()*1e6))>>>0,
- items:[item('bow',0,0),item('staff',2,0),item('shield',4,0),item('ember'),item('whet')],
+ items:[item('bow',0,0),item('staff',...(window.NightwatchRampart?[]:[2,0])),item('shield',4,0),item('ember'),item('whet')],
  shop:[],picked:null,materials:[],phase:'prepare',waveQueue:[],spawnAt:0,spawnIndex:0,
  elapsed:0,monsters:[],shots:[],particles:[],bursts:[],turrets:[],notes:[],lastResult:null,
  discovered:new Set(read('codex',[])),best:read('best',0),kills:0,totalLeaks:0,gateFlash:0,ended:false};
- s.shop=stockFor(s.wave).map(type=>({type,sold:false}));gamePaused=false;speed=1;lastTime=0;
+ s.shop=stockFor(s.wave).map(type=>({type,sold:false}));gamePaused=false;speed=1;lastTime=0;window.NightwatchRampart?.reset();
  $('#pauseBtn').textContent='⏸ 暂停';$('#speedBtn').textContent='速度 ×1';closeDialog();render();requestLoop();
 }
 function tip(message){const el=$('#tip');el.textContent=message;el.classList.add('show');if(toastTimer)clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.classList.remove('show'),2400)}
@@ -144,6 +144,24 @@ function addMaterial(id){if(s.phase!=='prepare')return;const index=s.materials.i
 function craft(){if(s.phase!=='prepare')return;const parts=selectedParts(),recipe=recipeOf(...parts);if(!recipe){tip('这两件装备没有对应合成配方');return}if(s.gold<recipe[3]){tip('金币不足：需要 '+recipe[3]+' 枚');return}
  s.gold-=recipe[3];const ids=new Set(parts.map(x=>x.id));s.items=s.items.filter(it=>!ids.has(it.id));const created=item(recipe[2]);s.items.push(created);
  s.materials=[];s.picked=created.id;tip('合成成功：'+ITEMS[created.type].name+'！已放入仓库');render();
+}
+function deployRampart(id){
+ if(s.phase!=='prepare')return false;const it=s.items.find(i=>i.id===id);
+ if(!it||!['wall','weapon'].includes(ITEMS[it.type].kind))return false;
+ if(it.x!==null)return true;
+ for(let y=0;y<4;y++)for(let x=0;x<5;x++)if(fits(it,x,y)){
+  it.x=x;it.y=y;s.picked=null;render();return true;
+ }
+ return false;
+}
+function upgradeRampart(id){
+ if(s.phase!=='prepare')return {ok:false,reason:'交战时不能升级。'};
+ const it=s.items.find(i=>i.id===id),d=it&&ITEMS[it.type];
+ if(!it||it.x===null||!['wall','weapon'].includes(d.kind))return {ok:false,reason:'先部署设施。'};
+ const level=it.wallLevel??1,cost=level===1?5:8;
+ if(level>=3)return {ok:false,reason:'设施已满级。'};
+ if(s.gold<cost)return {ok:false,reason:'金币不足。'};
+ s.gold-=cost;it.wallLevel=level+1;render();return {ok:true,level:it.wallLevel};
 }
 function selectItem(id){if(s.phase!=='prepare')return;const it=s.items.find(i=>i.id===id);if(!it)return;
  if(it.x!==null){it.x=null;it.y=null}

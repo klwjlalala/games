@@ -11,6 +11,7 @@ test('Nightwatch completes the first wave and the new projectile actually leaves
    AssetManager.prototype.create=function(id){const h=original.call(this,id);if(id==='arcane_orb')trace.orbs.push(h);if(id==='staff')trace.staff=h;return h;};
    api.reset();
    const bow=api.state.items.find(i=>i.type==='bow');bow.x=null;bow.y=null;
+   if(!api.deployRampart(api.state.items.find(i=>i.type==='staff').id))throw new Error('test staff could not be deployed');
    api.draw();await trace.staff.ready;
  });
  await page.locator('#startWaveBtn').click();await page.locator('#pauseBtn').click();

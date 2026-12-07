@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import {AssetManager,ASSETS_CONFIG} from './AssetManager.js';
+import {buildRampart} from './wall-model.js?v=8';
 
 const TILE=65,GATE=181,LANE0=209,WIDTH=1080,HEIGHT=480;
 const vec=(x=0,y=0,z=0)=>new THREE.Vector3(x,y,z);
@@ -42,42 +43,10 @@ function start(){
  place('torch',-.60,-1.78,0,1);place('torch',-.60,1.78,0,1);
  place('banner',-1.32,-1.24,0,1.1);
  const classicFort=decor.slice();
- const wallStage=new THREE.Group();scene.add(wallStage);for(const h of classicFort)h.root.visible=false;
- const ash=new THREE.MeshStandardMaterial({color:0x788178,roughness:.95});
- const dark=new THREE.MeshStandardMaterial({color:0x3b5050,roughness:.94});
- const coping=new THREE.MeshStandardMaterial({color:0xb9ad90,roughness:1});
- const seam=new THREE.MeshStandardMaterial({color:0x5d6965,roughness:1});
- function slab(x,y,z,w,h,d,material=ash){
-  const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),material);
-  m.position.set(x,y+h/2,z);m.castShadow=m.receiveShadow=true;wallStage.add(m);return m;
- }
- slab(-1.70,0,0,2.45,1.48,7.65,dark);
- slab(-1.73,1.46,0,2.53,.11,7.7,ash);
- slab(-.48,1.48,0,.24,.24,7.65,ash);
- slab(-.46,1.72,0,.29,.065,7.71,coping);
- // Gate is on the front of the same wall in both views; cosmetic, not a new collision shape.
- const doorShape=new THREE.Shape();
- doorShape.moveTo(-.65,0);doorShape.lineTo(.65,0);doorShape.lineTo(.65,.57);
- doorShape.absarc(0,.57,.65,0,Math.PI,false);doorShape.closePath();
- const door=new THREE.Mesh(new THREE.ShapeGeometry(doorShape,16),new THREE.MeshStandardMaterial({color:0x503e32,roughness:1}));
- door.rotation.y=Math.PI/2;door.position.set(-.465,0,0);wallStage.add(door);
- for(const z of [-.7,.7])slab(-.40,0,z,.18,.67,.15,coping);
- for(let i=0;i<=8;i++){
-  const a=Math.PI*i/8,b=slab(-.39,.57+.71*Math.sin(a),.71*Math.cos(a),.19,.11,.14,coping);b.rotation.x=a;
- }
- for(const y of [.26,.54])slab(-.45,y,0,.04,.037,1.25,seam);
- for(let i=0;i<12;i++){
-  const z=-3.65+i*.66;
-  slab(-1.68,1.571,z,2.36,.012,.018,seam);
-  if(i%3!==2&&Math.abs(z)>.35)slab(-.46,1.785,z,.30,.31,.28,ash);
- }
- for(const z of [-1.45,1.33,2.24])slab(-.65,1.56,z,.98,.09,.89,coping);
- for(const z of [-3.02,3.05]){
-  slab(-.49,1.56,z,.23,.72,.24,dark);slab(-.48,2.22,z,.31,.15,.31,coping);
-  const torch=new THREE.PointLight(0xffb162,5,5,2);torch.position.set(-.42,2.48,z);wallStage.add(torch);
-  const flame=new THREE.Mesh(new THREE.OctahedronGeometry(.13),new THREE.MeshBasicMaterial({color:0xffbd64}));
-  flame.scale.y=1.6;flame.position.copy(torch.position);wallStage.add(flame);
- }
+ for(const h of classicFort)h.root.visible=false;
+ const ramp=window.NightwatchRampart;
+ const wallStage=buildRampart(THREE,ramp?.slots??[]);
+ scene.add(wallStage.root);
  const chargeGeo=new THREE.OctahedronGeometry(.092);
  const chargeMat=new THREE.MeshBasicMaterial({color:0xa8c2ff,transparent:true,opacity:.76,depthWrite:false});
  function selectCamera(dt){
@@ -127,9 +96,10 @@ function start(){
   const ws=s.phase==='battle'||s.phase==='reward'||s.phase==='gameover'?s.turrets:game.build().weapons;
   const liveGunIds=new Set();const display=ws.map((w,i)=>({id:w.itemId,type:w.type,w,i,wall:false}));
   // Existing shields still contribute global gate reduction, not a fabricated collision body.
-  for(const it of equipped.filter(x=>['shield','bastion','citadel'].includes(x.type)))display.push({id:it.id,type:it.type,w:null,i:display.length,wall:true});
+  for(const it of equipped.filter(x=>['shield','bastion','citadel','furnacewall'].includes(x.type)))display.push({id:it.id,type:it.type,w:null,i:display.length,wall:true});
+  const pads=ramp?.mountAll(display);
   for(const d of display){const key='g'+d.id;liveGunIds.add(key);let h=guns.get(key);if(h&&h.id!==d.type){disposeActor(guns,key);h=null;}if(!h)h=createActor(d.type,guns,key,'gun');
-   const row=d.i%3,col=Math.floor(d.i/3),pad=view?.mount(d.i,d.wall)??{x:.50+col,y:0,z:row-1};
+   const row=d.i%3,col=Math.floor(d.i/3),pad=pads?.[d.i]??view?.mount(d.i,d.wall)??{x:.50+col,y:0,z:row-1};
    h.root.position.set(pad.x,pad.y,pad.z);
    h.root.scale.setScalar(view&&d.wall ? .79 : 1);
    const aim=d.w?.lastAim;
@@ -201,6 +171,18 @@ function start(){
   for(const [p,h] of shots)if(!liveShots.has(p)){h.dispose();shots.delete(p);}
  }
  function project(p){const q=p.clone().project(camera);return[(q.x*.5+.5)*WIDTH,(.5-q.y*.5)*HEIGHT];}
+ function drawSlotLabels(s){
+  if(!wallView||s.phase!=='prepare'||!ramp)return;
+  const here=ramp.near();
+  for(const slot of ramp.slots){
+   const [x,y]=project(vec(slot.x,slot.y+.88,slot.z));
+   if(x<54||x>WIDTH-54||y<55||y>HEIGHT-75)continue;
+   const label=slot.name.split(' · ')[1],focus=slot.id===here.id&&here.d<=1.65;
+   ctx.save();ctx.font='600 12px system-ui';ctx.textAlign='center';
+   ctx.fillStyle=focus?'#594624ed':'#19292de0';ctx.fillRect(x-35,y-20,70,22);
+   ctx.fillStyle=focus?'#ffdf9a':'#d0d4bd';ctx.fillText(label,x,y-5);ctx.restore();
+  }
+ }
  function drawHud(s,t){
   ctx.clearRect(0,0,WIDTH,HEIGHT);
   const world=(x,y,h)=>project(vec(gridX(x),h/65,gridZ(y)));
@@ -219,7 +201,7 @@ function start(){
   }
   for(const p of s.particles){const [x,y]=project(vec(gridX(p.x),.42,gridZ(p.y)));ctx.globalAlpha=clamp(p.life/p.total,0,1);ctx.fillStyle=p.color;if(p.text){ctx.font='bold 13px Georgia,serif';ctx.textAlign='center';ctx.fillText(p.text,x,y);}else{ctx.beginPath();ctx.arc(x,y,Math.max(1,p.size*.6),0,Math.PI*2);ctx.fill();}ctx.globalAlpha=1;}
   for(const b of s.bursts){const [x,y]=project(vec(gridX(b.x),.25,gridZ(b.y)));ctx.globalAlpha=clamp(b.life/b.max,0,1)*.7;ctx.strokeStyle=b.color;ctx.lineWidth=2.1;ctx.beginPath();ctx.ellipse(x,y,Math.max(2,b.r*.85),Math.max(1,b.r*.30),0,0,Math.PI*2);ctx.stroke();ctx.globalAlpha=1;}
-  window.NightwatchFX?.marks(ctx,s.combatMarks,world);
+  window.NightwatchFX?.marks(ctx,s.combatMarks,world);drawSlotLabels(s);
   if(s.phase==='prepare'){ctx.fillStyle='#f2dfb9';ctx.textAlign='center';ctx.font='600 23px Georgia,serif';ctx.fillText('THE LAST WATCH',WIDTH/2,48);ctx.font='10px Georgia,serif';ctx.fillText('THE KINGDOM SLEEPS. THE GATE REMAINS.',WIDTH/2,66);}
   if(s.phase==='battle'&&typeof gamePaused!=='undefined'&&gamePaused){ctx.fillStyle='#0b1b20a8';ctx.fillRect(0,0,WIDTH,HEIGHT);ctx.fillStyle='#e8d6b0';ctx.textAlign='center';ctx.font='600 34px Georgia,serif';ctx.fillText('PAUSED',WIDTH/2,HEIGHT/2);}
   if(s.gateFlash>0){ctx.fillStyle='rgba(207,81,67,'+Math.min(.16,s.gateFlash*.25)+')';ctx.fillRect(0,0,WIDTH,HEIGHT);}
@@ -228,7 +210,7 @@ function start(){
  renderer.domElement.addEventListener('webglcontextlost',e=>{e.preventDefault();fallback('WebGL context lost');});
  function paint(t){if(sceneFailed)return;try{const s=game.state;if(!s)return;if(lastState!==s){resetActors();lastState=s;lastT=t;}
    const elapsed=lastT==null?.016:clamp(t-lastT,0,.06);lastT=t;const paused=s.phase==='battle'&&typeof gamePaused!=='undefined'&&gamePaused;const dt=paused?0:elapsed;frameMs=lerp(frameMs,Math.max(1,elapsed*1000),.05);
-   selectCamera(elapsed);actors(s,t,dt);renderer.render(scene,camera);drawHud(s,t);
+   selectCamera(elapsed);wallStage.update(t);actors(s,t,dt);renderer.render(scene,camera);drawHud(s,t);
    if(debugGroup.visible){const status=Object.values(assets.status);debugPanel.textContent='F2  ASSETS / V4 LOGIC\n'+Math.round(1000/frameMs)+' fps | '+renderer.info.render.calls+' draws\n'+status.filter(x=>x.state==='loaded').length+' / '+Object.keys(ASSETS_CONFIG).length+' loaded\n'+status.filter(x=>x.state==='fallback').length+' fallback\nCyan: model bounds | red: muzzle\nYellow: legacy hit radius | blue: +X facing';}
   }catch(e){fallback(e);}}
  game.renderMode='three';game.assets={status:assets.status,errors:assets.errors,preload:()=>assets.preloadAll(),config:ASSETS_CONFIG,debug:()=>debugGroup.visible,

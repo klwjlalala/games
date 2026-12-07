@@ -86,18 +86,26 @@ function wallScene(s,game,t){
  crowded=s.monsters.length>18;
  s.monsters.slice().sort((a,b)=>b.x-a.x).forEach(m=>monster(m,t));
  // Stone walkway and near parapet. Keep the middle gap low, where the player looks out.
- box(73,0,124,133,100,600,'#53655d');box(148,98,124,24,15,606,'#a19577');
- for(let i=0;i<12;i++){
-  const z=-166+i*52;if(i%3!==2&&Math.abs(z-124)>28)box(148,113,z,20,18,26,'#889080');
+ box(73,0,124,133,98,680,'#435653');
+ for(let row=0;row<3;row++)for(let i=0;i<18;i++){
+  const z=-225+i*42+(row%2?18:0),x=47+row*38;
+  box(x,98,z,36,4,40,['#657468','#727a6c','#7f8171'][(i+row*5)%3]);
+ }
+ for(let i=0;i<19;i++){
+  const z=-232+i*40;box(148,98,z,22,13,38,i%2?'#756e5e':'#7a7669');box(148,111,z,25,4,39,'#a19577');
+  if(i%2===0&&Math.abs(z-124)>32){box(148,115,z,20,18,26,'#788479');box(148,133,z,24,4,30,'#a49a82');}
  }
  for(const z of [-96,335]){
   box(145,103,z,15,50,14,'#5e6252');ell(149,155,z,6,10+Math.sin(t*9)*2,6,'#ffcc7e',6,3);
  }
  flush();
  const weapons=s.phase==='battle'||s.phase==='reward'?s.turrets:game.build().weapons;
- const mounts=new Map();
+ const mounts=new Map(),ramp=window.NightwatchRampart,pads=ramp?.mountAll(weapons.map((w,i)=>({type:w.type,i})));
+ if(ramp)for(const slot of ramp.slots){
+  box(181+slot.x*65,slot.y*65-5,124+slot.z*80,46,5,60,'#938166');
+ }
  for(let i=0;i<weapons.length;i++){
-  const w=weapons[i],pad=view.mount(i),x=181+pad.x*65,z=124+pad.z*80,h=pad.y*65,magic=w.element==='magic';
+  const w=weapons[i],pad=pads?.[i]??view.mount(i),x=181+pad.x*65,z=124+pad.z*80,h=pad.y*65,magic=w.element==='magic';
   mounts.set(w.itemId,{x,h,z,magic});
   box(x,h-1,z,44,8,42,'#8c8d73');
   if(magic){
@@ -115,7 +123,7 @@ function wallScene(s,game,t){
   }
  }
  for(const w of s.items.filter(it=>it.x!==null&&['shield','bastion','citadel'].includes(it.type)).slice(0,3)){
-  const pad=view.mount(w.id%3,true),x=181+pad.x*65,z=124+pad.z*80,h=pad.y*65;
+  const pad=ramp?.mount(w.type,w.id%3)??view.mount(w.id%3,true),x=181+pad.x*65,z=124+pad.z*80,h=pad.y*65;
   box(x,h+5,z,8,37,28,'#988362');box(x+2,h+18,z,5,13,12,'#ccba8f');
  }
  flush();
@@ -128,6 +136,14 @@ function wallScene(s,game,t){
   const y=mount?(mount.h+(mount.magic?58:31))*(1-k)+23*k+Math.sin(Math.PI*k)*22:24;
   const at=P(xx,y,zz),trail=P(xx-dx/len*28,y+2,zz-dy/len*34);
   line([trail,at],p.color,3.1);glow(...at,p.element==='magic'?15:9,p.color);ellipse(...at,2.8,2.8,'#fff1ce');
+ }
+ if(ramp&&s.phase==='prepare'){
+  for(const slot of ramp.slots){
+   const [x,y]=V(slot.x,slot.y+.88,slot.z);
+   if(x<46||x>W-46||y<55||y>H-105)continue;
+   c.fillStyle='#17262bdc';c.fillRect(x-31,y-16,62,19);
+   c.textAlign='center';c.font='600 12px system-ui';c.fillStyle='#ecdab2';c.fillText(slot.name.split(' · ')[1],x,y-2);
+  }
  }
  window.NightwatchFX?.marks(c,s.combatMarks,(x,y,h)=>P(x,h,Z(y)));
  if(s.phase==='battle')window.NightwatchFX?.gate(c,s.monsters,(x,y,h)=>P(x,h,Z(y)),181);
