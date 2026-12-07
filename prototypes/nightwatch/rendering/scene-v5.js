@@ -49,10 +49,10 @@ function start(){
  scene.add(wallStage.root);
  const chargeGeo=new THREE.OctahedronGeometry(.092);
  const chargeMat=new THREE.MeshBasicMaterial({color:0xa8c2ff,transparent:true,opacity:.76,depthWrite:false});
- function selectCamera(dt){
+ function selectCamera(){
   wallView=view?.active()==='wall';camera=wallView?wallCamera:topCamera;
   if(wallView){
-   const target=view.yaw();lookAngle=lerp(lookAngle,target,Math.min(1,dt*9));
+   lookAngle=view.yaw();
    const {x,y,z}=view.eye;wallCamera.position.set(x,y,z);
    wallCamera.lookAt(x+Math.cos(lookAngle)*8,y+Math.tan(view.pitch)*8,z+Math.sin(lookAngle)*8);
   }else lookAngle=0;
@@ -171,18 +171,6 @@ function start(){
   for(const [p,h] of shots)if(!liveShots.has(p)){h.dispose();shots.delete(p);}
  }
  function project(p){const q=p.clone().project(camera);return[(q.x*.5+.5)*WIDTH,(.5-q.y*.5)*HEIGHT];}
- function drawSlotLabels(s){
-  if(!wallView||s.phase!=='prepare'||!ramp)return;
-  const here=ramp.near();
-  for(const slot of ramp.slots){
-   const [x,y]=project(vec(slot.x,slot.y+.88,slot.z));
-   if(x<54||x>WIDTH-54||y<55||y>HEIGHT-75)continue;
-   const label=slot.name.split(' · ')[1],focus=slot.id===here.id&&here.d<=1.65;
-   ctx.save();ctx.font='600 12px system-ui';ctx.textAlign='center';
-   ctx.fillStyle=focus?'#594624ed':'#19292de0';ctx.fillRect(x-35,y-20,70,22);
-   ctx.fillStyle=focus?'#ffdf9a':'#d0d4bd';ctx.fillText(label,x,y-5);ctx.restore();
-  }
- }
  function drawHud(s,t){
   ctx.clearRect(0,0,WIDTH,HEIGHT);
   const world=(x,y,h)=>project(vec(gridX(x),h/65,gridZ(y)));
@@ -201,8 +189,8 @@ function start(){
   }
   for(const p of s.particles){const [x,y]=project(vec(gridX(p.x),.42,gridZ(p.y)));ctx.globalAlpha=clamp(p.life/p.total,0,1);ctx.fillStyle=p.color;if(p.text){ctx.font='bold 13px Georgia,serif';ctx.textAlign='center';ctx.fillText(p.text,x,y);}else{ctx.beginPath();ctx.arc(x,y,Math.max(1,p.size*.6),0,Math.PI*2);ctx.fill();}ctx.globalAlpha=1;}
   for(const b of s.bursts){const [x,y]=project(vec(gridX(b.x),.25,gridZ(b.y)));ctx.globalAlpha=clamp(b.life/b.max,0,1)*.7;ctx.strokeStyle=b.color;ctx.lineWidth=2.1;ctx.beginPath();ctx.ellipse(x,y,Math.max(2,b.r*.85),Math.max(1,b.r*.30),0,0,Math.PI*2);ctx.stroke();ctx.globalAlpha=1;}
-  window.NightwatchFX?.marks(ctx,s.combatMarks,world);drawSlotLabels(s);
-  if(s.phase==='prepare'){ctx.fillStyle='#f2dfb9';ctx.textAlign='center';ctx.font='600 23px Georgia,serif';ctx.fillText('THE LAST WATCH',WIDTH/2,48);ctx.font='10px Georgia,serif';ctx.fillText('THE KINGDOM SLEEPS. THE GATE REMAINS.',WIDTH/2,66);}
+  window.NightwatchFX?.marks(ctx,s.combatMarks,world);if(wallView&&s.phase==='prepare')view.guide(ctx,t);
+  if(s.phase==='prepare'&&!wallView){ctx.fillStyle='#f2dfb9';ctx.textAlign='center';ctx.font='600 23px Georgia,serif';ctx.fillText('THE LAST WATCH',WIDTH/2,48);ctx.font='10px Georgia,serif';ctx.fillText('THE KINGDOM SLEEPS. THE GATE REMAINS.',WIDTH/2,66);}
   if(s.phase==='battle'&&typeof gamePaused!=='undefined'&&gamePaused){ctx.fillStyle='#0b1b20a8';ctx.fillRect(0,0,WIDTH,HEIGHT);ctx.fillStyle='#e8d6b0';ctx.textAlign='center';ctx.font='600 34px Georgia,serif';ctx.fillText('PAUSED',WIDTH/2,HEIGHT/2);}
   if(s.gateFlash>0){ctx.fillStyle='rgba(207,81,67,'+Math.min(.16,s.gateFlash*.25)+')';ctx.fillRect(0,0,WIDTH,HEIGHT);}
  }
@@ -210,7 +198,7 @@ function start(){
  renderer.domElement.addEventListener('webglcontextlost',e=>{e.preventDefault();fallback('WebGL context lost');});
  function paint(t){if(sceneFailed)return;try{const s=game.state;if(!s)return;if(lastState!==s){resetActors();lastState=s;lastT=t;}
    const elapsed=lastT==null?.016:clamp(t-lastT,0,.06);lastT=t;const paused=s.phase==='battle'&&typeof gamePaused!=='undefined'&&gamePaused;const dt=paused?0:elapsed;frameMs=lerp(frameMs,Math.max(1,elapsed*1000),.05);
-   selectCamera(elapsed);wallStage.update(t);actors(s,t,dt);renderer.render(scene,camera);drawHud(s,t);
+   selectCamera();wallStage.update(t);actors(s,t,dt);renderer.render(scene,camera);drawHud(s,t);
    if(debugGroup.visible){const status=Object.values(assets.status);debugPanel.textContent='F2  ASSETS / V4 LOGIC\n'+Math.round(1000/frameMs)+' fps | '+renderer.info.render.calls+' draws\n'+status.filter(x=>x.state==='loaded').length+' / '+Object.keys(ASSETS_CONFIG).length+' loaded\n'+status.filter(x=>x.state==='fallback').length+' fallback\nCyan: model bounds | red: muzzle\nYellow: legacy hit radius | blue: +X facing';}
   }catch(e){fallback(e);}}
  game.renderMode='three';game.assets={status:assets.status,errors:assets.errors,preload:()=>assets.preloadAll(),config:ASSETS_CONFIG,debug:()=>debugGroup.visible,

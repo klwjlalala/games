@@ -8,7 +8,7 @@
   {id:'arcane',name:'东垛 · 奥术台',x:-.68,y:1.57,z:2.38}
  ];
  const eye={x:-2.76,y:2.73,z:0};
- let focus=null,selected=null,last=0,drawer=false,keyState='';
+ let selected=null,last=0,drawer=false,keyState='';
  const stats=()=>window.__nightwatch;
  const inWall=()=>window.NightwatchView?.active()==='wall';
  const isPrep=()=>stats()?.state.phase==='prepare';
@@ -18,6 +18,10 @@
   return !rule?null:rule.kind==='wall'?'gate':rule.kind==='weapon'?(rule.element==='magic'?'arcane':'bow'):null;
  }
  function near(){return slots.map(slot=>({...slot,d:Math.hypot(slot.x-eye.x,slot.z-eye.z)})).sort((a,b)=>a.d-b.d)[0];}
+ function target(){
+  const item=stats()?.state.items.find(i=>i.id===selected),slot=slots.find(s=>s.id===classify(item?.type));
+  return slot?{...slot,d:Math.hypot(slot.x-eye.x,slot.z-eye.z)}:null;
+ }
  function at(slot){
   return stats()?.state.items.find(x=>x.x!==null&&classify(x.type)===slot.id);
  }
@@ -44,9 +48,9 @@
   message('已拿出 '+stats().data.items[it.type].name+'。'+(where.id==='arcane'?'沿墙往右走到奥术台。':where.id==='bow'?'沿墙往左走到弓弩座。':'走近城门防护座。')+'按 E 部署。');refresh();
  }
  function use(){
-  if(!isPrep()||!inWall())return;
-  const loc=near(),held=stats().state.items.find(x=>x.id===selected);
-  if(loc.d>1.65){message('再靠近设施一点。');return;}
+  if(!isPrep()||!inWall()||drawer)return;
+  const loc=target()??near(),held=stats().state.items.find(x=>x.id===selected);
+  if(loc.d>1.65){message('再靠近 '+loc.name+' 一点。');return;}
   if(held){
    if(classify(held.type)!==loc.id){message('这件装备不适合当前台座。');return;}
    if(stats().deployRampart(held.id)){
@@ -56,7 +60,8 @@
    const item=at(loc);
    if(!item){message('空台座。按 B，打开背包选择设施。');return;}
    const result=stats().upgradeRampart(item.id);
-   message(result.ok?stats().data.items[item.type].name+'已升到 '+result.level+' 级。':result.reason);
+   const rule=stats().data.items[item.type],next=rule.kind==='weapon'?' · 输出提升':' · 防护增强';
+   message(result.ok?rule.name+'已升到 '+result.level+' 级'+next:result.reason);
   }
   keyState='';refresh();
  }
@@ -79,9 +84,11 @@
  }
  function refresh(){
   const g=stats();if(!g)return;
-  const loc=near(),item=at(loc),held=g.state.items.find(x=>x.id===selected),close=loc.d<=1.65,pre=isPrep(),wall=inWall();
+  const aimed=target(),loc=aimed??near(),item=at(loc),held=g.state.items.find(x=>x.id===selected),close=loc.d<=1.65,pre=isPrep(),wall=inWall();
   const stamp=[loc.id,close,item?.id,item?.wallLevel,selected,held?.type,pre,wall,g.state.gold,drawer].join('|');
-  by('wallInteract').hidden=!wall;
+  by('wallInteract').hidden=!wall||drawer;
+  by('wallInteract').classList.toggle('has-target',!!aimed);
+  by('bagToggle').classList.toggle('is-carrying',!!aimed);
   const d=by('stationDistance'),meters=loc.d.toFixed(1);
   if(d.textContent!==meters+' 米')d.textContent=meters+' 米';
   if(stamp===keyState)return;
@@ -90,7 +97,7 @@
   by('stationState').textContent=item?g.data.items[item.type].name+' · '+(item.wallLevel??1)+' 级': '空台座';
   const b=by('stationAction');
   b.disabled=!wall||!pre||!close||drawer||(!!held&&classify(held.type)!==loc.id)||(!held&&(!item||(item.wallLevel??1)>=3));
-  b.textContent=!pre?'交战中 · 锁定':!close?'走近设施':held?(classify(held.type)===loc.id?'部署装备 [E]':'台座不匹配'):item?((item.wallLevel??1)>=3?'已满级':('升级 '+((item.wallLevel??1)===1?5:8)+' 金币 [E]')):'背包选设施 [B]';
+  b.textContent=!pre?'交战中 · 锁定':!close?(aimed?'走近目标台座':'走近设施'):held?(classify(held.type)===loc.id?'部署装备 [E]':'台座不匹配'):item?((item.wallLevel??1)>=3?'已满级':('升级 '+((item.wallLevel??1)===1?5:8)+' 金币 [E]')):'背包选设施 [B]';
   if(drawer)buildRack();
  }
  function tick(t){
@@ -108,7 +115,7 @@
   const k=e.key.toLowerCase(),modal=by('overlay');
   if(!modal.classList.contains('hidden'))return;
   if(k==='b'){if(!e.repeat){e.preventDefault();openBag();}return;}
-  if(k==='escape'&&drawer){openBag(false);return;}
+  if(k==='escape'){if(drawer){openBag(false);return;}if(selected!==null){selected=null;message('已把装备收回背包。');refresh();return;}}
   if(!inWall()||drawer)return;
   if(k==='e'||k==='f'){if(!e.repeat){e.preventDefault();use();}return;}
   if('wasd'.includes(k)&&k.length===1){keys.add(k);e.preventDefault();}
@@ -117,5 +124,5 @@
  const moves={left:[0,-.42],right:[0,.42],forward:[.36,0],back:[-.36,0]};
  for(const b of document.querySelectorAll('[data-walk]'))b.onclick=()=>step(...moves[b.dataset.walk]);
  by('bagToggle').onclick=()=>openBag();by('closeBag').onclick=()=>openBag(false);by('stationAction').onclick=use;
- window.NightwatchRampart={eye,slots,near,at,mount,mountAll,tick,refresh,reset(){eye.x=-2.76;eye.z=0;selected=null;keys.clear();keyState='';}};
+ window.NightwatchRampart={eye,slots,near,target,at,mount,mountAll,tick,refresh,reset(){eye.x=-2.76;eye.z=0;selected=null;keys.clear();keyState='';}};
 })();

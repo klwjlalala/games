@@ -107,3 +107,12 @@ body[data-view="wall"] .wall-message{display:block;position:absolute;z-index:6;r
 .drawer-content .combat-feed{display:none!important}
 .drawer-content .item-actions{display:flex!important;visibility:visible!important}
 @media(max-width:780px){.game-layout{padding:5px 7px}.arena-shell{height:calc(100dvh - 103px);min-height:380px}.drawer-content{grid-template-columns:1fr}.drawer-content .bag-grid{max-width:200px}.wall-interact{bottom:42px;min-width:min(315px,95%);padding:5px 6px}.wall-interact strong{font-size:13px}.wall-interact small,.wall-interact span{font-size:10px}.wall-interact button{font-size:11px;padding:6px}.walk-controls button{padding:4px 7px}body[data-view="wall"] .walk-controls{bottom:12px;left:6px}body[data-view="wall"] .wall-message{bottom:8px;right:5px;max-width:53%;font-size:9px}.bottom-bag{padding:8px}.deploy-card{flex-basis:100px;padding:5px}.deploy-card small{font-size:9px}}
+
+/* Keep the view open and make carried equipment unmistakable. */
+body[data-view="wall"] #battlefield{cursor:grab;touch-action:none}
+body[data-view="wall"] #battlefield:active{cursor:grabbing}
+.wall-interact.has-target{border-color:#e0b36e;box-shadow:0 0 0 1px #7f593955,0 9px 27px #05090abb}
+.wall-interact.has-target strong{color:#ffe4a9}
+.bag-launch button.is-carrying{border-color:#edc87f}
+body[data-view="wall"] .wall-message:not(:empty){text-shadow:0 1px 2px #000}
+.bag-launch button:focus-visible,.deploy-card:focus-visible,.wall-interact button:focus-visible{outline:2px solid #ffd58b;outline-offset:3px}
