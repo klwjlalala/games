@@ -1,0 +1,555 @@
+{
+  "source_archive": "Nightwatch_55_Assets_Pack.zip",
+  "images": [
+    {
+      "id": "01",
+      "name": "守夜弓",
+      "category": "攻击单位",
+      "image": "attack-units/01_bow_守夜弓.jpg",
+      "target_glb": "bow.glb",
+      "byte_size": 429643,
+      "sha256": "469652cf2f7402d8acba7a70cab2f9c55802a1d2e232a442feca0cc805e40b71",
+      "sha": "4a35f4d64f3f65b153f7fc8d293496b80cfa91e2"
+    },
+    {
+      "id": "02",
+      "name": "星火法杖",
+      "category": "攻击单位",
+      "image": "attack-units/02_staff_星火法杖.jpg",
+      "target_glb": "staff.glb",
+      "byte_size": 393027,
+      "sha256": "7450e3bd5800284e23e9addc84560631ea60594bd7059a42918aef83bfdb7c7b",
+      "sha": "bf778f095d1dfde5db0bb843a3e61fafb50402eb"
+    },
+    {
+      "id": "03",
+      "name": "风暴连弩",
+      "category": "攻击单位",
+      "image": "attack-units/03_repeater_风暴连弩.jpg",
+      "target_glb": "repeater.glb",
+      "byte_size": 379828,
+      "sha256": "782a1ba331969fb82470d29031368edcdf82ac479a19fb8ac1e6bb7c9a58c2cb",
+      "sha": "483b65a76abe1e034fd25dcf00b1839b7b33dc53"
+    },
+    {
+      "id": "04",
+      "name": "雷击法杖",
+      "category": "攻击单位",
+      "image": "attack-units/04_storm_雷击法杖.jpg",
+      "target_glb": "storm.glb",
+      "byte_size": 387530,
+      "sha256": "51250b485a156bdeb0d003aa51c26c7e9954f0cfa3e08cc8e661801ca57c6872",
+      "sha": "80ba74da4731259c4b519d5741f0c7ca5a836be3"
+    },
+    {
+      "id": "05",
+      "name": "烈焰连弩",
+      "category": "攻击单位",
+      "image": "attack-units/05_flamebow_烈焰连弩.jpg",
+      "target_glb": "flamebow.glb",
+      "byte_size": 416508,
+      "sha256": "025035530658bc78f9e63791cdd229e352d0496b37b71c3d00b4c724dc679dc9",
+      "sha": "40f820ceeee5e1888fc589a0f70f7cb15920562e"
+    },
+    {
+      "id": "06",
+      "name": "永霜连弩",
+      "category": "攻击单位",
+      "image": "attack-units/06_icebow_永霜连弩.jpg",
+      "target_glb": "icebow.glb",
+      "byte_size": 447109,
+      "sha256": "a1047ec6464f1a204e25795260f0ba6323dde263970fac25a9db5a04352ac24b",
+      "sha": "9ff5323c7d0042433961968b4836e494d27907c5"
+    },
+    {
+      "id": "07",
+      "name": "瘟疫雷云",
+      "category": "攻击单位",
+      "image": "attack-units/07_plague_瘟疫雷云.jpg",
+      "target_glb": "plague.glb",
+      "byte_size": 375774,
+      "sha256": "6da3c2ff9db16c0ee246a42e5e31e4b4f2e30dac89d7d01105a20f36e9c0c82b",
+      "sha": "6df6f6650544fbf6098cca24a8a52253db14d1b8"
+    },
+    {
+      "id": "08",
+      "name": "天火雷炮",
+      "category": "攻击单位",
+      "image": "attack-units/08_thunderfire_天火雷炮.jpg",
+      "target_glb": "thunderfire.glb",
+      "byte_size": 441517,
+      "sha256": "85255a80ba110492a48fd09fe7a6dc4ec26ab143a1a7ad12d3be94c04c0b71d1",
+      "sha": "856bce4523f636f63c2ecae24867ed754f4509cc"
+    },
+    {
+      "id": "09",
+      "name": "末日天幕",
+      "category": "攻击单位",
+      "image": "attack-units/09_apocalypse_末日天幕.jpg",
+      "target_glb": "apocalypse.glb",
+      "byte_size": 510579,
+      "sha256": "666c6f530a7c3cef8a257b55648db30eea91fc285c2210f5e74e5b90a088187c",
+      "sha": "ff08e748bdf0e4bb4627b7c2b128fc4d078d6e0e"
+    },
+    {
+      "id": "10",
+      "name": "极光机关",
+      "category": "攻击单位",
+      "image": "attack-units/10_aurora_极光机关.jpg",
+      "target_glb": "aurora.glb",
+      "byte_size": 595410,
+      "sha256": "edd89e45f0f2860116c8863a512e09d9d9bb84ab0b096f62e79ab84f7a2ec388",
+      "sha": "5594e75655e58b5310062e3dd9d3bb0d1af1d445"
+    },
+    {
+      "id": "11",
+      "name": "木铁盾",
+      "category": "防御工事",
+      "image": "fortifications/11_shield_木铁盾.jpg",
+      "target_glb": "shield.glb",
+      "byte_size": 481065,
+      "sha256": "a088fd85814858b79a490b001f247c8e1dfc81063181500eb55a28b33ece2e33",
+      "sha": "bceab596126594082009e24fd9a11a770d395e0f"
+    },
+    {
+      "id": "12",
+      "name": "城防壁垒",
+      "category": "防御工事",
+      "image": "fortifications/12_bastion_城防壁垒.jpg",
+      "target_glb": "bastion.glb",
+      "byte_size": 468300,
+      "sha256": "1099a8d3c24f90ceed83c60e061d2ebcce5cb6fe7398bffb3c9d428489b6ed1c",
+      "sha": "6bcfbc63ea0c649d6bd95925d791038df5bc482e"
+    },
+    {
+      "id": "13",
+      "name": "冰棘城塞",
+      "category": "防御工事",
+      "image": "fortifications/13_citadel_冰棘城塞.jpg",
+      "target_glb": "citadel.glb",
+      "byte_size": 638449,
+      "sha256": "c6f2f8214b175089a107d75f6ca809ebff98f386867bb30e9ce3331b92d7e911",
+      "sha": "669bce679e9c1c3982fc558f7869e72f30f20d7a"
+    },
+    {
+      "id": "14",
+      "name": "熔火城墙",
+      "category": "防御工事",
+      "image": "fortifications/14_furnacewall_熔火城墙.jpg",
+      "target_glb": "furnacewall.glb",
+      "byte_size": 542377,
+      "sha256": "d87e964642bcc91f1941967c3e8622936dc07f6ca5ba85670be155aef7203fbe",
+      "sha": "b879d6ed99068ccedfd98d03872b67defa42399b"
+    },
+    {
+      "id": "15",
+      "name": "掠粮鼠",
+      "category": "普通怪物",
+      "image": "enemies/common/15_rat_掠粮鼠.jpg",
+      "target_glb": "rat.glb",
+      "byte_size": 393526,
+      "sha256": "c5ad5d55ffd7ad7f014fbf74b3510358fa44c4cf9ad7b1546d25dbf0dd87ccc1",
+      "sha": "5eb836fa5208dd959f9a17b415bcf9e47609ceb7"
+    },
+    {
+      "id": "16",
+      "name": "暮影蝠",
+      "category": "普通怪物",
+      "image": "enemies/common/16_bat_暮影蝠.jpg",
+      "target_glb": "bat.glb",
+      "byte_size": 292282,
+      "sha256": "2b992a37dcdf86f9ebada652a821e2fc215cdd59fe619dd6efa50a55ec9b9b67",
+      "sha": "144f1af56e343a907f2532abddd72eddd9e3baaf"
+    },
+    {
+      "id": "17",
+      "name": "铁甲虫",
+      "category": "普通怪物",
+      "image": "enemies/common/17_shell_铁甲虫.jpg",
+      "target_glb": "shell.glb",
+      "byte_size": 390416,
+      "sha256": "49ceb394c034a658ebc90acaf37f08f9686569d52c729cffcb4d8b400071061c",
+      "sha": "8aa0539a9543c83acf20d57cf0fe613a109e27c9"
+    },
+    {
+      "id": "18",
+      "name": "裂风狼",
+      "category": "普通怪物",
+      "image": "enemies/common/18_wolf_裂风狼.jpg",
+      "target_glb": "wolf.glb",
+      "byte_size": 462398,
+      "sha256": "9334170780ead734f1e5da035c53b15d015908c9a4fa7fb76b21ab2317213ceb",
+      "sha": "928e6aa4336381b5e5050abe16d56552b164c91e"
+    },
+    {
+      "id": "19",
+      "name": "腐蚀祭司",
+      "category": "特殊怪物",
+      "image": "enemies/special/19_mage_腐蚀祭司.jpg",
+      "target_glb": "mage.glb",
+      "byte_size": 440761,
+      "sha256": "b8e053b674a9461055b548fd7609c90dc5b140343f805195b06fa089f6231e53",
+      "sha": "fe02cf069485fb99ba0ed8e0321739523d7f3b23"
+    },
+    {
+      "id": "20",
+      "name": "游魂",
+      "category": "特殊怪物",
+      "image": "enemies/special/20_wisp_游魂.jpg",
+      "target_glb": "wisp.glb",
+      "byte_size": 402785,
+      "sha256": "df7badb9b2f4c3e13b5639286df55d8494ab8b1d00666d736dada9968cd0edb1",
+      "sha": "222f059aff0c447dd0a63c2573c8f1194942cf8e"
+    },
+    {
+      "id": "21",
+      "name": "破城巨兽",
+      "category": "特殊怪物",
+      "image": "enemies/special/21_brute_破城巨兽.jpg",
+      "target_glb": "brute.glb",
+      "byte_size": 454426,
+      "sha256": "626c22dc67d1f6f82b28316516e8756f4a2e0d26e65bf5551a9fe8620647fef8",
+      "sha": "1a10c033fb8be85f478b40798eb31b31cb9161e7"
+    },
+    {
+      "id": "22",
+      "name": "永夜龙",
+      "category": "Boss",
+      "image": "enemies/boss/22_boss_永夜龙.jpg",
+      "target_glb": "boss.glb",
+      "byte_size": 491627,
+      "sha256": "57fdae2b334ef94e2b829f6c0f71f79389b58be86007b5aca3a1cdb70855fdbe",
+      "sha": "299eef60339c5be8c7c563b594dbd1d250c7e43f"
+    },
+    {
+      "id": "23",
+      "name": "余烬火种",
+      "category": "辅助装备",
+      "image": "support-gear/23_ember_余烬火种.jpg",
+      "target_glb": "ember.glb",
+      "byte_size": 363490,
+      "sha256": "9fda6cd89ac82233e8db3763d6a2d080738d5afc5abcc0423429330bfb03bf07",
+      "sha": "d8ea3c23e0c8d814493ae3687911b9b2b0d87b6e"
+    },
+    {
+      "id": "24",
+      "name": "凝霜晶",
+      "category": "辅助装备",
+      "image": "support-gear/24_frost_凝霜晶.jpg",
+      "target_glb": "frost.glb",
+      "byte_size": 347619,
+      "sha256": "ff0b10fc8fd245e9dc96014766cbe93b66c66fa18fd938fa892f9ab2727fffc8",
+      "sha": "f5c48dab99f65964b3869802844e4214973c164a"
+    },
+    {
+      "id": "25",
+      "name": "毒剂瓶",
+      "category": "辅助装备",
+      "image": "support-gear/25_venom_毒剂瓶.jpg",
+      "target_glb": "venom.glb",
+      "byte_size": 365063,
+      "sha256": "db80903d34e9957a91eac4fe2a538f605bf70454e5e5f6395466d18b9682592a",
+      "sha": "7dc78da46bf3ad6fc0b83fcca123f1fb11462b3f"
+    },
+    {
+      "id": "26",
+      "name": "磨刀石",
+      "category": "辅助装备",
+      "image": "support-gear/26_whet_磨刀石.jpg",
+      "target_glb": "whet.glb",
+      "byte_size": 365579,
+      "sha256": "ebde30586c34d9bb27487fd98d101c8bd5685d99a5c79a65be7e0a288aa63f27",
+      "sha": "e38a087ae5ee5b2d5dafad5e1d416afa945c708c"
+    },
+    {
+      "id": "27",
+      "name": "炽焰熔炉",
+      "category": "辅助装备",
+      "image": "support-gear/27_brazier_炽焰熔炉.jpg",
+      "target_glb": "brazier.glb",
+      "byte_size": 409125,
+      "sha256": "2837aa505b50f08a3f7e355290277df6b074694fff41e716844956b5203c582c",
+      "sha": "5a9284f88cb45bafce0ada07dcae20c14625fca3"
+    },
+    {
+      "id": "28",
+      "name": "极寒晶核",
+      "category": "辅助装备",
+      "image": "support-gear/28_glacial_极寒晶核.jpg",
+      "target_glb": "glacial.glb",
+      "byte_size": 499047,
+      "sha256": "4171a04d181987fdbad7c5d33d3c7739b7ce2d12f6acbb8de5eaf58063aac514",
+      "sha": "e10631d5a46c1612d2c6b68457c6e62da13504ab"
+    },
+    {
+      "id": "29",
+      "name": "剧毒之心",
+      "category": "辅助装备",
+      "image": "support-gear/29_blight_剧毒之心.jpg",
+      "target_glb": "blight.glb",
+      "byte_size": 444673,
+      "sha256": "193941d4df8ad8567c3a97404a007ee32134ffafe6a3a544b0621f82e5e9cd12",
+      "sha": "cab89518b18bc556ec266d14eb360baa5e43068e"
+    },
+    {
+      "id": "30",
+      "name": "精磨核心",
+      "category": "辅助装备",
+      "image": "support-gear/30_forge_精磨核心.jpg",
+      "target_glb": "forge.glb",
+      "byte_size": 462989,
+      "sha256": "c19d3d7f54cf8a9d77d8aaadc153f597af148dffca71c0504b9fcae73b390040",
+      "sha": "c31680fbc757448228175f7f635252160295eb6b"
+    },
+    {
+      "id": "31",
+      "name": "普通箭矢",
+      "category": "投射物",
+      "image": "projectiles/31_arrow_普通箭矢.jpg",
+      "target_glb": "arrow.glb",
+      "byte_size": 119181,
+      "sha256": "bed3385de99f62f7e11897b4217b319de81e460a2c310cf29e64b46ee144995e",
+      "sha": "1a3a0f7eed047960243db607d36d8237784caa26"
+    },
+    {
+      "id": "32",
+      "name": "重型弩箭",
+      "category": "投射物",
+      "image": "projectiles/32_bolt_重型弩箭.jpg",
+      "target_glb": "bolt.glb",
+      "byte_size": 283401,
+      "sha256": "feeea300da186839837f848c2e3fc3450a0197395602b3e92557abf3b25e711d",
+      "sha": "eba769cde7656e1457d9eb79e349838d708bfa2e"
+    },
+    {
+      "id": "33",
+      "name": "奥术能量球",
+      "category": "投射物",
+      "image": "projectiles/33_arcane_orb_奥术能量球.jpg",
+      "target_glb": "arcane_orb.glb",
+      "byte_size": 289243,
+      "sha256": "db7ae5068361e371f06c757bbec940797183c00d3811acac3a133bb963ad8149",
+      "sha": "adbdc54ed15adff6af80ea56b56f3979f452ae16"
+    },
+    {
+      "id": "34",
+      "name": "火焰弹",
+      "category": "投射物",
+      "image": "projectiles/34_fire_bolt_火焰弹.jpg",
+      "target_glb": "fire_bolt.glb",
+      "byte_size": 392820,
+      "sha256": "012ea8109ce734e039abb01b1ae3ffb9422cd065dd3da4ad971b0a40ad298e61",
+      "sha": "b23b8c22b744bb3ae17d96e3c27f1fd912fd8a06"
+    },
+    {
+      "id": "35",
+      "name": "冰晶弹",
+      "category": "投射物",
+      "image": "projectiles/35_ice_shard_冰晶弹.jpg",
+      "target_glb": "ice_shard.glb",
+      "byte_size": 274272,
+      "sha256": "51da44eb2df7b03af9068db12808bb931fd6dc45f7d3ee3b585abc79352c8a17",
+      "sha": "6df2ebe8665ff63d90adae14a5ff5cbbb83ae853"
+    },
+    {
+      "id": "36",
+      "name": "剧毒弹",
+      "category": "投射物",
+      "image": "projectiles/36_poison_orb_剧毒弹.jpg",
+      "target_glb": "poison_orb.glb",
+      "byte_size": 431270,
+      "sha256": "f89a82260d30c57e1ba826b8e6da4b4484c5f2143b1a9497ef018c5ddc9df1dc",
+      "sha": "a052c1b8a96b94e91ab8b80ebdf6d3ca24ef3c75"
+    },
+    {
+      "id": "37",
+      "name": "雷电弹",
+      "category": "投射物",
+      "image": "projectiles/37_thunder_orb_雷电弹.jpg",
+      "target_glb": "thunder_orb.glb",
+      "byte_size": 376564,
+      "sha256": "0e6543eebb70378a8bcbb7ccaf2364046cb36d5c31e356805a1e06afd9cc954e",
+      "sha": "a94b7dc0779e3065e0f7ab9e80e745d0139f7452"
+    },
+    {
+      "id": "38",
+      "name": "末日陨石",
+      "category": "投射物",
+      "image": "projectiles/38_meteor_末日陨石.jpg",
+      "target_glb": "meteor.glb",
+      "byte_size": 434379,
+      "sha256": "7dc5ac953f3db439dacf0200212dac749e988d0cda2efc3d40b4bde0a567f901",
+      "sha": "ab7a6465c4937316accfdebad3ebc621e66e39e8"
+    },
+    {
+      "id": "39",
+      "name": "金币",
+      "category": "资源与战利品",
+      "image": "loot/39_gold_coin_金币.jpg",
+      "target_glb": "gold_coin.glb",
+      "byte_size": 437932,
+      "sha256": "39a742c7768ac2b7cbd2bdb1e9a91dbf50b329ea9405595de2b3d0bb5ee9f2a5",
+      "sha": "ecc99acc7a6a9961baefb81f0f6e9f1bf14cdb39"
+    },
+    {
+      "id": "40",
+      "name": "金币堆",
+      "category": "资源与战利品",
+      "image": "loot/40_gold_pile_金币堆.jpg",
+      "target_glb": "gold_pile.glb",
+      "byte_size": 518195,
+      "sha256": "262e18d209617c4d573bdf2c9855add793d860d7bc0be9893d4358d9917d2bef",
+      "sha": "ed1a6764767ab30b3d965bd701060b0be83c7c15"
+    },
+    {
+      "id": "41",
+      "name": "战利品宝箱",
+      "category": "资源与战利品",
+      "image": "loot/41_loot_chest_战利品宝箱.jpg",
+      "target_glb": "loot_chest.glb",
+      "byte_size": 509071,
+      "sha256": "7f5ba3ad6991c70e805bcbfa9a21cb0eb5457fbbbfbee5882e204810907c8153",
+      "sha": "17f233564573108e039c44d4d11c587fc7fad872"
+    },
+    {
+      "id": "42",
+      "name": "守夜堡城门",
+      "category": "场景环境",
+      "image": "environment/42_castle_gate_守夜堡城门.jpg",
+      "target_glb": "castle_gate.glb",
+      "byte_size": 483525,
+      "sha256": "8558c3f10ddad5cd72421d711c9f1f46fec95f7fedb6feb53af22b81c1f247d5",
+      "sha": "ae87fcb8682d1efd4c0765a98e163726c81bab08"
+    },
+    {
+      "id": "43",
+      "name": "城墙",
+      "category": "场景环境",
+      "image": "environment/43_castle_wall_城墙.jpg",
+      "target_glb": "castle_wall.glb",
+      "byte_size": 451722,
+      "sha256": "f587dc29894ad04620da041e2b15ec2e2f9d88cc7e1dd9c5aff68edc8a458448",
+      "sha": "aa408013490b703381e2ec8d072286e74268e06e"
+    },
+    {
+      "id": "44",
+      "name": "瞭望塔",
+      "category": "场景环境",
+      "image": "environment/44_watchtower_瞭望塔.jpg",
+      "target_glb": "watchtower.glb",
+      "byte_size": 377250,
+      "sha256": "8cad64ec20012cb838bcf51c1c6e205b1c004a26e9b5d01933f1cb1ec786250e",
+      "sha": "a73a03390c669750e094aeafbfa094e5421010f7"
+    },
+    {
+      "id": "45",
+      "name": "火炬",
+      "category": "场景环境",
+      "image": "environment/45_torch_火炬.jpg",
+      "target_glb": "torch.glb",
+      "byte_size": 372110,
+      "sha256": "856ca320222f68369c51a625f58ddd6dfcaab3416a5c590d236fad28078d841b",
+      "sha": "d8281cde97774d1f37e817f59d32bcdea8cb37f4"
+    },
+    {
+      "id": "46",
+      "name": "旗帜",
+      "category": "场景环境",
+      "image": "environment/46_banner_旗帜.jpg",
+      "target_glb": "banner.glb",
+      "byte_size": 378688,
+      "sha256": "ef91bbe77a3ecd503c114815f8c6e3494b303f1ebc15df219005b91cf5f98694",
+      "sha": "99e9a2f045aaac9d34b66ba59ffddac708e9a5c9"
+    },
+    {
+      "id": "47",
+      "name": "高大松树",
+      "category": "场景环境",
+      "image": "environment/47_pine_tree_a_高大松树.jpg",
+      "target_glb": "pine_tree_a.glb",
+      "byte_size": 400614,
+      "sha256": "f5b7dc86bee879a9e82d54f9fa90de783907f61d651826c9b1f7a62a4495c7f6",
+      "sha": "3554d95188c7d192adaf6e04f48727902660f2e0"
+    },
+    {
+      "id": "48",
+      "name": "矮松树",
+      "category": "场景环境",
+      "image": "environment/48_pine_tree_b_矮松树.jpg",
+      "target_glb": "pine_tree_b.glb",
+      "byte_size": 336943,
+      "sha256": "875b0b87cc4ae1414654a0a76807deb8a4a6c82b75b22c4909a87b9bab4f99b0",
+      "sha": "133a1cca7865e019c98cd48609865ed7794a1e7a"
+    },
+    {
+      "id": "49",
+      "name": "枯树",
+      "category": "场景环境",
+      "image": "environment/49_dead_tree_枯树.jpg",
+      "target_glb": "dead_tree.glb",
+      "byte_size": 339899,
+      "sha256": "61275eecff9876807db95213c7abf3979e3354a093d1a7bad3f9e762f6c4e9bd",
+      "sha": "5d31ba81ddd048c39a44d4eefacafef0c6b31be0"
+    },
+    {
+      "id": "50",
+      "name": "大型岩石",
+      "category": "场景环境",
+      "image": "environment/50_rock_a_大型岩石.jpg",
+      "target_glb": "rock_a.glb",
+      "byte_size": 463074,
+      "sha256": "6eb942c226d4e3f2c0088042136853bc3d6a8af37db0736bfd906309b85e7649",
+      "sha": "2bf3ee3e8086b0357353a57a4785e68f2186218b"
+    },
+    {
+      "id": "51",
+      "name": "小型岩石",
+      "category": "场景环境",
+      "image": "environment/51_rock_b_小型岩石.jpg",
+      "target_glb": "rock_b.glb",
+      "byte_size": 326186,
+      "sha256": "4a93e88ec57bc9aeb7bfc840b025bd6107f126c1ebbbcbebd0920c3b5d4bc331",
+      "sha": "cfd4545f526ce7f7708f9379126b43389de87aed"
+    },
+    {
+      "id": "52",
+      "name": "草簇",
+      "category": "场景环境",
+      "image": "environment/52_grass_clump_草簇.jpg",
+      "target_glb": "grass_clump.glb",
+      "byte_size": 303379,
+      "sha256": "fa92ca36033969fbfa3aa555de67b1a8e507321235abd8d169c2e40e0daf156f",
+      "sha": "a647fdc5c0d8591330faf35ebe98d95de09f7f6c"
+    },
+    {
+      "id": "53",
+      "name": "灌木丛",
+      "category": "场景环境",
+      "image": "environment/53_bush_灌木丛.jpg",
+      "target_glb": "bush.glb",
+      "byte_size": 332299,
+      "sha256": "67ead5ce986fd2f1e6da47e140e1de58f83507cc735ebf50cf1df0d67b3d6e41",
+      "sha": "ac3a73d05029b087db89137c6c2511cc6676e59d"
+    },
+    {
+      "id": "54",
+      "name": "建筑废墟",
+      "category": "场景环境",
+      "image": "environment/54_ruins_建筑废墟.jpg",
+      "target_glb": "ruins.glb",
+      "byte_size": 460360,
+      "sha256": "5424c49e58f3c819965e47f7a372f06ff80f2d523f8d49541c0c86810382710d",
+      "sha": "a87f458c2a51c59380e22845d331b827f810c719"
+    },
+    {
+      "id": "55",
+      "name": "远景山脉",
+      "category": "场景环境",
+      "image": "environment/55_mountain_远景山脉.jpg",
+      "target_glb": "mountain.glb",
+      "byte_size": 434663,
+      "sha256": "891b79da197e75492f2a61e9c0d09f4b96c362de27d1a53ad9cbe6c0df13883a",
+      "sha": "5513b6659f64c82f606d3b069105c7842ddc868e"
+    }
+  ]
+}
