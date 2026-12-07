@@ -37,7 +37,7 @@
    return {...m,x:m.x-n*.58,z:m.z+(n%2?.28:0),y:m.y+n*.02};
   });
  }
- function step(dx,dz){if(!inWall()||drawer)return;eye.x=limit(eye.x+dx,-3.69,-1.74);eye.z=limit(eye.z+dz,-3.48,3.48);refresh();}
+ function step(dx,dz){if(!inWall()||drawer)return;eye.x=limit(eye.x+dx,-3.69,-1.74);eye.z=limit(eye.z+dz,-3.48,3.48);window.NightwatchAudio?.step(performance.now()/1000);refresh();}
  function message(t){by('wallMessage').textContent=t;}
  function arm(id){
   if(!isPrep())return;
@@ -54,12 +54,12 @@
   if(held){
    if(classify(held.type)!==loc.id){message('这件装备不适合当前台座。');return;}
    if(stats().deployRampart(held.id)){
-    message('已部署 '+stats().data.items[held.type].name+'。');selected=null;
+    message('已部署 '+stats().data.items[held.type].name+'。');window.NightwatchAudio?.deploy(false);selected=null;
    }else message('装备背包空间不足。展开背包调整格子后再试。');
   }else{
    const item=at(loc);
    if(!item){message('空台座。按 B，打开背包选择设施。');return;}
-   const result=stats().upgradeRampart(item.id);
+   const result=stats().upgradeRampart(item.id);if(result.ok)window.NightwatchAudio?.deploy(true);
    const rule=stats().data.items[item.type],next=rule.kind==='weapon'?' · 输出提升':' · 防护增强';
    message(result.ok?rule.name+'已升到 '+result.level+' 级'+next:result.reason);
   }

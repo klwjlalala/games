@@ -82,6 +82,22 @@ export function buildRampart(T,slots){
   const flame=mesh(new T.OctahedronGeometry(.092),new T.MeshBasicMaterial({color:0xffcb79}),-.96,2.45,z);
   lamps.push({flame,light,z});
  }
+ // Watch turrets bookend the explorable wall; they sit outside its movement limits.
+ for(const side of [-1,1]){
+  const x=-.57,z=side*4.48;
+  for(let j=0;j<8;j++){
+   const radius=.82-j*.023;
+   const edge=mesh(new T.CylinderGeometry(radius-.013,radius,.326,10),stone,x,.33+j*.350,z);
+   edge.rotation.y=side*.03;
+  }
+  mesh(new T.CylinderGeometry(.79,.725,.16,10),stone,x,3.22,z);
+  mesh(new T.CylinderGeometry(.82,.82,.065,10),stone,x,3.334,z);
+  for(let j=0;j<10;j++){
+   const angle=j*Math.PI/5,bx=x+Math.cos(angle)*.661,bz=z+Math.sin(angle)*.661;
+   block(bx,3.36,bz,.34,.28,.34,0x78776c);
+   block(bx,3.63,bz,.40,.076,.40,0xaaa084);
+  }
+ }
  const matBatch=new T.InstancedMesh(unit,stone,blocks.length); const o=new T.Object3D();
  blocks.forEach((b,i)=>{o.position.set(b.x,b.y,b.z);o.scale.set(b.w,b.h,b.d);o.updateMatrix();matBatch.setMatrixAt(i,o.matrix);matBatch.setColorAt(i,new T.Color(b.color));});
  matBatch.castShadow=matBatch.receiveShadow=true;matBatch.instanceMatrix.needsUpdate=true;root.add(matBatch);

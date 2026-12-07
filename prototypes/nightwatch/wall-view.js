@@ -44,11 +44,7 @@
   if(shield) return {x:-.70-rank*.30,y:1.48,z:[-.49,.49,-2.20][col]};
   return {x:-.62-rank*.57,y:1.57+rank*.06,z:[-1.45,1.33,2.24][col]+(rank%2?.18:0)};
  };
- const charge=(w,s)=>{
-  if(!w||w.element!=='magic'||s.phase!=='battle'||w.cool<=0||w.cool>.28)return 0;
-  const ready=s.monsters.some(m=>!m._dead&&m.hp>0&&m.x-181<=w.range);
-  return ready?Math.max(0,1-w.cool/.28):0;
- };
+ const charge=(w,s)=>s.phase==='battle'?w?.charge??0:0;
  by('wallView').onclick=()=>choose('wall');by('overviewView').onclick=()=>choose('overview');
  by('wallLeft').onclick=()=>turn(-1);by('wallRight').onclick=()=>turn(1);
  by('wallDirection').onclick=()=>{look=1;heading=0;tilt=0;show();};

@@ -116,3 +116,27 @@ body[data-view="wall"] #battlefield:active{cursor:grabbing}
 .bag-launch button.is-carrying{border-color:#edc87f}
 body[data-view="wall"] .wall-message:not(:empty){text-shadow:0 1px 2px #000}
 .bag-launch button:focus-visible,.deploy-card:focus-visible,.wall-interact button:focus-visible{outline:2px solid #ffd58b;outline-offset:3px}
+
+/* Let the battlefield breathe; one quiet HUD and fewer competing hard edges. */
+:root{--night-panel:#101820;--night-gilt:#d9b678}
+body{background:#070d14}
+.top{background:linear-gradient(90deg,#141d24,#0b111a 74%);border-color:#bca47040}
+.arena-shell{border-color:#94856c61;background:#101823;box-shadow:0 12px 70px #0009}
+.arena-bar,.view-bar,.arena-controls,.gate-rail{background:#111c26;border-color:#8a7a562c}
+.arena-bar .wave-ident strong{color:#f7eacb}
+.arena-stats .coin,.arena-stats #goldLabel{color:#efca80}
+.view-bar button,#watchSound{background:#111a22;color:#cfdae0;border-color:#b9ad8d38}
+.view-bar button[aria-pressed="true"]:not(#watchSound){background:#5a4229;border-color:#bb945c;color:#ffeac6}
+#watchSound{margin-left:auto}#wallLook{margin-left:5px}
+body[data-view="wall"] .arena-inner{background:#0a111c}
+body[data-view="wall"] .corner-note{display:none}
+body[data-view="wall"] .wall-interact{background:#080f19d9;bottom:14px;border-color:#a7936e79}
+body[data-view="wall"] .wall-interact.has-target{border-color:#dfb779}
+body[data-view="wall"] .walk-controls{bottom:14px}
+body[data-view="wall"] .wall-message{bottom:14px;background:#0a1421ba}
+.bag-launch,.bottom-bag{background:linear-gradient(135deg,#202831,#0c141c 75%);border-color:#ac936572}
+.bottom-bag .deploy-card{background:#1f2a34;border-color:#ac936572;min-height:49px}
+.bottom-bag .deploy-card:not(:disabled):hover{background:#4b3c30;border-color:#e0ba7f}
+body[data-phase="battle"][data-view="wall"] .wall-interact,body[data-phase="battle"][data-view="wall"] .wall-message{display:none}
+body[data-view="wall"] .arena-inner canvas{filter:saturate(.96) contrast(1.04)}
+@media(max-width:780px){body[data-view="wall"] .wall-interact{bottom:52px}body[data-view="wall"] .wall-message{bottom:10px}.view-bar #watchSound{margin-left:1px}.view-bar #wallLook{margin-left:auto}}

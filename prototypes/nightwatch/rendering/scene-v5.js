@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import {AssetManager,ASSETS_CONFIG} from './AssetManager.js';
-import {buildRampart} from './wall-model.js?v=8';
+import {buildRampart} from './wall-model.js?v=11';
 
 const TILE=65,GATE=181,LANE0=209,WIDTH=1080,HEIGHT=480;
 const vec=(x=0,y=0,z=0)=>new THREE.Vector3(x,y,z);
@@ -24,6 +24,10 @@ function start(){
  topCamera.position.set(6.25,12,15);topCamera.lookAt(6.25,.25,0);
  const view=window.NightwatchView,wallCamera=new THREE.PerspectiveCamera(view?.fov??48,WIDTH/HEIGHT,.13,90);
  let camera=topCamera,wallView=false,lookAngle=0;
+ const skyTexture=new THREE.TextureLoader().load('./assets/scenery/moonlit-pass.webp',()=>{sky.visible=wallView;});
+ skyTexture.colorSpace=THREE.SRGBColorSpace;
+ const sky=new THREE.Mesh(new THREE.PlaneGeometry(108,72),new THREE.MeshBasicMaterial({map:skyTexture,fog:false,toneMapped:false,depthWrite:false}));
+ sky.position.set(51,2,1);sky.rotation.y=-Math.PI/2;sky.renderOrder=-100;sky.visible=false;scene.add(sky);
  const hemi=new THREE.HemisphereLight(0xd6e7ff,0x48543d,2.1);scene.add(hemi);
  const sun=new THREE.DirectionalLight(0xffdfb8,2.8);sun.position.set(-3,11,7);sun.target.position.set(5,0,0);sun.castShadow=true;
  sun.shadow.mapSize.set(2048,2048);sun.shadow.camera.left=-12;sun.shadow.camera.right=12;sun.shadow.camera.top=9;sun.shadow.camera.bottom=-9;sun.shadow.camera.near=.5;sun.shadow.camera.far=32;sun.shadow.bias=-.0002;sun.shadow.normalBias=.035;sun.shadow.radius=3;scene.add(sun,sun.target);
@@ -51,6 +55,7 @@ function start(){
  const chargeMat=new THREE.MeshBasicMaterial({color:0xa8c2ff,transparent:true,opacity:.76,depthWrite:false});
  function selectCamera(){
   wallView=view?.active()==='wall';camera=wallView?wallCamera:topCamera;
+  sky.visible=wallView&&!!skyTexture.image;sun.intensity=wallView?1.6:2.8;hemi.intensity=wallView?1.55:2.1;
   if(wallView){
    lookAngle=view.yaw();
    const {x,y,z}=view.eye;wallCamera.position.set(x,y,z);
@@ -105,6 +110,7 @@ function start(){
    const aim=d.w?.lastAim;
    h.root.rotation.y=aim?Math.atan2(h.root.position.z-gridZ(aim.y),Math.max(.08,gridX(aim.x)-h.root.position.x)):0;
    if(d.w&&d.w.fireCount!==undefined&&h.lastFire!==d.w.fireCount){if(h.lastFire>=0&&d.w.fireCount>h.lastFire)h.fire=t;h.lastFire=d.w.fireCount;}
+   h.charge=view?.charge(d.w,s)??0;
    const f=t-h.fire,attacking=f>=0&&f<.28;const native=h.animation?.play(attacking?'attack':'idle');h.animation?.update(dt);
    h.motion.position.set(0,h.cfg.groundOffset,0);h.motion.rotation.set(0,0,0);h.motion.scale.set(1,1,1);
    if(!native){const breathe=1+.016*Math.sin(t*2.7+d.i),charge=view?.charge(d.w,s)??0;
@@ -177,15 +183,19 @@ function start(){
   if(s.phase==='battle')window.NightwatchFX?.gate(ctx,s.monsters,world,GATE);
   for(const h of guns.values()){
    const age=t-h.fire;
-   if(age<0||age>.19||h.cfg.category!=='defenders')continue;
+   if(h.cfg.category!=='defenders'||!h.charge&&(age<0||age>.24))continue;
    const [x,y]=project(h.motion.localToWorld(h.muzzle.clone()));
-   window.NightwatchFX?.flash(ctx,x,y,age/.19,h.id==='staff'||h.id==='storm');
+   if(['staff','storm','plague','thunderfire','apocalypse','aurora'].includes(h.id)){
+    if(wallView&&view.cameraFrame().toCamera(...h.motion.localToWorld(h.muzzle.clone()).toArray())[2]<.13)continue;
+    window.NightwatchFX?.spell(ctx,x,y,h.charge,age<0?0:Math.max(0,1-age/.24),t,1.12);
+   }else if(age>=0&&age<.19)window.NightwatchFX?.flash(ctx,x,y,age/.19,false);
   }
   for(const h of enemies.values()){const m=h.entity;if(m.hp>=m.maxHp&&m.type!=='boss')continue;const [x,y]=project(h.root.position.clone().add(vec(0,h.height+h.cfg.groundOffset+.13,0))),w=m.type==='boss'?65:29;ctx.fillStyle='#1b302d';ctx.fillRect(x-w/2-1,y-1,w+2,6);ctx.fillStyle='#613c43';ctx.fillRect(x-w/2,y,w,4);ctx.fillStyle=m.type==='boss'?'#e5c17e':'#a9d391';ctx.fillRect(x-w/2,y,w*clamp(m.hp/m.maxHp,0,1),4);}
   for(const [p,h] of shots){
    const at=h.root.position,end=at.clone().add(vec(-1,0,0).applyQuaternion(h.root.quaternion).multiplyScalar(p.element==='magic'?.43:.31));
    const [x,y]=project(at),[tx,ty]=project(end);
-   ctx.beginPath();ctx.lineCap='round';ctx.lineWidth=p.element==='magic'?3:2;ctx.strokeStyle=p.color;ctx.moveTo(tx,ty);ctx.lineTo(x,y);ctx.stroke();
+   if(p.element==='magic')window.NightwatchFX?.bolt(ctx,[tx,ty],[x,y],1-(p.life/1.35),1.1);
+   else{ctx.beginPath();ctx.lineCap='round';ctx.lineWidth=2;ctx.strokeStyle=p.color;ctx.moveTo(tx,ty);ctx.lineTo(x,y);ctx.stroke();}
   }
   for(const p of s.particles){const [x,y]=project(vec(gridX(p.x),.42,gridZ(p.y)));ctx.globalAlpha=clamp(p.life/p.total,0,1);ctx.fillStyle=p.color;if(p.text){ctx.font='bold 13px Georgia,serif';ctx.textAlign='center';ctx.fillText(p.text,x,y);}else{ctx.beginPath();ctx.arc(x,y,Math.max(1,p.size*.6),0,Math.PI*2);ctx.fill();}ctx.globalAlpha=1;}
   for(const b of s.bursts){const [x,y]=project(vec(gridX(b.x),.25,gridZ(b.y)));ctx.globalAlpha=clamp(b.life/b.max,0,1)*.7;ctx.strokeStyle=b.color;ctx.lineWidth=2.1;ctx.beginPath();ctx.ellipse(x,y,Math.max(2,b.r*.85),Math.max(1,b.r*.30),0,0,Math.PI*2);ctx.stroke();ctx.globalAlpha=1;}
