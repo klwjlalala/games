@@ -40,7 +40,8 @@ test('named node wins after normalization and legacy model keeps config fallback
  h.writeUInt32LE(chunk.length,12);
  const fixture=Buffer.concat([h,chunk,orig.subarray(20+jsize)]);
  fixture.writeUInt32LE(fixture.length,8);
- await page.route('**/assets/models/defenders/staff.glb',r=>r.fulfill({body:fixture,contentType:'model/gltf-binary'}));
+ const staffRoute='**/asset-studio/generated/staff/staff.glb';
+ await page.route(staffRoute,r=>r.fulfill({body:fixture,contentType:'model/gltf-binary'}));
  await page.goto(URL);
  const result=await page.evaluate(async()=>{
   const {AssetManager}=await import('/prototypes/nightwatch/rendering/AssetManager.js');
@@ -53,7 +54,8 @@ test('named node wins after normalization and legacy model keeps config fallback
   return {delta:expected.distanceTo(v.model.muzzle),named:expected.toArray(),actual:v.model.muzzle.toArray()};
  });
  expect(result.delta).toBeLessThan(0.000001);
- await page.unroute('**/assets/models/defenders/staff.glb');
+ await page.unroute(staffRoute);
+ await page.route(staffRoute,r=>r.fulfill({body:orig,contentType:'model/gltf-binary'}));
  const unchanged=await page.evaluate(async()=>{
   const {AssetManager,ASSETS_CONFIG}=await import('/prototypes/nightwatch/rendering/AssetManager.js');
   const item=await new AssetManager().load('staff');

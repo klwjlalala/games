@@ -27,7 +27,7 @@ export const ASSETS_CONFIG = Object.freeze({
   },
   "staff": {
     "category": "defenders",
-    "modelPath": "./assets/models/defenders/staff.glb",
+    "modelPath": "./asset-studio/generated/staff/staff.glb",
     "tileFitRatio": 0.55,
     "rotationOffset": 1.5707963267948966,
     "muzzleOffset": {
@@ -45,7 +45,7 @@ export const ASSETS_CONFIG = Object.freeze({
     "heightFitRatio": 1.12,
     "castShadow": true,
     "receiveShadow": true,
-    "tint": 11585279,
+    "tint": null,
     "fallback": "staff"
   },
   "repeater": {

@@ -1,0 +1,16 @@
+{
+  "assets": [
+    {
+      "id": "staff",
+      "path": "asset-studio/generated/staff/staff.glb",
+      "bytes": 306388,
+      "sha": "d2d4c851fbbaf7adb30180e6e0058d0204c30916",
+      "sha256": "a03a629364c4e520f1e4bd51ea960f33c2e2dac2b6ecef73c98df8521546159e",
+      "clips": [],
+      "reference": "asset-studio/references/attack-units/02_staff_星火法杖.jpg",
+      "triangles": 4050,
+      "primitives": 15,
+      "generator": "asset-studio/generated/staff/staff.mjs"
+    }
+  ]
+}
