@@ -46,7 +46,15 @@ function normalize(scene,cfg){
  normalized.updateMatrixWorld(true);
  const bounds=new THREE.Box3().setFromObject(normalized,true),dims=bounds.getSize(V());
  if(!validSize(dims)||Math.abs(bounds.min.y)>1e-4||Math.max(dims.x,dims.z)>cfg.tileFitRatio+1e-4)throw Error('normalization failed');
- return {root:normalized,bounds,dims,muzzle:V(bounds.max.x*cfg.muzzleOffset.x,bounds.max.y*cfg.muzzleOffset.y,bounds.max.z*cfg.muzzleOffset.z)};
+ let muzzle=V(bounds.max.x*cfg.muzzleOffset.x,bounds.max.y*cfg.muzzleOffset.y,bounds.max.z*cfg.muzzleOffset.z);
+ const muzzleNode=scene.getObjectByName('Muzzle');
+ if(muzzleNode){
+  const anchor=normalized.worldToLocal(muzzleNode.getWorldPosition(V()));
+  if([anchor.x,anchor.y,anchor.z].every(Number.isFinite)){
+   muzzle=anchor;
+  }
+ }
+ return {root:normalized,bounds,dims,muzzle};
 }
 export class AssetManager{
  constructor(){this.loader=new GLTFLoader();this.cache=new Map();this.status={};this.errors={};this.queue=[];this.active=0;}

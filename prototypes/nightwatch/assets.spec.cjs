@@ -24,3 +24,41 @@ test('missing model safely retains placeholder and core combat',async({page})=>{
  expect(await page.evaluate(()=>window.__nightwatch.renderMode)).toBe('three');
  await page.locator('#startWaveBtn').click();expect(await page.evaluate(()=>window.__nightwatch.state.phase)).toBe('battle');
 });
+
+const {readFileSync}=require('node:fs');
+const {join}=require('node:path');
+test('named node wins after normalization and legacy model keeps config fallback', async({page})=>{
+ const orig=readFileSync(join(__dirname,'assets/models/defenders/staff.glb'));
+ const jsize=orig.readUInt32LE(12);
+ const gltf=JSON.parse(orig.subarray(20,20+jsize).toString());
+ const id=gltf.nodes.length;
+ gltf.nodes.push({name:'Muzzle',translation:[0.07,0.45,-0.08]});
+ gltf.scenes[gltf.scene??0].nodes.push(id);
+ const text=Buffer.from(JSON.stringify(gltf));
+ const chunk=Buffer.concat([text,Buffer.alloc((4-text.length%4)%4,32)]);
+ const h=Buffer.from(orig.subarray(0,20));
+ h.writeUInt32LE(chunk.length,12);
+ const fixture=Buffer.concat([h,chunk,orig.subarray(20+jsize)]);
+ fixture.writeUInt32LE(fixture.length,8);
+ await page.route('**/assets/models/defenders/staff.glb',r=>r.fulfill({body:fixture,contentType:'model/gltf-binary'}));
+ await page.goto(URL);
+ const result=await page.evaluate(async()=>{
+  const {AssetManager}=await import('/prototypes/nightwatch/rendering/AssetManager.js');
+  const a=new AssetManager();
+  const v=await a.load('staff');
+  if(!v)throw Error(JSON.stringify(a.errors));
+  v.model.root.updateMatrixWorld(true);
+  const marker=v.model.root.getObjectByName('Muzzle');
+  const expected=marker.getWorldPosition(v.model.muzzle.clone());
+  return {delta:expected.distanceTo(v.model.muzzle),named:expected.toArray(),actual:v.model.muzzle.toArray()};
+ });
+ expect(result.delta).toBeLessThan(0.000001);
+ await page.unroute('**/assets/models/defenders/staff.glb');
+ const unchanged=await page.evaluate(async()=>{
+  const {AssetManager,ASSETS_CONFIG}=await import('/prototypes/nightwatch/rendering/AssetManager.js');
+  const item=await new AssetManager().load('staff');
+  const b=item.model.bounds.max, c=ASSETS_CONFIG.staff.muzzleOffset;
+  return item.model.muzzle.toArray().map((x,i)=>x-[b.x*c.x,b.y*c.y,b.z*c.z][i]);
+ });
+ expect(unchanged).toEqual([0,0,0]);
+});
