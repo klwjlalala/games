@@ -3,8 +3,10 @@ import { SCENES, TIME_MODES } from '../config/scenes.js';
 import { formatWorldTime } from '../world/simulation/world-clock.js';
 import { getWeatherLabel, isAdverseWeather } from '../world/simulation/weather.js';
 import { advanceResidentNeeds, chooseResidentNeedAction } from '../world/simulation/resident-needs.js';
-import { advanceRelationship, createRelationshipState } from '../world/simulation/resident-relationships.js';
+import { advanceRelationship, applyRelationshipEvent, createRelationshipState } from '../world/simulation/resident-relationships.js';
 import { hasActiveProductionJob, startProductionJob } from '../world/simulation/production.js';
+import { executeTrade } from '../world/simulation/economy.js';
+import { harvestResourceNode } from '../world/entities/resource-nodes.js';
 import { getItemCount, removeItem } from '../world/entities/inventory.js';
 import { advanceStridePhase, updateEntityDirection, vectorTo8Dir } from '../engine/animator.js';
 import { audio } from '../engine/audio.js';
@@ -446,18 +448,116 @@ function updateResidentNeeds(resident, gameMinutes) {
     }
   }
 
+}
+
+function recordResidentTrade(firstId, secondId) {
+  const first = state.residents.find(resident => resident.id === firstId);
+  const second = state.residents.find(resident => resident.id === secondId);
+  if (!first || !second) return;
+
+  for (const [owner, other] of [[first, second], [second, first]]) {
+    const relationship = owner.relationships[other.id] || (owner.relationships[other.id] = createRelationshipState());
+    applyRelationshipEvent(relationship, 'trade_completed');
+  }
+}
+
+function worldTradeContext() {
+  return {
+    dayIndex: state.worldClock.dayIndex,
+    minuteOfDay: state.worldClock.minuteOfDay
+  };
+}
+
+function updateResidentWork(resident) {
   if (resident.id === 'orin' && isAtResidentPoi(resident, 'windmill_mill_interior', 'millstone')
     && !hasActiveProductionJob(state.productionJobs, 'windmill_flour')) {
-    const millInventory = state.inventories.buildings.windmill_mill;
     const job = startProductionJob(
       state.productionJobs,
       'windmill_flour',
-      millInventory,
+      state.inventories.buildings.windmill_mill,
       'windmill-' + state.nextProductionJobId
     );
     if (job) {
       state.nextProductionJobId += 1;
       recordResidentMemory(resident, '开始将小麦送入石磨，准备加工面粉。');
+    }
+  }
+
+  if (resident.id === 'finn' && isAtResidentPoi(resident, 'old_pier', 'fishing_spot_west')) {
+    const residentInventory = state.inventories.residents.finn;
+    if (getItemCount(residentInventory, 'fish_raw') === 0) {
+      const node = state.resourceNodes.find(item =>
+        item.sceneId === 'old_pier' && item.resourceId === 'fish_trap' && !item.collected
+      );
+      if (node) harvestResourceNode(node, residentInventory);
+    }
+
+    if (getItemCount(residentInventory, 'fish_raw') > 0) {
+      const transaction = executeTrade(state.economy, {
+        buyerWalletId: 'building:fish_market',
+        sellerWalletId: 'resident:finn',
+        buyerInventory: state.inventories.buildings.fish_market,
+        sellerInventory: residentInventory,
+        itemId: 'fish_raw',
+        quantity: 1,
+        unitPrice: 7,
+        context: worldTradeContext()
+      });
+      if (transaction) recordResidentMemory(resident, '向鱼市交付了一份鲜鱼。');
+    }
+  }
+
+  if (resident.id === 'mara' && isAtResidentPoi(resident, 'inn_interior', 'inn_counter')) {
+    const innInventory = state.inventories.buildings.seabreeze_inn;
+    if (getItemCount(innInventory, 'prepared_meal') >= 8
+      || hasActiveProductionJob(state.productionJobs, 'inn_meal')) return;
+
+    const fishMarketInventory = state.inventories.buildings.fish_market;
+    if (getItemCount(innInventory, 'fish_raw') < 1) {
+      const transaction = executeTrade(state.economy, {
+        buyerWalletId: 'building:seabreeze_inn',
+        sellerWalletId: 'building:fish_market',
+        buyerInventory: innInventory,
+        sellerInventory: fishMarketInventory,
+        itemId: 'fish_raw',
+        quantity: 1,
+        unitPrice: 8,
+        context: worldTradeContext()
+      });
+      if (transaction) {
+        recordResidentTrade('mara', 'finn');
+        recordResidentMemory(resident, '从旧港鱼市采购了一份鲜鱼。');
+      }
+    }
+
+    if (getItemCount(innInventory, 'flour') < 1) {
+      const transaction = executeTrade(state.economy, {
+        buyerWalletId: 'building:seabreeze_inn',
+        sellerWalletId: 'resident:orin',
+        buyerInventory: innInventory,
+        sellerInventory: state.inventories.buildings.windmill_mill,
+        itemId: 'flour',
+        quantity: 1,
+        unitPrice: 6,
+        context: worldTradeContext()
+      });
+      if (transaction) {
+        recordResidentTrade('mara', 'orin');
+        recordResidentMemory(resident, '从磨坊采购了一份面粉。');
+      }
+    }
+
+    if (getItemCount(innInventory, 'fish_raw') >= 1 && getItemCount(innInventory, 'flour') >= 1) {
+      const job = startProductionJob(
+        state.productionJobs,
+        'inn_meal',
+        innInventory,
+        'inn-' + state.nextProductionJobId
+      );
+      if (job) {
+        state.nextProductionJobId += 1;
+        recordResidentMemory(resident, '开始用鲜鱼和面粉准备旅馆热餐。');
+      }
     }
   }
 }
@@ -472,6 +572,7 @@ export function updateResidents(dt) {
 
   for (const res of state.residents) {
     updateResidentNeeds(res, gameMinutes);
+    updateResidentWork(res);
     if (res.strollCooldown > 0) res.strollCooldown = Math.max(0, res.strollCooldown - dt);
     if (res.barkCooldown > 0) res.barkCooldown = Math.max(0, res.barkCooldown - dt);
     if (res.speechBubble) {
