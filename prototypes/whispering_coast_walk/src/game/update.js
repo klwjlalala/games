@@ -8,7 +8,7 @@ import { curScene, dom, state } from '../state.js';
 import { damagePlayer, spawnFootParticles, triggerPerfectDodge, update8Direction } from './combat.js';
 import {
   applySceneSwitch,
-  collectFlower,
+  collectResourceNode,
   initSceneAtmospherePoints,
   renderDialogueLine,
   startSceneTransition,
@@ -51,7 +51,7 @@ export function initLivingEnvironment() {
 
 export function update(dt) {
   state.elapsed += dt;
-  updateResourceNodes(state.flowers, dt);
+  updateResourceNodes(state.resourceNodes, dt);
 
   // Smooth Time-of-Day Lighting Interpolation
   const targetLight = TIME_MODES[state.timeIndex];
@@ -183,7 +183,7 @@ export function update(dt) {
         if (c.pendingInteract) {
           const pi = c.pendingInteract; c.pendingInteract = null;
           if (pi.kind === 'npc') talkToResident(pi.ref);
-          else if (pi.kind === 'flower') collectFlower(pi.ref);
+          else if (pi.kind === 'resource') collectResourceNode(pi.ref);
           else if (pi.kind === 'portal') startSceneTransition(pi.ref.targetScene, pi.ref.targetSpawn);
         }
       }
@@ -324,11 +324,12 @@ export function update(dt) {
       minD = dNpc;
     }
   }
-  if (state.currentSceneId === 'coast') {
-    for (const fl of state.flowers) {
-      if (fl.collected) continue;
-      const d = Math.hypot(c.x - fl.x, c.y - fl.y);
-      if (d < 0.08 && d < minD) { near = { kind: 'flower', x: fl.x, y: fl.y - 0.07, prompt: '采集风铃草', ref: fl }; minD = d; }
+  for (const node of state.resourceNodes) {
+    if (node.sceneId !== sc.id || node.collected) continue;
+    const d = Math.hypot(c.x - node.x, c.y - node.y);
+    if (d < node.radius && d < minD) {
+      near = { kind: 'resource', x: node.x, y: node.y - 0.07, prompt: node.prompt, ref: node };
+      minD = d;
     }
   }
   for (const hs of sc.hotspots) {

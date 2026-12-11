@@ -2,9 +2,10 @@ import { SCENES, TIME_MODES } from '../config/scenes.js';
 import { isWalkablePoint } from '../engine/nav.js';
 import { state } from '../state.js';
 import { addItem, restoreInventory, serializeInventory } from '../world/entities/inventory.js';
+import { RESOURCE_DEFS } from '../world/definitions/resources.js';
 
 const SAVE_KEY = 'whispering-coast-walk.save';
-const SAVE_VERSION = 2;
+const SAVE_VERSION = 3;
 let saveWriteFailed = false;
 
 function bounded(value, min, max, fallback) {
@@ -13,6 +14,12 @@ function bounded(value, min, max, fallback) {
 
 function whole(value, min, max, fallback) {
   return Math.round(bounded(value, min, max, fallback));
+}
+
+function resetWorldInventories() {
+  restoreInventory(state.inventories.player, []);
+  for (const inventory of Object.values(state.inventories.residents)) restoreInventory(inventory, []);
+  for (const inventory of Object.values(state.inventories.buildings)) restoreInventory(inventory, []);
 }
 
 export function saveGame() {
@@ -33,7 +40,11 @@ export function saveGame() {
       maxExp: c.maxExp,
       stamina: c.stamina
     },
-    inventory: serializeInventory(state.inventory),
+    inventories: {
+      player: serializeInventory(state.inventories.player),
+      residents: Object.fromEntries(Object.entries(state.inventories.residents).map(([id, inventory]) => [id, serializeInventory(inventory)])),
+      buildings: Object.fromEntries(Object.entries(state.inventories.buildings).map(([id, inventory]) => [id, serializeInventory(inventory)]))
+    },
     journal: {
       metLina: state.journal.metLina,
       metHorn: state.journal.metHorn,
@@ -42,11 +53,11 @@ export function saveGame() {
       slimesDefeated: state.journal.slimesDefeated,
       notes: Array.isArray(state.journal.notes) ? state.journal.notes.slice(-50) : []
     },
-    flowers: state.flowers.map(flower => ({
-      id: flower.id,
-      resourceId: flower.resourceId,
-      collected: flower.collected,
-      regrowAt: flower.regrowAt
+    resourceNodes: state.resourceNodes.map(node => ({
+      id: node.id,
+      resourceId: node.resourceId,
+      collected: node.collected,
+      regrowRemaining: node.regrowRemaining
     })),
     slimes: state.slimes.map(slime => ({
       id: slime.id,
@@ -85,7 +96,7 @@ export function loadGame() {
     if (!raw) return false;
 
     const saved = JSON.parse(raw);
-    if (!saved || ![1, SAVE_VERSION].includes(saved.version) || !SCENES[saved.sceneId] || !saved.char) return false;
+    if (!saved || ![1, 2, SAVE_VERSION].includes(saved.version) || !SCENES[saved.sceneId] || !saved.char) return false;
 
     const scene = SCENES[saved.sceneId];
     const x = Number(saved.char.x);
@@ -108,13 +119,18 @@ export function loadGame() {
     c.exp = bounded(saved.char.exp, 0, c.maxExp, c.exp);
     c.stamina = bounded(saved.char.stamina, 0, 100, c.stamina);
     if (saved.version === 1) {
-      state.inventory.items = [];
+      resetWorldInventories();
       addItem(state.inventory, 'windflower_potion', whole(saved.char.potions, 0, 99, 0));
-      const legacyFlowers = (Array.isArray(saved.flowers) ? saved.flowers : [])
-        .filter(item => item?.collected).length;
+      const legacyFlowers = (Array.isArray(saved.flowers) ? saved.flowers : []).filter(item => item?.collected).length;
       if (saved.journal?.favorStatus !== 'helped') addItem(state.inventory, 'windflower', legacyFlowers);
-    } else {
+    } else if (saved.version === 2) {
+      resetWorldInventories();
       restoreInventory(state.inventory, saved.inventory || []);
+    } else {
+      const inventories = saved.inventories || {};
+      restoreInventory(state.inventories.player, inventories.player || []);
+      for (const [id, inventory] of Object.entries(state.inventories.residents)) restoreInventory(inventory, inventories.residents?.[id] || []);
+      for (const [id, inventory] of Object.entries(state.inventories.buildings)) restoreInventory(inventory, inventories.buildings?.[id] || []);
     }
     c.hpTrail = c.hp;
     c.hpTrailDelay = 0;
@@ -154,15 +170,21 @@ export function loadGame() {
         : []
     };
 
-    const flowerStates = new Map((Array.isArray(saved.flowers) ? saved.flowers : []).map(item => [item.id, item]));
-    for (const flower of state.flowers) {
-      const item = flowerStates.get(flower.id);
+    const savedResourceNodes = Array.isArray(saved.resourceNodes) ? saved.resourceNodes : (Array.isArray(saved.flowers) ? saved.flowers : []);
+    const resourceStates = new Map(savedResourceNodes.map(item => [item.id, item]));
+    for (const node of state.resourceNodes) {
+      const item = resourceStates.get(node.id);
       if (!item) continue;
-      if (item.resourceId && item.resourceId !== flower.resourceId) {
-        throw new Error(`Saved resource type does not match: ${flower.id}`);
-      }
-      flower.collected = item.collected === true;
-      flower.regrowAt = Number.isFinite(item.regrowAt) ? item.regrowAt : null;
+      if (item.resourceId && item.resourceId !== node.resourceId) throw new Error('Saved resource type does not match: ' + node.id);
+      node.collected = item.collected === true;
+      if (!node.collected) { node.regrowRemaining = null; continue; }
+      const definition = RESOURCE_DEFS[node.resourceId];
+      if (definition.regrowSeconds === null) { node.regrowRemaining = null; continue; }
+      const remaining = Number.isFinite(item.regrowRemaining)
+        ? item.regrowRemaining
+        : (Number.isFinite(item.regrowAt) ? Math.max(0, (item.regrowAt - Date.now()) / 1000) : definition.regrowSeconds);
+      node.regrowRemaining = Math.max(0, remaining);
+      if (node.regrowRemaining === 0) { node.collected = false; node.regrowRemaining = null; }
     }
 
     const slimeStates = new Map((Array.isArray(saved.slimes) ? saved.slimes : []).map(item => [item.id, item]));

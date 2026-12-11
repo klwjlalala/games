@@ -1,5 +1,6 @@
 import { FENCE_LINE, GRID_COLS, GRID_ROWS } from '../config/scenes.js';
 import { getResidentsInScene } from '../game/residents.js';
+import { RESOURCE_DEFS } from '../world/definitions/resources.js';
 import { curScene, dom, state } from '../state.js';
 import { pickEntityFrame } from './animator.js';
 import { getCameraDrawRect, getDepthScale, getFenceDepthY, sceneToScreen } from './nav.js';
@@ -12,6 +13,36 @@ function drawSoftGlow(ctx, x, y, r, c0, c1) {
   ctx.beginPath();
   ctx.arc(x, y, r, 0, Math.PI * 2);
   ctx.fill();
+}
+
+function drawResourceNode(ctx, node, camRect, time) {
+  const definition = RESOURCE_DEFS[node.resourceId];
+  const pos = sceneToScreen(node.x, node.y, camRect);
+  const height = camRect.h * 0.115 * getDepthScale(node.y);
+  if (node.resourceId === 'windflower_patch' && state.assets.item_windflower) {
+    const sprite = state.assets.item_windflower;
+    const scale = height / sprite.height;
+    drawSoftGlow(ctx, pos.x, pos.y - height * 0.45, height * 0.72, 'rgba(125,211,252,0.38)', 'rgba(56,189,248,0)');
+    ctx.drawImage(sprite.canvas, pos.x - sprite.anchorX * scale, pos.y - sprite.footY * scale + Math.sin(time * 2.8 + node.phase) * 2.5, sprite.width * scale, sprite.height * scale);
+    return;
+  }
+  const radius = Math.max(7, height * 0.2);
+  drawSoftGlow(ctx, pos.x, pos.y - radius * 0.5, radius * 2.8, 'rgba(255,255,255,0.24)', 'rgba(255,255,255,0)');
+  ctx.save();
+  ctx.translate(pos.x, pos.y);
+  ctx.fillStyle = definition.color;
+  ctx.beginPath();
+  ctx.ellipse(0, -radius * 0.5, radius * 1.2, radius * 0.82, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(255,255,255,0.78)';
+  ctx.lineWidth = 1.4;
+  ctx.stroke();
+  ctx.fillStyle = '#ffffff';
+  ctx.font = '700 ' + Math.max(10, radius * 1.25) + 'px sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(definition.glyph, 0, -radius * 0.5);
+  ctx.restore();
 }
 
 function drawShadedSprite(ctx, sprite, refHeight, pos, targetH, flipX, el, shadeFactor = 0, opts = {}) {
@@ -491,9 +522,16 @@ export function renderMinimap() {
   for (const res of getResidentsInScene(sc.id)) {
     mctx.fillStyle = '#4ade80'; mctx.beginPath(); mctx.arc(res.x * w, mapY(res.y), 4, 0, Math.PI * 2); mctx.fill();
   }
+  for (const node of state.resourceNodes) {
+    if (node.sceneId !== sc.id || node.collected) continue;
+    mctx.fillStyle = RESOURCE_DEFS[node.resourceId].color;
+    mctx.beginPath();
+    mctx.arc(node.x * w, mapY(node.y), 3.2, 0, Math.PI * 2);
+    mctx.fill();
+  }
   if (sc.id === 'coast') {
-    mctx.fillStyle = '#38bdf8'; state.flowers.forEach(fl => { if (!fl.collected) { mctx.beginPath(); mctx.arc(fl.x * w, mapY(fl.y), 3, 0, Math.PI * 2); mctx.fill(); } });
-    mctx.fillStyle = '#f87171'; state.slimes.forEach(sl => { if (sl.alive) { mctx.beginPath(); mctx.arc(sl.x * w, mapY(sl.y), 3.2, 0, Math.PI * 2); mctx.fill(); } });
+    mctx.fillStyle = '#f87171';
+    state.slimes.forEach(sl => { if (sl.alive) { mctx.beginPath(); mctx.arc(sl.x * w, mapY(sl.y), 3.2, 0, Math.PI * 2); mctx.fill(); } });
   }
   const px = state.char.x * w, py = mapY(state.char.y);
   mctx.save(); mctx.translate(px, py); mctx.rotate(state.char.facingAngle);
@@ -637,7 +675,6 @@ export function render() {
     queue.push({ type: 'fg_fence', y: getFenceDepthY(state.char.x) });
     queue.push({ type: 'fg_signpost', y: 0.93 });
     queue.push({ type: 'fg_bush', y: 0.985 });
-    state.flowers.forEach(fl => { if (!fl.collected) queue.push({ type: 'flower', y: fl.y, ref: fl }); });
     state.slimes.forEach(sl => { if (sl.alive) queue.push({ type: 'slime', y: sl.y, ref: sl }); });
   } else if (sc.id === 'town') {
     queue.push({ type: 'town_well', y: 0.855 });
@@ -646,17 +683,13 @@ export function render() {
     queue.push({ type: 'inn_counter_front', y: 0.67 });
     queue.push({ type: 'inn_bed_front', y: 0.72 });
   }
+  for (const node of state.resourceNodes) if (node.sceneId === sc.id && !node.collected) queue.push({ type: 'resource', y: node.y, ref: node });
   queue.sort((a, b) => a.y - b.y);
 
   for (const item of queue) {
     if (item.type === 'player') drawPlayer(ctx, camRect, el);
     else if (item.type === 'npc') drawNpc(ctx, item.ref, camRect, el);
-    else if (item.type === 'flower' && state.assets.item_windflower) {
-      const fl = item.ref, pos = sceneToScreen(fl.x, fl.y, camRect), ds = getDepthScale(fl.y), th = camRect.h * 0.115 * ds;
-      const sp = state.assets.item_windflower, scF = th / sp.height;
-      drawSoftGlow(ctx, pos.x, pos.y - th * 0.45, th * 0.72, 'rgba(125,211,252,0.38)', 'rgba(56,189,248,0)');
-      ctx.drawImage(sp.canvas, pos.x - sp.anchorX * scF, pos.y - sp.footY * scF + Math.sin(t * 2.8 + fl.phase) * 2.5, sp.width * scF, sp.height * scF);
-    }
+    else if (item.type === 'resource') drawResourceNode(ctx, item.ref, camRect, t);
     else if (item.type === 'slime') drawSlime(ctx, item.ref, camRect);
     else if (item.type === 'town_well') drawTownWellForeground(ctx, 'well', camRect);
     else if (item.type === 'town_wall') drawTownWellForeground(ctx, 'wall', camRect);

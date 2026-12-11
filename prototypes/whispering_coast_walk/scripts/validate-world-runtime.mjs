@@ -3,6 +3,9 @@ import { RESIDENT_DEFS } from '../src/config/residents.js';
 import { BUILDINGS } from '../src/world/definitions/buildings.js';
 import { ITEMS } from '../src/world/definitions/items.js';
 import { RESOURCE_DEFS } from '../src/world/definitions/resources.js';
+import { RESOURCE_SPAWNS } from '../src/world/definitions/resource-spawns.js';
+import { addItem, createInventory, getItemCount, transferItems } from '../src/world/entities/inventory.js';
+import { createResourceNode, harvestResourceNode, updateResourceNodes } from '../src/world/entities/resource-nodes.js';
 import { INTERIOR_SCENES } from '../src/world/definitions/interior-scenes.js';
 import { OUTDOOR_SPACES } from '../src/world/definitions/spaces.js';
 import { SPACE_CONNECTIONS } from '../src/world/definitions/connections.js';
@@ -245,9 +248,37 @@ for (const [resourceId, resource] of Object.entries(RESOURCE_DEFS)) {
   if (!Number.isInteger(resource.yield) || resource.yield < 1) {
     errors.push(`Resource has an invalid yield: ${resourceId}`);
   }
-  if (!Number.isFinite(resource.regrowMs) || resource.regrowMs < 0) {
+  if (resource.regrowSeconds !== null && (!Number.isFinite(resource.regrowSeconds) || resource.regrowSeconds <= 0)) {
     errors.push(`Resource has an invalid regrowth duration: ${resourceId}`);
   }
+}
+
+const resourceSpawnIds = new Set();
+for (const spawn of RESOURCE_SPAWNS) {
+  if (resourceSpawnIds.has(spawn.id)) errors.push(`Duplicate resource node id: ${spawn.id}`);
+  resourceSpawnIds.add(spawn.id);
+  if (!RESOURCE_DEFS[spawn.resourceId]) { errors.push(`Resource node uses an unknown definition: ${spawn.id}/${spawn.resourceId}`); continue; }
+  const scene = SCENES[spawn.sceneId];
+  if (!scene) { errors.push(`Resource node scene does not exist: ${spawn.id}/${spawn.sceneId}`); continue; }
+  if (!isWalkable(spawn, scene)) errors.push(`Resource node is not on walkable ground: ${spawn.sceneId}/${spawn.id}`);
+}
+
+const transferSource = createInventory('validation:source', 2);
+const transferTarget = createInventory('validation:target', 2);
+addItem(transferSource, 'fish_raw', 2);
+if (transferItems(transferSource, transferTarget, 'fish_raw', 2) !== 2 || getItemCount(transferSource, 'fish_raw') !== 0 || getItemCount(transferTarget, 'fish_raw') !== 2) errors.push('Inventory transfer did not move a complete item stack.');
+const fishSpawn = RESOURCE_SPAWNS.find(spawn => spawn.resourceId === 'fish_trap');
+const fishNode = createResourceNode(fishSpawn.resourceId, fishSpawn);
+const fishInventory = createInventory('validation:fish', 2);
+if (harvestResourceNode(fishNode, fishInventory) !== RESOURCE_DEFS.fish_trap.yield || !fishNode.collected) errors.push('Renewable fish resource did not harvest into inventory.');
+updateResourceNodes([fishNode], RESOURCE_DEFS.fish_trap.regrowSeconds);
+if (fishNode.collected || fishNode.regrowRemaining !== null) errors.push('Renewable resource did not regrow after its configured interval.');
+const ironSpawn = RESOURCE_SPAWNS.find(spawn => spawn.resourceId === 'iron_ore_cache');
+const ironNode = createResourceNode(ironSpawn.resourceId, ironSpawn);
+const ironInventory = createInventory('validation:iron', 2);
+harvestResourceNode(ironNode, ironInventory);
+updateResourceNodes([ironNode], 24 * 60 * 60);
+if (!ironNode.collected) errors.push('Finite iron supply unexpectedly regenerated.');
 }
 
 for (const [itemId, item] of Object.entries(ITEMS)) {
@@ -315,6 +346,9 @@ for (const building of Object.values(BUILDINGS)) {
       errors.push(`Building workstation has an unsupported runtime status: ${building.id}/${workstation.id}`);
     }
   }
+  if (building.storageWorkstationId && !building.workstations.some(item => item.id === building.storageWorkstationId)) {
+    errors.push(`Building storage workstation is not registered: ${building.id}/${building.storageWorkstationId}`);
+  }
 }
 
 for (const scene of Object.values(SCENES)) {
@@ -369,6 +403,6 @@ if (errors.length) {
   process.exitCode = 1;
 } else {
   console.log(
-    `World runtime valid: ${OUTDOOR_SPACES.length} outdoor scenes, ${Object.keys(INTERIOR_SCENES).length} interiors, ${Object.keys(BUILDINGS).length} buildings, ${Object.keys(ITEMS).length} items, ${Object.keys(RESOURCE_DEFS).length} resource definitions, ${SPACE_CONNECTIONS.length} outdoor connections; all POIs, building links and resident routes reachable.`
+    `World runtime valid: ${OUTDOOR_SPACES.length} outdoor scenes, ${Object.keys(INTERIOR_SCENES).length} interiors, ${Object.keys(BUILDINGS).length} buildings, ${Object.keys(ITEMS).length} items, ${Object.keys(RESOURCE_DEFS).length} resource definitions, ${RESOURCE_SPAWNS.length} resource nodes, ${SPACE_CONNECTIONS.length} outdoor connections; all resource nodes, POIs, building links and resident routes reachable.`
   );
 }

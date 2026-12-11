@@ -87,12 +87,10 @@ function commandMoveTo(clientX, clientY, withRipple) {
         return;
       }
     }
-    if (sc.id === 'coast') {
-      for (const fl of state.flowers) {
-        if (!fl.collected && Math.hypot(nx - fl.x, ny - (fl.y - 0.03)) < 0.05) {
-          assignPath(findPathAStar(state.char.x, state.char.y, fl.x, fl.y), { kind: 'flower', ref: fl });
-          return;
-        }
+    for (const node of state.resourceNodes) {
+      if (node.sceneId === sc.id && !node.collected && Math.hypot(nx - node.x, ny - (node.y - 0.03)) < 0.05) {
+        assignPath(findPathAStar(state.char.x, state.char.y, node.x, node.y), { kind: 'resource', ref: node });
+        return;
       }
     }
   }

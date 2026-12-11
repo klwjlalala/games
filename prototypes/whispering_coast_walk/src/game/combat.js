@@ -6,7 +6,8 @@ import { TIME_MODES } from '../config/scenes.js';
 import { getBuildingForHotspot, getBuildingForPortal, getWorkstationForHotspot, isBuildingOpen } from '../world/queries/buildings.js';
 import {
   advanceDialogue,
-  collectFlower,
+  collectResourceNode,
+  openBuildingStorage,
   openDialogue,
   startSceneTransition,
   talkToResident,
@@ -242,7 +243,7 @@ export function triggerInteract() {
     }
     startSceneTransition(target.ref.targetScene, target.ref.targetSpawn);
   } else if (target.kind === 'npc') talkToResident(target.ref);
-  else if (target.kind === 'flower') collectFlower(target.ref);
+  else if (target.kind === 'resource') collectResourceNode(target.ref);
   else if (target.kind === 'lore') {
     const workstation = getWorkstationForHotspot(curScene().id, target.ref);
     const building = getBuildingForHotspot(curScene().id, target.ref) || workstation?.building;
@@ -251,7 +252,8 @@ export function triggerInteract() {
       return;
     }
     if (workstation) {
-      openDialogue([{
+      if (building.storageWorkstationId === workstation.workstation.id) openBuildingStorage(building, workstation);
+      else openDialogue([{
         speaker: `${workstation.building.name} · ${workstation.workstation.name}`,
         side: 'left',
         showLeft: true,
