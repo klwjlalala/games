@@ -270,5 +270,64 @@ export const INTERIOR_SCENES = {
       { id: 'millstone', workstationId: 'millstone', name: '石磨', prompt: '检查石磨', x: 0.50, y: 0.75, radius: 0.09 },
       { id: 'flour_station', workstationId: 'flour_station', name: '面粉装袋台', prompt: '检查面粉装袋台', x: 0.77, y: 0.75, radius: 0.09 }
     ]
+  },
+  herb_greenhouse_interior: {
+    id: 'herb_greenhouse_interior',
+    name: '草药温室',
+    type: 'interior',
+    buildingId: 'herb_greenhouse',
+    exteriorSceneId: 'windmill_hill',
+    bgKey: 'bg_herb_greenhouse_interior',
+    surfaceDefault: 'dirt',
+    minimapColor: '#83a66b',
+    spawnDefault: { x: 0.50, y: 0.86 },
+    walkablePoly: [
+      { x: 0.10, y: 0.95 }, { x: 0.10, y: 0.45 }, { x: 0.18, y: 0.40 },
+      { x: 0.82, y: 0.40 }, { x: 0.90, y: 0.45 }, { x: 0.90, y: 0.95 }
+    ],
+    dirtPoly: [],
+    obstacles: [
+      [
+        { x: 0.12, y: 0.50 }, { x: 0.34, y: 0.50 },
+        { x: 0.34, y: 0.64 }, { x: 0.12, y: 0.64 }
+      ],
+      [
+        { x: 0.68, y: 0.46 }, { x: 0.88, y: 0.46 },
+        { x: 0.88, y: 0.64 }, { x: 0.68, y: 0.64 }
+      ]
+    ],
+    shadeZones: [],
+    waterZones: [],
+    sunbeams: [
+      { x: 0.22, w: 0.18, alpha: 0.08 },
+      { x: 0.50, w: 0.18, alpha: 0.07 },
+      { x: 0.78, w: 0.16, alpha: 0.06 }
+    ],
+    nightLights: [
+      { x: 0.22, y: 0.54, r: 0.045, color: '190,230,160' },
+      { x: 0.78, y: 0.54, r: 0.045, color: '190,230,160' }
+    ],
+    pois: {
+      seed_bench: { id: 'seed_bench', label: '育苗台', x: 0.23, y: 0.72, tags: ['grow', 'seed'] },
+      potting_table: { id: 'potting_table', label: '分盆工作台', x: 0.50, y: 0.75, tags: ['work', 'grow'] },
+      herb_beds: { id: 'herb_beds', label: '草药种植床', x: 0.77, y: 0.75, tags: ['grow', 'gather'] }
+    },
+    portals: [
+      {
+        id: 'exit_herb_greenhouse',
+        kind: 'exit',
+        x: 0.50,
+        y: 0.94,
+        targetScene: 'windmill_hill',
+        targetSpawn: { x: 0.30, y: 0.86 },
+        prompt: '离开草药温室',
+        radius: 0.075
+      }
+    ],
+    hotspots: [
+      { id: 'seed_bench', workstationId: 'seed_bench', name: '育苗台', prompt: '检查育苗台', x: 0.23, y: 0.72, radius: 0.09 },
+      { id: 'potting_table', workstationId: 'potting_table', name: '分盆工作台', prompt: '检查分盆工作台', x: 0.50, y: 0.75, radius: 0.09 },
+      { id: 'herb_beds', workstationId: 'herb_beds', name: '草药种植床', prompt: '查看草药种植床', x: 0.77, y: 0.75, radius: 0.09 }
+    ]
   }
 };
