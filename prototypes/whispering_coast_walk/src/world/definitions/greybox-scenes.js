@@ -242,6 +242,17 @@ export const GREYBOX_SCENES = {
         targetSpawn: { x: 0.50, y: 0.86 },
         prompt: '进入风车磨坊',
         radius: 0.075
+      },
+      {
+        id: 'enter_herb_greenhouse',
+        kind: 'door',
+        buildingId: 'herb_greenhouse',
+        x: 0.28,
+        y: 0.82,
+        targetScene: 'herb_greenhouse_interior',
+        targetSpawn: { x: 0.50, y: 0.86 },
+        prompt: '进入草药温室',
+        radius: 0.075
       }
     ],
     hotspots: [
