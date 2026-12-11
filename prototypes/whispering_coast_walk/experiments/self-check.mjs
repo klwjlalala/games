@@ -73,6 +73,11 @@ for (const id of [
   const output = await runDemo(id, { storage: demoStorage });
   assert.equal(output.status, 'ok', id + ' should run without an LLM');
 }
+const cooperation = await runDemo('D06', { storage: demoStorage });
+assert.equal(cooperation.status, 'ok');
+assert.equal(cooperation.details.tasks.every(task => task.status === 'completed'), true);
+assert.equal(cooperation.details.finalStocks.innFlour, 4);
+
 for (const id of ['C03','C04','C05','D02','D03']) {
   const output = await runDemo(id, { storage: demoStorage });
   assert.equal(output.status, 'needs-model', id + ' must not fake an LLM response');
