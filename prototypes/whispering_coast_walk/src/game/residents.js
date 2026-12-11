@@ -3,6 +3,7 @@ import { SCENES, TIME_MODES } from '../config/scenes.js';
 import { advanceStridePhase, updateEntityDirection, vectorTo8Dir } from '../engine/animator.js';
 import { audio } from '../engine/audio.js';
 import { findPathAStar, getCameraDrawRect, getDepthScale, pointInPolygon } from '../engine/nav.js';
+import { findSceneRoute } from '../world/queries/scene-graph.js';
 import { curScene, state } from '../state.js';
 
 export function buildWorldSnapshot(res = null) {
@@ -29,6 +30,9 @@ export function buildWorldSnapshot(res = null) {
         sceneId: r.sceneId,
         sceneName: SCENES[r.sceneId]?.name || r.sceneId,
         poiId: r.currentPoiId,
+        targetSceneId: r.targetSceneId,
+        targetSceneName: SCENES[r.targetSceneId]?.name || r.targetSceneId,
+        isTravelling: r.sceneId !== r.targetSceneId,
         activity: r.activity
       })),
     journal: { ...state.journal },
@@ -158,6 +162,45 @@ export const RuleScheduleBrain = {
   }
 };
 
+function resetResidentRoute(res) {
+  res.route = [];
+  res.routeStartSceneId = null;
+  res.routeTargetSceneId = null;
+  res.routeUnavailable = false;
+}
+
+function ensureResidentRoute(res) {
+  if (res.routeStartSceneId === res.sceneId && res.routeTargetSceneId === res.targetSceneId) return;
+
+  const route = findSceneRoute(SCENES, res.sceneId, res.targetSceneId);
+  res.route = route || [];
+  res.routeStartSceneId = res.sceneId;
+  res.routeTargetSceneId = res.targetSceneId;
+  res.routeUnavailable = route === null;
+  res.path = [];
+  res.pathFailedTargetKey = null;
+}
+
+function enterNextResidentScene(res, step, offscreen = false) {
+  const destination = SCENES[step.toSceneId];
+  let arrival = step.arrivalPosition;
+  if (offscreen && step.toSceneId === res.targetSceneId) {
+    arrival = destination.pois?.[res.targetPoiId] || arrival;
+  }
+
+  res.sceneId = step.toSceneId;
+  res.x = arrival.x;
+  res.y = arrival.y;
+  res.currentPoiId = offscreen && res.sceneId === res.targetSceneId ? res.targetPoiId : null;
+  res.route.shift();
+  res.routeStartSceneId = res.sceneId;
+  res.path = [];
+  res.pathFailedTargetKey = null;
+  res.crossTravelTimer = 0;
+  res.isMoving = false;
+  res.animState = 'idle';
+}
+
 export function initResidents() {
   state.residents = RESIDENT_DEFS.map(def => {
     const startSched = def.schedule.morning;
@@ -183,6 +226,10 @@ export function initResidents() {
       targetPoiId: poiId,
       activity: startSched.activity,
       path: [],
+      route: [],
+      routeStartSceneId: null,
+      routeTargetSceneId: null,
+      routeUnavailable: false,
       isMoving: false,
       dirKey: 'front',
       flipX: false,
@@ -250,6 +297,7 @@ export function commandResident(residentId, { sceneId, poiId, activity, bark } =
   res.decisionTimer = res.decisionInterval;
   res.path = [];
   res.pathFailedTargetKey = null;
+  resetResidentRoute(res);
   return true;
 }
 
@@ -351,47 +399,39 @@ export function updateResidents(dt) {
       requestResidentDecision(res);
     }
 
-    // Off-screen cross-scene travel
-    if (res.sceneId !== state.currentSceneId && res.targetSceneId !== res.sceneId) {
-      res.crossTravelTimer += dt;
-      if (res.crossTravelTimer >= 2.2) {
-        const destScene = SCENES[res.targetSceneId];
-        const destPoi = destScene?.pois?.[res.targetPoiId] || destScene?.spawnDefault;
-        if (destScene && destPoi) {
-          res.sceneId = destScene.id;
-          res.x = destPoi.x;
-          res.y = destPoi.y;
-          res.currentPoiId = res.targetPoiId;
-          res.path = [];
-          res.pathFailedTargetKey = null;
-          res.crossTravelTimer = 0;
-        }
+    ensureResidentRoute(res);
+
+    // Off-screen residents still traverse the same portal graph, one adjacent scene at a time.
+    if (res.sceneId !== state.currentSceneId) {
+      if (res.sceneId !== res.targetSceneId && !res.routeUnavailable) {
+        const step = res.route[0];
+        if (!step) throw new Error(`Resident route ended before destination: ${res.id} ${res.sceneId} -> ${res.targetSceneId}`);
+        res.crossTravelTimer += dt;
+        const travelSeconds = step.kind === 'door' || step.kind === 'exit' ? 0.7 : 2.2;
+        if (res.crossTravelTimer >= travelSeconds) enterNextResidentScene(res, step, true);
+      } else {
+        res.crossTravelTimer = 0;
       }
       res.isMoving = false;
+      res.animState = 'idle';
       continue;
     }
     res.crossTravelTimer = 0;
 
-    // On-screen walking (A* only runs in active scene where navGrid matches)
+    // On-screen residents walk to the next portal in their world route.
     if (res.sceneId === state.currentSceneId) {
       if (res.targetSceneId !== res.sceneId) {
-        // Walk toward portal leading to targetSceneId
-        const sc = curScene();
-        const portal = sc.portals.find(p => p.targetScene === res.targetSceneId) || sc.portals[0];
-        if (portal) {
+        if (!res.routeUnavailable) {
+          const step = res.route[0];
+          if (!step) throw new Error(`Resident route ended before destination: ${res.id} ${res.sceneId} -> ${res.targetSceneId}`);
+          const portal = curScene().portals.find(candidate => candidate.id === step.portalId);
+          if (!portal) throw new Error(`Resident route portal is missing: ${res.sceneId}/${step.portalId}`);
           if (Math.hypot(portal.x - res.x, portal.y - res.y) < 0.055) {
-            const destScene = SCENES[res.targetSceneId];
-            const destPoi = destScene?.pois?.[res.targetPoiId] || destScene?.spawnDefault;
-            res.sceneId = destScene.id;
-            res.x = destPoi.x;
-            res.y = destPoi.y;
-            res.currentPoiId = res.targetPoiId;
-            res.path = [];
-            res.pathFailedTargetKey = null;
-            res.isMoving = false;
+            enterNextResidentScene(res, step);
             continue;
-          } else if (res.path.length === 0) {
-            const pathKey = res.sceneId + '->' + res.targetSceneId;
+          }
+          if (res.path.length === 0) {
+            const pathKey = `${res.sceneId}->${res.targetSceneId}:${portal.id}`;
             if (res.pathFailedTargetKey !== pathKey) {
               res.path = findPathAStar(res.x, res.y, portal.x, portal.y);
               if (res.path.length === 0) res.pathFailedTargetKey = pathKey;
@@ -489,6 +529,7 @@ function applyBrainDecision(res, decision) {
   if (changed) {
     res.path = [];
     res.pathFailedTargetKey = null;
+    resetResidentRoute(res);
   }
 
   const bark = typeof decision.bark === 'string' ? decision.bark.trim().slice(0, 120) : '';
