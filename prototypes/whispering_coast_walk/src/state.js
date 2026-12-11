@@ -1,5 +1,6 @@
 import { ASSET_MANIFEST } from './config/assets.js';
 import { GRID_COLS, GRID_ROWS, SCENES, TIME_MODES } from './config/scenes.js';
+import { addItem, createInventory } from './world/entities/inventory.js';
 
 export const dom = {};
 
@@ -47,6 +48,9 @@ function makeCharAnimSet() {
 const astraAnimSet = makeCharAnimSet();
 const linaAnimSet = makeCharAnimSet();
 const hornAnimSet = makeCharAnimSet();
+
+const playerInventory = createInventory('player', 24);
+addItem(playerInventory, 'windflower_potion', 1);
 
 export const state = {
   currentSceneId: 'coast',
@@ -108,7 +112,6 @@ export const state = {
     shadeFactor: 0,
     level: 24, hp: 100, maxHp: 100, hpTrail: 100, hpTrailDelay: 0,
     exp: 20, maxExp: 100, stamina: 100,
-    potions: 1,
     invulnTimer: 0, dashInvulnTimer: 0, perfectDodgedThisDash: false,
     hitFlashTimer: 0,
     dashTimer: 0, dashDirX: 0, dashDirY: -1,
@@ -119,6 +122,7 @@ export const state = {
     pendingInteract: null, nearInteract: null
   },
 
+  inventory: playerInventory,
   residents: [],
   journal: {
     metLina: false,
