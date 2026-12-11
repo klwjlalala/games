@@ -4,6 +4,7 @@
   "type": "module",
   "scripts": {
     "start": "node server.mjs",
-    "check": "node self-check.mjs"
+    "check": "node self-check.mjs",
+    "start:game": "node ../server.mjs"
   }
 }
