@@ -250,6 +250,9 @@ for (const building of Object.values(BUILDINGS)) {
   if (!entrance || entrance.targetScene !== building.interiorSceneId || entrance.buildingId !== building.id) {
     errors.push(`Building entrance does not match its definition: ${building.id}/${building.entrancePortalId}`);
   }
+  if (!exterior?.pois?.[building.exteriorPoiId]) {
+    errors.push(`Building exterior POI does not exist: ${building.id}/${building.exteriorPoiId}`);
+  }
   if (interior && (interior.buildingId !== building.id || interior.exteriorSceneId !== building.exteriorSceneId)) {
     errors.push(`Building interior ownership does not match: ${building.id}/${building.interiorSceneId}`);
   }
