@@ -12,12 +12,15 @@ import {
   collectResourceNode,
   initSceneAtmospherePoints,
   renderDialogueLine,
+  updateTimeHeaderUI,
   startSceneTransition,
   talkToResident,
   gainExperience,
   updateHpUI
 } from './dialogue.js';
 import { getResidentsInScene, updateResidents } from './residents.js';
+
+let lastClockDisplayKey = '';
 
 export function initLivingEnvironment() {
   state.petals = Array.from({ length: 18 }, (_, i) => ({
@@ -53,6 +56,11 @@ export function initLivingEnvironment() {
 export function update(dt) {
   state.elapsed += dt;
   advanceWorldClock(state.worldClock, dt);
+  const clockDisplayKey = state.worldClock.dayIndex + ':' + Math.floor(state.worldClock.minuteOfDay);
+  if (clockDisplayKey !== lastClockDisplayKey) {
+    lastClockDisplayKey = clockDisplayKey;
+    updateTimeHeaderUI();
+  }
   updateResourceNodes(state.resourceNodes, dt * state.worldClock.timeScale * 60);
 
   // Smooth Time-of-Day Lighting Interpolation
