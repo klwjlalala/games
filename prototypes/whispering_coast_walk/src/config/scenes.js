@@ -1,4 +1,5 @@
 import { GREYBOX_SCENES } from '../world/definitions/greybox-scenes.js';
+import { INTERIOR_SCENES } from '../world/definitions/interior-scenes.js';
 
 export const GRID_COLS = 64;
 export const GRID_ROWS = 36;
@@ -220,4 +221,4 @@ export const SCENES = {
   }
 };
 
-Object.assign(SCENES, GREYBOX_SCENES);
+Object.assign(SCENES, GREYBOX_SCENES, INTERIOR_SCENES);
