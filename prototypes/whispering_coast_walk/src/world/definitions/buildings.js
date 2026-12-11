@@ -7,6 +7,7 @@ export const BUILDINGS = {
     entrancePortalId: 'enter_inn',
     exteriorPoiId: 'inn_front',
     interiorSceneId: 'inn_interior',
+    storageWorkstationId: 'front_desk',
     operator: { residentId: null, name: '玛拉' },
     opening: {
       openModes: ['morning', 'sunset', 'night'],
@@ -34,6 +35,7 @@ export const BUILDINGS = {
     entrancePortalId: 'enter_blacksmith',
     exteriorPoiId: 'blacksmith_front',
     interiorSceneId: 'blacksmith_interior',
+    storageWorkstationId: 'tool_bench',
     operator: { residentId: null, name: '铁匠师傅' },
     opening: {
       openModes: ['morning', 'sunset'],
@@ -63,7 +65,7 @@ export const BUILDINGS = {
         hotspotId: 'blacksmith_bench',
         name: '维修工作台',
         status: 'inspectable',
-        description: '工作台上摆着钳子、锉刀和几件待修工具。维修服务会在统一物品耐久与库存系统接入后开放。'
+        description: '工作台上摆着钳子、锉刀和几件待修工具。这里可存取铁料与木料；维修服务仍待物品耐久系统接入。'
       }
     ]
   },
@@ -75,6 +77,7 @@ export const BUILDINGS = {
     entrancePortalId: 'enter_fish_market',
     exteriorPoiId: 'fish_market',
     interiorSceneId: 'fish_market_interior',
+    storageWorkstationId: 'ice_storage',
     operator: { residentId: null, name: '鱼市摊主' },
     opening: {
       openModes: ['morning', 'sunset'],
@@ -104,7 +107,7 @@ export const BUILDINGS = {
         hotspotId: 'ice_storage',
         name: '冰鲜储藏柜',
         status: 'inspectable',
-        description: '厚木柜里铺着碎冰和海盐。冷藏能力将影响鱼货腐败速度，目前只开放查看。'
+        description: '厚木柜里铺着碎冰和海盐。这里可存取鱼获；冷藏与保鲜规则将在世界时间系统接入后启用。'
       }
     ]
   },
@@ -116,6 +119,7 @@ export const BUILDINGS = {
     entrancePortalId: 'enter_windmill_mill',
     exteriorPoiId: 'windmill_yard',
     interiorSceneId: 'windmill_mill_interior',
+    storageWorkstationId: 'grain_hopper',
     operator: { residentId: null, name: '守磨老人' },
     opening: {
       openModes: ['morning', 'sunset'],
@@ -130,7 +134,7 @@ export const BUILDINGS = {
         hotspotId: 'grain_hopper',
         name: '谷物料斗',
         status: 'inspectable',
-        description: '料斗负责接收麦粒并控制进入磨盘的流量。它会在谷物库存和加工配方接入后成为磨坊生产入口。'
+        description: '料斗负责接收麦粒并控制进入磨盘的流量。当前可存取谷物；磨粉生产规则将在配方系统接入后启用。'
       },
       {
         id: 'millstone',
@@ -156,6 +160,7 @@ export const BUILDINGS = {
     entrancePortalId: 'enter_herb_greenhouse',
     exteriorPoiId: 'herb_greenhouse',
     interiorSceneId: 'herb_greenhouse_interior',
+    storageWorkstationId: 'herb_beds',
     operator: { residentId: 'lina', name: '莉娜' },
     opening: {
       openModes: ['morning', 'sunset'],
@@ -185,7 +190,7 @@ export const BUILDINGS = {
         hotspotId: 'herb_beds',
         name: '草药种植床',
         status: 'inspectable',
-        description: '种植床按光照和湿度分区。不同草药的成熟时间、产量和环境偏好会由后续种植模拟负责。'
+        description: '种植床按光照和湿度分区。这里可存取草药；成熟时间、产量和环境偏好仍由后续种植模拟负责。'
       }
     ]
    },

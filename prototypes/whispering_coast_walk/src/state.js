@@ -1,6 +1,8 @@
 import { ASSET_MANIFEST } from './config/assets.js';
+import { RESIDENT_DEFS } from './config/residents.js';
 import { GRID_COLS, GRID_ROWS, SCENES, TIME_MODES } from './config/scenes.js';
-import { addItem, createInventory } from './world/entities/inventory.js';
+import { BUILDINGS } from './world/definitions/buildings.js';
+import { addItem, createInventoryRegistry } from './world/entities/inventory.js';
 
 export const dom = {};
 
@@ -49,7 +51,8 @@ const astraAnimSet = makeCharAnimSet();
 const linaAnimSet = makeCharAnimSet();
 const hornAnimSet = makeCharAnimSet();
 
-const playerInventory = createInventory('player', 24);
+const inventories = createInventoryRegistry({ residentIds: RESIDENT_DEFS.map(resident => resident.id), buildingIds: Object.keys(BUILDINGS) });
+const playerInventory = inventories.player;
 addItem(playerInventory, 'windflower_potion', 1);
 
 export const state = {
@@ -123,6 +126,7 @@ export const state = {
   },
 
   inventory: playerInventory,
+  inventories,
   residents: [],
   journal: {
     metLina: false,
@@ -132,7 +136,7 @@ export const state = {
     slimesDefeated: 0,
     notes: []
   },
-  flowers: [],
+  resourceNodes: [],
   slimes: [],
   expOrbs: [],
   floatingTexts: [],

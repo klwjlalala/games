@@ -6,12 +6,6 @@ export const GRID_ROWS = 36;
 
 export const FENCE_LINE = { x0: 0.00, y0: 0.82, x1: 0.39, y1: 0.67 };
 
-export const FLOWER_SPAWNS = [
-  { id: 'f1', x: 0.13, y: 0.62, name: '风铃草' },
-  { id: 'f2', x: 0.86, y: 0.65, name: '风铃草' },
-  { id: 'f3', x: 0.52, y: 0.58, name: '风铃草' }
-];
-
 export const SLIME_SPAWNS = [
   { id: 's1', x: 0.43, y: 0.67, homeX: 0.43, homeY: 0.67 },
   { id: 's2', x: 0.71, y: 0.75, homeX: 0.71, homeY: 0.75 },

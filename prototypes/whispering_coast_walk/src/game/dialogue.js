@@ -1,9 +1,11 @@
-import { FLOWER_SPAWNS, SCENES, SLIME_SPAWNS, TIME_MODES } from '../config/scenes.js';
+import { SCENES, SLIME_SPAWNS, TIME_MODES } from '../config/scenes.js';
 import { drawPortraitToCanvas } from '../engine/assetLoader.js';
 import { audio } from '../engine/audio.js';
 import { buildNavGrid, updateSceneRect } from '../engine/nav.js';
 import { curScene, dom, showToast, state } from '../state.js';
-import { addItem, canAddItems, getItemCount, removeItem } from '../world/entities/inventory.js';
+import { addItem, canAddItems, getItemCount, removeItem, transferItems } from '../world/entities/inventory.js';
+import { RESOURCE_SPAWNS } from '../world/definitions/resource-spawns.js';
+import { RESOURCE_DEFS } from '../world/definitions/resources.js';
 import { createResourceNode, harvestResourceNode } from '../world/entities/resource-nodes.js';
 import { ITEMS } from '../world/definitions/items.js';
 import { recordResidentMemory, RuleScheduleBrain } from './residents.js';
@@ -209,7 +211,7 @@ export function updateQuestUI() {
 }
 
 export function resetQuestAndEntities() {
-  state.flowers = FLOWER_SPAWNS.map(f => createResourceNode('windflower_patch', f));
+  state.resourceNodes = RESOURCE_SPAWNS.map(spawn => createResourceNode(spawn.resourceId, spawn));
   state.slimes = SLIME_SPAWNS.map(s => ({
     ...s, hp: 60, maxHp: 60, alive: true,
     vx: 0, vy: 0, hopTimer: Math.random() * 1.4, hopPhase: 0,
@@ -265,6 +267,59 @@ export function openDialogue(script, choices = [], npcAssetKey = null, residentI
   dom.dialogueChatForm.classList.toggle('visible', Boolean(residentId));
   if (dom.dialogueChatInput) dom.dialogueChatInput.value = '';
   renderDialogueLine();
+}
+
+function formatInventory(inventory) {
+  if (inventory.items.length === 0) return '空';
+  return inventory.items.map(stack => ITEMS[stack.itemId].name + ' ×' + stack.quantity).join('、');
+}
+
+export function openBuildingStorage(building, workstation) {
+  const storage = state.inventories.buildings[building.id];
+  if (!storage) throw new Error('Missing building inventory: ' + building.id);
+  const choices = [];
+  for (const stack of state.inventory.items) {
+    const item = ITEMS[stack.itemId];
+    choices.push({
+      label: '存入 ' + item.name + ' ×' + stack.quantity,
+      action: () => {
+        if (!transferItems(state.inventory, storage, stack.itemId, stack.quantity)) {
+          showToast(building.name + '储物空间不足，无法整组存入。');
+          return;
+        }
+        openBuildingStorage(building, workstation);
+      }
+    });
+  }
+  for (const stack of storage.items) {
+    const item = ITEMS[stack.itemId];
+    choices.push({
+      label: '取出 ' + item.name + ' ×' + stack.quantity,
+      action: () => {
+        if (!transferItems(storage, state.inventory, stack.itemId, stack.quantity)) {
+          showToast('玩家背包空间不足，无法整组取出。');
+          return;
+        }
+        openBuildingStorage(building, workstation);
+      }
+    });
+  }
+  choices.push({ label: choices.length ? '完成' : '关闭', action: closeDialogue });
+  const text = [
+    workstation.workstation.description,
+    '',
+    '玩家背包（' + state.inventory.items.length + '/' + state.inventory.slotCapacity + '格）：' + formatInventory(state.inventory),
+    building.name + '库存（' + storage.items.length + '/' + storage.slotCapacity + '格）：' + formatInventory(storage),
+    '',
+    '选择一组物品即可整组存入或取出。'
+  ].join('\n');
+  openDialogue([{
+    speaker: building.name + ' · ' + workstation.workstation.name,
+    side: 'left',
+    showLeft: true,
+    showRight: false,
+    text
+  }], choices);
 }
 
 export function closeDialogue() {
@@ -489,18 +544,29 @@ export function usePotion() {
   }
 }
 
-export function collectFlower(fl) {
-  if (fl.collected) return;
-  const gained = harvestResourceNode(fl, state.inventory);
+export function collectResourceNode(node) {
+  if (node.collected) return;
+  const definition = RESOURCE_DEFS[node.resourceId];
+  const gained = harvestResourceNode(node, state.inventory);
   if (gained === 0) {
-    showToast('背包已满，无法采集风铃草。', 1800);
+    showToast('背包已满，无法' + definition.actionLabel + '。', 1800);
     return;
   }
   state.char.actionName = 'gather';
   state.char.actionDuration = 0.55;
   state.char.actionTimer = 0.55;
-  state.journal.flowersCollected += gained;
-  updateQuestUI();
+  if (node.resourceId === 'windflower_patch') {
+    state.journal.flowersCollected += gained;
+    updateQuestUI();
+  }
   audio.playChime();
-  state.floatingTexts.push({ x: fl.x, y: fl.y - 0.06, text: `+${gained} 风铃草`, color: '#7dd3fc', size: 15, age: 0, maxAge: 1.3 });
+  state.floatingTexts.push({
+    x: node.x,
+    y: node.y - 0.06,
+    text: '+' + gained + ' ' + ITEMS[definition.itemId].name,
+    color: definition.color,
+    size: 15,
+    age: 0,
+    maxAge: 1.3
+  });
 }
