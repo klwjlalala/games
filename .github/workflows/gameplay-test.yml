@@ -50,6 +50,18 @@ jobs:
           node --check prototypes/whispering_coast_walk/src/world/simulation/world-clock.js
           node --check prototypes/whispering_coast_walk/src/world/simulation/weather.js
           node --check prototypes/whispering_coast_walk/scripts/validate-world-runtime.mjs
+      - name: Smoke-test local game server and model status endpoint
+        run: |
+          PORT=4174 node prototypes/whispering_coast_walk/server.mjs >/tmp/whispering-coast-server.log 2>&1 &
+          server_pid=$!
+          trap 'kill "$server_pid" 2>/dev/null || true' EXIT
+          for i in $(seq 1 20); do
+            if curl -fsS http://127.0.0.1:4174/api/status >/tmp/whispering-coast-status.json; then break; fi
+            sleep 1
+          done
+          curl -fsS http://127.0.0.1:4174/ | grep -q 'btnAiWorld'
+          curl -fsS http://127.0.0.1:4174/experiments/ | grep -q 'AI 开放世界功能实验室'
+          node -e "const s=require('/tmp/whispering-coast-status.json'); if (typeof s.configured !== 'boolean') process.exit(1)"
       - name: Check isolated AI open-world functional experiments
         run: |
           node --check prototypes/whispering_coast_walk/experiments/server.mjs
