@@ -30,6 +30,7 @@ import {
 } from './game/residents.js';
 import { initLivingEnvironment, update } from './game/update.js';
 import { loadGame, saveGame } from './game/save.js';
+import { getAiRuntimeStatus, refreshAiProvider, setAiAutonomyEnabled, subscribeAiStatus } from './game/ai.js';
 import { curScene, dom, initDom, showToast, state } from './state.js';
 
 function setTouchControls(enabled) {
@@ -177,6 +178,18 @@ function toggleMusic() {
   dom.btnMusic.textContent = state.musicMuted ? '🎵 关乐' : '🎵 音乐';
 }
 
+function updateAiButton() {
+  if (!dom.btnAiWorld) return;
+  const status = getAiRuntimeStatus();
+  dom.btnAiWorld.textContent = !status.checked
+    ? '🤖 AI检测中'
+    : (!status.configured ? '🤖 AI未连接' : (status.enabled ? '🤖 AI居民运行中' : '🤖 AI居民关闭'));
+  dom.btnAiWorld.classList.toggle('active', status.enabled);
+  dom.btnAiWorld.title = status.enabled
+    ? 'AI 正在为居民自主规划下一步，点击切回规则日程'
+    : (status.configured ? '启用真实模型驱动的居民自主决策' : (status.error || '请启动本地服务并配置模型 API'));
+}
+
 function bindEvents() {
   dom.joystickZone.addEventListener('pointerdown', e => {
     e.stopPropagation(); audio.unlock();
@@ -287,6 +300,21 @@ function bindEvents() {
     startSceneTransition(state.currentSceneId === 'coast' ? 'town' : 'coast');
   });
   dom.btnWorldMap.addEventListener('click', () => setWorldMapOpen(!state.worldMapOpen));
+  dom.btnAiWorld.addEventListener('click', async () => {
+    const status = await refreshAiProvider();
+    if (!status.configured) {
+      showToast('AI 服务未连接：' + (status.error || '请检查本地模型配置'), 3000);
+      updateAiButton();
+      return;
+    }
+    const enabled = !status.enabled;
+    if (!setAiAutonomyEnabled(enabled)) {
+      showToast('无法切换 AI 居民模式。', 1800);
+      return;
+    }
+    showToast(enabled ? 'AI 居民已接管自主决策。' : 'AI 自主决策已关闭，恢复规则日程。', 2200);
+    updateAiButton();
+  });
   dom.btnWorldMapClose.addEventListener('click', () => setWorldMapOpen(false));
   dom.worldMapOverlay.addEventListener('click', e => {
     if (e.target === dom.worldMapOverlay) setWorldMapOpen(false);
@@ -364,6 +392,8 @@ function init() {
   updateQuestUI();
   refreshPortraitsUI();
   bindEvents();
+  subscribeAiStatus(updateAiButton);
+  refreshAiProvider().then(updateAiButton);
 
   // Expose standard hook for future Tier 1 / Tier 2 AI Agent brains
   window.__WHISPERING_WORLD__ = {
@@ -382,6 +412,8 @@ function init() {
     })),
     registerResidentBrain,
     commandResident,
+    setAiAutonomyEnabled,
+    getAiRuntimeStatus,
     saveGame
   };
 
