@@ -20,7 +20,7 @@ export function initDom() {
     'portraitLeftCanvas', 'portraitRightCanvas',
     'dialoguePanel', 'speakerTag', 'dialogueHint', 'dialogueBody', 'dialogueChoices',
     'dialogueChatForm', 'dialogueChatInput', 'dialogueChatSend',
-    'worldMapOverlay', 'btnWorldMapClose', 'worldMapStatus',
+    'worldMapOverlay', 'worldMapLines', 'btnWorldMapClose', 'worldMapStatus',
     'statusToast'
   ];
   for (const id of ids) {
