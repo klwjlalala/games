@@ -73,6 +73,13 @@ for (const id of [
   const output = await runDemo(id, { storage: demoStorage });
   assert.equal(output.status, 'ok', id + ' should run without an LLM');
 }
+const tradeToolDemo = await runDemo('B06', { storage: demoStorage });
+assert.equal(tradeToolDemo.status, 'ok');
+assert.equal(tradeToolDemo.details.offer.offer.status, 'pending');
+assert.equal(tradeToolDemo.details.wrongResponder.reason, 'principal-not-authorized');
+assert.equal(tradeToolDemo.details.response.ok, true);
+assert.equal(tradeToolDemo.details.finalOffer.status, 'completed');
+
 const cooperation = await runDemo('D06', { storage: demoStorage });
 assert.equal(cooperation.status, 'ok');
 assert.equal(cooperation.details.tasks.every(task => task.status === 'completed'), true);
