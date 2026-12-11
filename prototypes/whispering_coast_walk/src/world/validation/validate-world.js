@@ -84,7 +84,7 @@ export function validateWorldDefinition(spaces, connections) {
     if (!Number.isFinite(connection.travelMinutes) || connection.travelMinutes <= 0) {
       errors.push(`Connection ${connection.id} must have a positive travelMinutes value.`);
     }
-    if (!['existing', 'planned'].includes(connection.status)) {
+    if (!['existing', 'greybox', 'planned'].includes(connection.status)) {
       errors.push(`Connection ${connection.id} has an unsupported status.`);
     }
   }
