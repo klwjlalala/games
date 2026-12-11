@@ -34,24 +34,32 @@ function findReachableTargets(scene, targets) {
     column: Math.max(0, Math.min(columns - 1, Math.floor(point.x * columns))),
     row: Math.max(0, Math.min(rows - 1, Math.floor(point.y * rows)))
   });
-  const nearestWalkable = point => {
+  const nearestWalkable = (point, maxDistance = 0.04) => {
     const origin = toCell(point);
-    if (grid[origin.row][origin.column]) return origin;
-    for (let radius = 1; radius <= 3; radius++) {
+    let best = null, bestDistance = Infinity;
+    const maxRadius = Math.ceil(maxDistance * Math.max(columns, rows)) + 1;
+    for (let radius = 0; radius <= maxRadius; radius++) {
       for (let dy = -radius; dy <= radius; dy++) {
         for (let dx = -radius; dx <= radius; dx++) {
-          if (Math.abs(dx) !== radius && Math.abs(dy) !== radius) continue;
+          if (radius > 0 && Math.abs(dx) !== radius && Math.abs(dy) !== radius) continue;
           const column = origin.column + dx, row = origin.row + dy;
-          if (column >= 0 && column < columns && row >= 0 && row < rows && grid[row][column]) {
-            return { column, row };
+          if (column < 0 || column >= columns || row < 0 || row >= rows || !grid[row][column]) continue;
+          const distance = Math.hypot(
+            (column + 0.5) / columns - point.x,
+            (row + 0.5) / rows - point.y
+          );
+          if (distance <= maxDistance && distance < bestDistance) {
+            best = { column, row };
+            bestDistance = distance;
           }
         }
       }
+      if (best && radius > maxRadius * 0.5) break;
     }
-    return null;
+    return best;
   };
 
-  const start = nearestWalkable(scene.spawnDefault);
+  const start = nearestWalkable(scene.spawnDefault, 0.05);
   if (!start) return targets.map(target => target.id);
   const queue = [start];
   const visited = new Set([start.row * columns + start.column]);
@@ -70,7 +78,7 @@ function findReachableTargets(scene, targets) {
   }
 
   return targets.filter(target => {
-    const cell = nearestWalkable(target);
+    const cell = nearestWalkable(target, target.radius || 0.035);
     return !cell || !visited.has(cell.row * columns + cell.column);
   }).map(target => target.id);
 }
