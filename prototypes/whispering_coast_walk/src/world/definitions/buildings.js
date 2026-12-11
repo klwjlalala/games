@@ -66,5 +66,87 @@ export const BUILDINGS = {
         description: '工作台上摆着钳子、锉刀和几件待修工具。维修服务会在统一物品耐久与库存系统接入后开放。'
       }
     ]
+,
+  fish_market: {
+    id: 'fish_market',
+    name: '旧港鱼市',
+    type: 'market',
+    exteriorSceneId: 'old_pier',
+    entrancePortalId: 'enter_fish_market',
+    exteriorPoiId: 'fish_market',
+    interiorSceneId: 'fish_market_interior',
+    operator: { residentId: null, name: '鱼市摊主' },
+    opening: {
+      openModes: ['morning', 'sunset'],
+      closedMessage: '鱼市已经收摊。新鲜渔获要等明天清晨才会送来。'
+    },
+    services: [
+      { id: 'trade', status: 'planned' },
+      { id: 'cold_storage', status: 'planned' }
+    ],
+    workstations: [
+      {
+        id: 'fish_counter',
+        hotspotId: 'fish_counter',
+        name: '鱼市柜台',
+        status: 'inspectable',
+        description: '柜台上挂着今日渔获牌。海雾影响近海捕捞，鱼价和库存会随船队到港情况变化；交易库存将在统一物品与经济系统接入后启用。'
+      },
+      {
+        id: 'sorting_table',
+        hotspotId: 'sorting_table',
+        name: '渔获分拣台',
+        status: 'inspectable',
+        description: '分拣台按鱼种、鲜度和重量整理渔获。后续这里会连接渔获质量、保存时间和加工配方。'
+      },
+      {
+        id: 'ice_storage',
+        hotspotId: 'ice_storage',
+        name: '冰鲜储藏柜',
+        status: 'inspectable',
+        description: '厚木柜里铺着碎冰和海盐。冷藏能力将影响鱼货腐败速度，目前只开放查看。'
+      }
+    ]
+  },
+  windmill_mill: {
+    id: 'windmill_mill',
+    name: '八十年风车磨坊',
+    type: 'production',
+    exteriorSceneId: 'windmill_hill',
+    entrancePortalId: 'enter_windmill_mill',
+    exteriorPoiId: 'windmill_yard',
+    interiorSceneId: 'windmill_mill_interior',
+    operator: { residentId: null, name: '守磨老人' },
+    opening: {
+      openModes: ['morning', 'sunset'],
+      closedMessage: '磨坊已经停工。夜间风力不稳，磨盘会在明天清晨重新启动。'
+    },
+    services: [
+      { id: 'grain_processing', status: 'planned' }
+    ],
+    workstations: [
+      {
+        id: 'grain_hopper',
+        hotspotId: 'grain_hopper',
+        name: '谷物料斗',
+        status: 'inspectable',
+        description: '料斗负责接收麦粒并控制进入磨盘的流量。它会在谷物库存和加工配方接入后成为磨坊生产入口。'
+      },
+      {
+        id: 'millstone',
+        hotspotId: 'millstone',
+        name: '石磨',
+        status: 'inspectable',
+        description: '上下两块磨石由风车轴带动。磨盘转速、谷物投入量和设备状态将决定面粉产量，目前尚未启用真实加工。'
+      },
+      {
+        id: 'flour_station',
+        hotspotId: 'flour_station',
+        name: '面粉装袋台',
+        status: 'inspectable',
+        description: '加工后的面粉会在这里称重、装袋并入库。实际产出与库存记录将在生产系统接入后开放。'
+      }
+    ]
+  }
   }
 };
