@@ -13,7 +13,7 @@ export const SPACE_CONNECTIONS = [
     to: { spaceId: 'inn_street', portalId: 'to_town' },
     bidirectional: true,
     travelMinutes: 3,
-    status: 'planned'
+    status: 'greybox'
   },
   {
     id: 'town-old-pier',
@@ -21,7 +21,7 @@ export const SPACE_CONNECTIONS = [
     to: { spaceId: 'old_pier', portalId: 'to_town' },
     bidirectional: true,
     travelMinutes: 4,
-    status: 'planned'
+    status: 'greybox'
   },
   {
     id: 'town-windmill-hill',
@@ -29,7 +29,7 @@ export const SPACE_CONNECTIONS = [
     to: { spaceId: 'windmill_hill', portalId: 'to_town' },
     bidirectional: true,
     travelMinutes: 6,
-    status: 'planned'
+    status: 'greybox'
   },
   {
     id: 'inn-street-windmill-hill',
@@ -37,7 +37,7 @@ export const SPACE_CONNECTIONS = [
     to: { spaceId: 'windmill_hill', portalId: 'to_inn_street' },
     bidirectional: true,
     travelMinutes: 5,
-    status: 'planned'
+    status: 'greybox'
   },
   {
     id: 'coast-old-pier',
@@ -45,6 +45,6 @@ export const SPACE_CONNECTIONS = [
     to: { spaceId: 'old_pier', portalId: 'to_coast' },
     bidirectional: true,
     travelMinutes: 7,
-    status: 'planned'
+    status: 'greybox'
   }
 ];
