@@ -98,6 +98,7 @@ export function updateQuickWarpUI() {
   dom.btnQuickWarp.textContent = exit
     ? `🚪 ${exit.prompt}`
     : (state.currentSceneId === 'coast' ? '🗺️ 前往风车广场' : '🗺️ 返回风吟海岸');
+  dom.btnQuickWarp.title = exit ? '离开当前建筑并返回室外' : '快速切换室外区域';
 }
 
 export function updateTimeHeaderUI() {
