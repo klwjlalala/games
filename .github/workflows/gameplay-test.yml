@@ -22,8 +22,21 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - name: Parse Whispering Coast validator
-        run: node --check prototypes/whispering_coast_walk/scripts/validate-world-runtime.mjs
+      - name: Parse Whispering Coast application modules
+        run: |
+          node --check prototypes/whispering_coast_walk/src/state.js
+          node --check prototypes/whispering_coast_walk/src/game/update.js
+          node --check prototypes/whispering_coast_walk/src/game/dialogue.js
+          node --check prototypes/whispering_coast_walk/src/game/residents.js
+          node --check prototypes/whispering_coast_walk/src/main.js
+          node --check prototypes/whispering_coast_walk/src/engine/render.js
+          node --check prototypes/whispering_coast_walk/src/game/save.js
+          node --check prototypes/whispering_coast_walk/src/world/entities/inventory.js
+          node --check prototypes/whispering_coast_walk/src/world/entities/resource-nodes.js
+          node --check prototypes/whispering_coast_walk/src/world/entities/world-entity-store.js
+          node --check prototypes/whispering_coast_walk/src/world/simulation/world-clock.js
+          node --check prototypes/whispering_coast_walk/src/world/simulation/weather.js
+          node --check prototypes/whispering_coast_walk/scripts/validate-world-runtime.mjs
       - name: Validate Whispering Coast world runtime, resource graph, entity store, clock and weather
         run: node prototypes/whispering_coast_walk/scripts/validate-world-runtime.mjs
       - name: Run deterministic adversarial gameplay tests
