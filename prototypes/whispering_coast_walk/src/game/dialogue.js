@@ -83,6 +83,8 @@ export function applySceneSwitch(sceneId, spawnPos) {
   state.slashArcs = [];
   state.landingRings = [];
   state.expOrbs = [];
+  state.rainSplashes = [];
+  state.lightningAlpha = 0;
   buildNavGrid();
   updateSceneRect();
   initSceneAtmospherePoints();
