@@ -195,6 +195,10 @@ export function loadGame() {
         : [];
       resident.path = [];
       resident.pathFailedTargetKey = null;
+      resident.route = [];
+      resident.routeStartSceneId = null;
+      resident.routeTargetSceneId = null;
+      resident.routeUnavailable = false;
       resident.isMoving = false;
       resident.crossTravelTimer = 0;
       resident.speechBubble = null;
