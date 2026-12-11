@@ -1,5 +1,5 @@
 import { TIME_MODES } from '../config/scenes.js';
-import { getBuildingForPortal, getWorkstationForHotspot, isBuildingOpen } from '../world/queries/buildings.js';
+import { getBuildingForHotspot, getBuildingForPortal, getWorkstationForHotspot, isBuildingOpen } from '../world/queries/buildings.js';
 import { advanceStridePhase } from '../engine/animator.js';
 import { audio } from '../engine/audio.js';
 import { getCameraDrawRect, getDepthScale, isWalkablePoint, pointInPolygon } from '../engine/nav.js';
@@ -333,12 +333,13 @@ export function update(dt) {
     const d = Math.hypot(c.x - hs.x, c.y - hs.y);
     if (d < hs.radius && d < minD) {
       const workstation = getWorkstationForHotspot(sc.id, hs);
-      const isOpen = !workstation || isBuildingOpen(workstation.building, TIME_MODES[state.timeIndex].id);
+      const building = getBuildingForHotspot(sc.id, hs) || workstation?.building;
+      const isOpen = !building || isBuildingOpen(building, TIME_MODES[state.timeIndex].id);
       near = {
         kind: 'lore',
         x: hs.x,
         y: hs.y - 0.12,
-        prompt: workstation && !isOpen ? `${workstation.workstation.name}已停止使用` : hs.prompt,
+        prompt: building && !isOpen ? `${building.name}已打烊` : hs.prompt,
         ref: hs
       };
       minD = d;
