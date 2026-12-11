@@ -52,6 +52,7 @@ export const INTERIOR_SCENES = {
     hotspots: [
       {
         id: 'inn_counter',
+        workstationId: 'front_desk',
         name: '旅馆登记柜台',
         prompt: '查看旅馆登记簿',
         x: 0.25,
@@ -77,6 +78,86 @@ export const INTERIOR_SCENES = {
         y: 0.46,
         radius: 0.075,
         text: '留言簿里有一页被海水浸皱了。有人写道：“雾墙出现以前，灯塔的光每晚都能照到外海的白帆。最近几天，光好像被什么东西吞掉了。”页脚还有一行新添的字迹：“旧港的老船长知道得更多。”'
+      }
+    ]
+  },
+  blacksmith_interior: {
+    id: 'blacksmith_interior',
+    name: '铁匠铺',
+    type: 'interior',
+    buildingId: 'blacksmith',
+    exteriorSceneId: 'inn_street',
+    bgKey: 'bg_blacksmith_interior',
+    surfaceDefault: 'stone',
+    minimapColor: '#81786d',
+    spawnDefault: { x: 0.50, y: 0.86 },
+    walkablePoly: [
+      { x: 0.10, y: 0.95 }, { x: 0.10, y: 0.45 }, { x: 0.18, y: 0.40 },
+      { x: 0.82, y: 0.40 }, { x: 0.90, y: 0.45 }, { x: 0.90, y: 0.95 }
+    ],
+    dirtPoly: [],
+    obstacles: [
+      [
+        { x: 0.12, y: 0.50 }, { x: 0.34, y: 0.50 },
+        { x: 0.34, y: 0.64 }, { x: 0.12, y: 0.64 }
+      ],
+      [
+        { x: 0.68, y: 0.46 }, { x: 0.88, y: 0.46 },
+        { x: 0.88, y: 0.64 }, { x: 0.68, y: 0.64 }
+      ]
+    ],
+    shadeZones: [],
+    waterZones: [],
+    sunbeams: [],
+    nightLights: [
+      { x: 0.23, y: 0.55, r: 0.075, color: '255,112,48', lantern: true },
+      { x: 0.50, y: 0.48, r: 0.045, color: '255,180,92' },
+      { x: 0.78, y: 0.55, r: 0.05, color: '255,190,118', lantern: true }
+    ],
+    pois: {
+      forge_hearth: { id: 'forge_hearth', label: '锻炉', x: 0.23, y: 0.72, tags: ['craft', 'metalwork'] },
+      blacksmith_anvil: { id: 'blacksmith_anvil', label: '铁砧', x: 0.50, y: 0.75, tags: ['craft', 'metalwork'] },
+      tool_bench: { id: 'tool_bench', label: '维修工作台', x: 0.77, y: 0.75, tags: ['repair', 'craft'] }
+    },
+    portals: [
+      {
+        id: 'exit_blacksmith',
+        kind: 'exit',
+        x: 0.50,
+        y: 0.94,
+        targetScene: 'inn_street',
+        targetSpawn: { x: 0.80, y: 0.82 },
+        prompt: '离开铁匠铺',
+        radius: 0.075
+      }
+    ],
+    hotspots: [
+      {
+        id: 'forge_hearth',
+        workstationId: 'forge',
+        name: '锻炉',
+        prompt: '检查锻炉',
+        x: 0.23,
+        y: 0.72,
+        radius: 0.09
+      },
+      {
+        id: 'blacksmith_anvil',
+        workstationId: 'anvil',
+        name: '铁砧',
+        prompt: '检查铁砧',
+        x: 0.50,
+        y: 0.75,
+        radius: 0.09
+      },
+      {
+        id: 'blacksmith_bench',
+        workstationId: 'tool_bench',
+        name: '维修工作台',
+        prompt: '检查维修工作台',
+        x: 0.77,
+        y: 0.75,
+        radius: 0.09
       }
     ]
   }
