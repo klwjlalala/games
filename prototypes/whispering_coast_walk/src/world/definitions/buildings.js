@@ -147,5 +147,46 @@ export const BUILDINGS = {
         description: '加工后的面粉会在这里称重、装袋并入库。实际产出与库存记录将在生产系统接入后开放。'
       }
     ]
+   },
+  herb_greenhouse: {
+    id: 'herb_greenhouse',
+    name: '草药温室',
+    type: 'production',
+    exteriorSceneId: 'windmill_hill',
+    entrancePortalId: 'enter_herb_greenhouse',
+    exteriorPoiId: 'herb_greenhouse',
+    interiorSceneId: 'herb_greenhouse_interior',
+    operator: { residentId: 'lina', name: '莉娜' },
+    opening: {
+      openModes: ['morning', 'sunset'],
+      closedMessage: '温室已经结束今天的整理工作。玻璃门已锁好，明天清晨再来。'
+    },
+    services: [
+      { id: 'seedling', status: 'planned' },
+      { id: 'herb_cultivation', status: 'planned' }
+    ],
+    workstations: [
+      {
+        id: 'seed_bench',
+        hotspotId: 'seed_bench',
+        name: '育苗台',
+        status: 'inspectable',
+        description: '育苗台上摆着不同阶段的风铃草幼苗。种子、土壤和生长周期将在资源与种植系统接入后统一管理。'
+      },
+      {
+        id: 'potting_table',
+        hotspotId: 'potting_table',
+        name: '分盆工作台',
+        status: 'inspectable',
+        description: '这里用于给长出真叶的幼苗分盆、换土和记录生长状态，目前开放查看，尚未启用材料消耗。'
+      },
+      {
+        id: 'herb_beds',
+        hotspotId: 'herb_beds',
+        name: '草药种植床',
+        status: 'inspectable',
+        description: '种植床按光照和湿度分区。不同草药的成熟时间、产量和环境偏好会由后续种植模拟负责。'
+      }
+    ]
   }
 };
