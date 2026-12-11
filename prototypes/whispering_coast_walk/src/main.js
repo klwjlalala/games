@@ -416,6 +416,12 @@ function init() {
     commandResident,
     setAiAutonomyEnabled,
     getAiRuntimeStatus,
+    chatWithResident: async (residentId, text) => {
+      const resident = state.residents.find(item => item.id === residentId);
+      if (!resident) throw new Error('Unknown resident: ' + residentId);
+      const perception = resident.brain.perceive(resident);
+      return resident.brain.respondToChat(resident, text, perception);
+    },
     saveGame
   };
 
