@@ -574,6 +574,57 @@ function makeWindmillMillInteriorBackground() {
   });
 }
 
+function makeHerbGreenhouseInteriorBackground() {
+  return makeCanvas(1280, 720, (g, w, h) => {
+    const glass = g.createLinearGradient(0, 0, 0, 390);
+    glass.addColorStop(0, '#8ec5c4');
+    glass.addColorStop(0.55, '#d7e8c8');
+    glass.addColorStop(1, '#9ebc83');
+    g.fillStyle = glass; g.fillRect(0, 0, w, h);
+    g.strokeStyle = 'rgba(62,103,83,0.55)'; g.lineWidth = 13;
+    for (let x = 90; x <= 1190; x += 220) {
+      g.beginPath(); g.moveTo(x, 0); g.lineTo(x, 300); g.stroke();
+    }
+    for (let y = 95; y <= 285; y += 95) {
+      g.beginPath(); g.moveTo(0, y); g.lineTo(w, y); g.stroke();
+    }
+    g.fillStyle = '#7c9163';
+    g.beginPath(); g.moveTo(70, 280); g.lineTo(1210, 280); g.lineTo(1280, 720); g.lineTo(0, 720); g.closePath(); g.fill();
+    const floor = g.createLinearGradient(0, 300, 0, 720);
+    floor.addColorStop(0, '#9b875c'); floor.addColorStop(1, '#5b6542');
+    g.fillStyle = floor; g.fillRect(0, 300, w, 420);
+    g.strokeStyle = 'rgba(55,76,47,0.38)'; g.lineWidth = 4;
+    for (let y = 340; y < 720; y += 50) {
+      const spread = (y - 300) * 0.42;
+      g.beginPath(); g.moveTo(640 - spread, y); g.lineTo(640 + spread, y); g.stroke();
+    }
+    g.fillStyle = '#4b6549'; g.fillRect(0, 0, w, 24);
+    g.fillStyle = '#e1e8c9'; g.fillRect(365, 90, 550, 92);
+    g.fillStyle = '#47684a'; g.textAlign = 'center'; g.font = 'bold 32px serif';
+    g.fillText('风铃草 · 育苗与培植', 640, 132);
+    g.font = '15px sans-serif'; g.fillText('HERB GREENHOUSE', 640, 160);
+
+    const bench = (x, y, width, label) => {
+      g.fillStyle = '#65472e'; g.fillRect(x, y, width, 92);
+      g.fillStyle = '#b58a56'; g.fillRect(x - 12, y - 18, width + 24, 24);
+      g.fillStyle = '#4d3927'; g.fillRect(x + 18, y + 92, 16, 52); g.fillRect(x + width - 34, y + 92, 16, 52);
+      g.fillStyle = '#e2d7b8'; g.font = 'bold 16px serif'; g.fillText(label, x + width / 2, y - 28);
+    };
+    bench(110, 405, 260, '育苗台');
+    bench(510, 430, 260, '分盆工作台');
+    bench(910, 405, 260, '草药种植床');
+
+    g.fillStyle = '#a3c17c';
+    for (const x of [145, 220, 295, 545, 620, 695, 945, 1020, 1095]) {
+      g.fillRect(x, 385 + (x % 2) * 8, 28, 20);
+      g.strokeStyle = '#557b49'; g.lineWidth = 5;
+      g.beginPath(); g.moveTo(x + 14, 385); g.lineTo(x + 8, 350); g.moveTo(x + 14, 375); g.lineTo(x + 28, 350); g.stroke();
+    }
+    g.fillStyle = 'rgba(220,245,190,0.22)';
+    g.beginPath(); g.ellipse(640, 620, 390, 74, 0, 0, Math.PI * 2); g.fill();
+  });
+}
+
 function makeSimpleFallbackSprite(w, h, fill, shape = 'capsule') {
   const c = makeCanvas(w, h, (g) => {
     g.fillStyle = fill;
@@ -612,6 +663,7 @@ export function initProceduralFallbacks() {
   state.assets.bg_blacksmith_interior = makeBlacksmithInteriorBackground();
   state.assets.bg_fish_market_interior = makeFishMarketInteriorBackground();
   state.assets.bg_windmill_mill_interior = makeWindmillMillInteriorBackground();
+  state.assets.bg_herb_greenhouse_interior = makeHerbGreenhouseInteriorBackground();
   state.assets.fg_fence = null;
   state.assets.fg_signpost = null;
   state.assets.fg_bush = null;
