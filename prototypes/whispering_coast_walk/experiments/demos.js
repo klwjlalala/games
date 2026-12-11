@@ -158,17 +158,56 @@ function createToolRegistry(world, actorId) {
         return { ok: true, message };
       }
     },
-    execute_trade: {
-      description: '提交交易请求。世界系统会校验同地、库存、资金和容量。',
+    propose_trade: {
+      description: '向同地点的另一位居民提出交易，交易不会在提出时自动结算。',
       parameters: {
         type: 'object',
         properties: {
-          sellerId: { type: 'string' }, buyerId: { type: 'string' }, itemId: { type: 'string' },
-          quantity: { type: 'integer' }, pricePerUnit: { type: 'number' }
+          counterpartyId: { type: 'string' }, side: { type: 'string', enum: ['sell', 'buy'] },
+          itemId: { type: 'string' }, quantity: { type: 'integer' }, pricePerUnit: { type: 'number' }
         },
-        required: ['sellerId', 'buyerId', 'itemId', 'quantity', 'pricePerUnit'], additionalProperties: false
+        required: ['counterpartyId', 'side', 'itemId', 'quantity', 'pricePerUnit'], additionalProperties: false
       },
-      execute: args => executeTrade(world, args.sellerId, args.buyerId, args.itemId, args.quantity, args.pricePerUnit)
+      execute: args => {
+        const counterparty = world.residents[args.counterpartyId];
+        if (!counterparty || args.counterpartyId === actorId) return { ok: false, reason: 'invalid-counterparty' };
+        if (counterparty.state.location !== world.residents[actorId].state.location) return { ok: false, reason: 'participants-not-co-located' };
+        world.tradeOffers ||= {};
+        const offerId = 'trade-offer-' + (Object.keys(world.tradeOffers).length + 1);
+        const sellerId = args.side === 'sell' ? actorId : args.counterpartyId;
+        const buyerId = args.side === 'sell' ? args.counterpartyId : actorId;
+        const offer = {
+          id: offerId, from: actorId, to: args.counterpartyId, sellerId, buyerId,
+          itemId: args.itemId, quantity: args.quantity, pricePerUnit: args.pricePerUnit,
+          status: 'pending'
+        };
+        world.tradeOffers[offerId] = offer;
+        publishEvent(world, 'trade-offer-created', { offerId, from: actorId, to: args.counterpartyId });
+        return { ok: true, offer: copy(offer) };
+      }
+    },
+    respond_to_trade: {
+      description: '作为交易接收方接受或拒绝报价；接受后由世界系统执行原子结算。',
+      parameters: {
+        type: 'object',
+        properties: { offerId: { type: 'string' }, decision: { type: 'string', enum: ['accept', 'reject'] } },
+        required: ['offerId', 'decision'], additionalProperties: false
+      },
+      execute: args => {
+        const offer = world.tradeOffers?.[args.offerId];
+        if (!offer || offer.status !== 'pending') return { ok: false, reason: 'trade-offer-not-pending' };
+        if (offer.to !== actorId) return { ok: false, reason: 'not-trade-offer-recipient' };
+        if (args.decision === 'reject') {
+          offer.status = 'rejected';
+          publishEvent(world, 'trade-offer-rejected', { offerId: offer.id, by: actorId });
+          return { ok: true, status: offer.status };
+        }
+        const settlement = executeTrade(world, offer.sellerId, offer.buyerId, offer.itemId, offer.quantity, offer.pricePerUnit);
+        offer.status = settlement.ok ? 'completed' : 'failed';
+        offer.settlement = copy(settlement);
+        publishEvent(world, 'trade-offer-responded', { offerId: offer.id, by: actorId, status: offer.status });
+        return { ok: settlement.ok, status: offer.status, settlement };
+      }
     }
   };
   return {
@@ -340,12 +379,17 @@ export async function runDemo(id, context = {}) {
   }
   if (id === 'B06') {
     moveResident(world, 'fisher', 'market');
-    const tools = createToolRegistry(world, 'fisher');
-    const args = { sellerId: 'fisher', buyerId: 'merchant', itemId: 'fish_raw', quantity: 2, pricePerUnit: 4 };
-    const unauthorized = tools.execute('execute_trade', args, 'merchant');
-    const trade = tools.execute('execute_trade', args);
-    return result('交易工具权限和世界结算验证完成', {
-      unauthorized, trade, fisher: residentView(world.residents.fisher), merchant: residentView(world.residents.merchant)
+    const fisherTools = createToolRegistry(world, 'fisher');
+    const terms = { counterpartyId: 'merchant', side: 'sell', itemId: 'fish_raw', quantity: 2, pricePerUnit: 4 };
+    const unauthorized = fisherTools.execute('propose_trade', terms, 'merchant');
+    const offer = fisherTools.execute('propose_trade', terms);
+    const merchantTools = createToolRegistry(world, 'merchant');
+    const wrongResponder = merchantTools.execute('respond_to_trade', { offerId: offer.offer.id, decision: 'accept' }, 'fisher');
+    const response = merchantTools.execute('respond_to_trade', { offerId: offer.offer.id, decision: 'accept' });
+    return result('双方同意后才由世界系统结算交易', {
+      unauthorized, offer, wrongResponder, response,
+      finalOffer: world.tradeOffers[offer.offer.id],
+      fisher: residentView(world.residents.fisher), merchant: residentView(world.residents.merchant)
     }, world);
   }
   if (id === 'C01') {
