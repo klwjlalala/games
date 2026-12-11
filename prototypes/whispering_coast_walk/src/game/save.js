@@ -42,7 +42,12 @@ export function saveGame() {
       slimesDefeated: state.journal.slimesDefeated,
       notes: Array.isArray(state.journal.notes) ? state.journal.notes.slice(-50) : []
     },
-    flowers: state.flowers.map(flower => ({ id: flower.id, collected: flower.collected })),
+    flowers: state.flowers.map(flower => ({
+      id: flower.id,
+      resourceId: flower.resourceId,
+      collected: flower.collected,
+      regrowAt: flower.regrowAt
+    })),
     slimes: state.slimes.map(slime => ({
       id: slime.id,
       x: slime.x,
@@ -152,7 +157,12 @@ export function loadGame() {
     const flowerStates = new Map((Array.isArray(saved.flowers) ? saved.flowers : []).map(item => [item.id, item]));
     for (const flower of state.flowers) {
       const item = flowerStates.get(flower.id);
-      if (item) flower.collected = item.collected === true;
+      if (!item) continue;
+      if (item.resourceId && item.resourceId !== flower.resourceId) {
+        throw new Error(`Saved resource type does not match: ${flower.id}`);
+      }
+      flower.collected = item.collected === true;
+      flower.regrowAt = Number.isFinite(item.regrowAt) ? item.regrowAt : null;
     }
 
     const slimeStates = new Map((Array.isArray(saved.slimes) ? saved.slimes : []).map(item => [item.id, item]));
