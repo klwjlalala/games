@@ -461,6 +461,119 @@ function makeBlacksmithInteriorBackground() {
   });
 }
 
+function makeFishMarketInteriorBackground() {
+  return makeCanvas(1280, 720, (g, w, h) => {
+    const wall = g.createLinearGradient(0, 0, 0, 360);
+    wall.addColorStop(0, '#38545b');
+    wall.addColorStop(1, '#8a9b91');
+    g.fillStyle = wall;
+    g.fillRect(0, 0, w, h);
+    g.fillStyle = '#b7a486';
+    g.beginPath(); g.moveTo(70, 270); g.lineTo(1210, 270); g.lineTo(1280, 720); g.lineTo(0, 720); g.closePath(); g.fill();
+    const floor = g.createLinearGradient(0, 300, 0, 720);
+    floor.addColorStop(0, '#987e61'); floor.addColorStop(1, '#514b43');
+    g.fillStyle = floor; g.fillRect(0, 300, w, 420);
+    g.strokeStyle = 'rgba(35,50,48,0.32)'; g.lineWidth = 3;
+    for (let y = 340; y < 720; y += 46) {
+      const spread = (y - 300) * 0.42;
+      g.beginPath(); g.moveTo(640 - spread, y); g.lineTo(640 + spread, y); g.stroke();
+    }
+    g.fillStyle = '#31454a'; g.fillRect(70, 72, 1140, 18);
+    g.fillStyle = '#d4c7a9'; g.fillRect(160, 112, 960, 108);
+    g.fillStyle = '#49656a'; g.font = 'bold 34px serif'; g.textAlign = 'center';
+    g.fillText('旧港鱼市', 640, 158);
+    g.font = '15px sans-serif'; g.fillText('OLD PIER FISH MARKET', 640, 190);
+
+    g.fillStyle = '#4d382b'; g.fillRect(100, 390, 300, 140);
+    g.fillStyle = '#b58a5d'; g.fillRect(82, 370, 338, 30);
+    g.fillStyle = '#d5c7a4'; g.fillRect(120, 412, 260, 12);
+    g.fillStyle = '#8c4f3c';
+    for (let i = 0; i < 4; i++) {
+      g.fillRect(135 + i * 58, 430, 44, 74);
+      g.fillStyle = '#d6b98a'; g.fillRect(140 + i * 58, 438, 34, 9);
+      g.fillStyle = '#8c4f3c';
+    }
+    g.fillStyle = '#604b38'; g.fillRect(500, 445, 280, 110);
+    g.fillStyle = '#c29a68'; g.fillRect(480, 425, 320, 28);
+    g.fillStyle = '#d8c7a3'; g.fillRect(520, 456, 240, 18);
+    g.fillStyle = '#d5e0d8'; g.fillRect(850, 365, 300, 180);
+    g.fillStyle = '#617b80'; g.fillRect(870, 385, 260, 135);
+    g.fillStyle = '#b9d4d2'; g.fillRect(890, 402, 220, 10);
+    g.fillStyle = '#e5d8bd'; g.font = 'bold 17px serif';
+    g.fillText('鲜鱼柜台', 250, 350);
+    g.fillText('分拣台', 640, 405);
+    g.fillText('冰鲜储藏', 1000, 345);
+
+    g.strokeStyle = '#d5c5a6'; g.lineWidth = 5;
+    for (const x of [260, 640, 1010]) {
+      g.beginPath(); g.moveTo(x, 230); g.lineTo(x, 300); g.stroke();
+      g.fillStyle = '#d7b98c'; g.beginPath(); g.ellipse(x, 315, 42, 13, 0, 0, Math.PI * 2); g.fill();
+    }
+    g.fillStyle = 'rgba(180,225,225,0.16)';
+    g.beginPath(); g.ellipse(640, 620, 330, 70, 0, 0, Math.PI * 2); g.fill();
+  });
+}
+
+function makeWindmillMillInteriorBackground() {
+  return makeCanvas(1280, 720, (g, w, h) => {
+    const wall = g.createLinearGradient(0, 0, 0, 360);
+    wall.addColorStop(0, '#594632');
+    wall.addColorStop(1, '#b49362');
+    g.fillStyle = wall; g.fillRect(0, 0, w, h);
+    g.fillStyle = '#765a3c';
+    g.beginPath(); g.moveTo(70, 270); g.lineTo(1210, 270); g.lineTo(1280, 720); g.lineTo(0, 720); g.closePath(); g.fill();
+    const floor = g.createLinearGradient(0, 300, 0, 720);
+    floor.addColorStop(0, '#b18b57'); floor.addColorStop(1, '#59452f');
+    g.fillStyle = floor; g.fillRect(0, 300, w, 420);
+    g.strokeStyle = 'rgba(48,34,23,0.36)'; g.lineWidth = 4;
+    for (let y = 335; y < 720; y += 48) {
+      const spread = (y - 300) * 0.42;
+      g.beginPath(); g.moveTo(640 - spread, y); g.lineTo(640 + spread, y); g.stroke();
+    }
+    g.fillStyle = '#3d3024'; g.fillRect(0, 0, w, 28);
+    for (let x = 110; x < 1200; x += 270) {
+      g.fillRect(x, 60, 24, 230);
+      g.fillStyle = '#a17b4e'; g.fillRect(x + 24, 80, 8, 185);
+      g.fillStyle = '#3d3024';
+    }
+    g.fillStyle = '#d9c39a'; g.fillRect(330, 100, 620, 105);
+    g.fillStyle = '#6b4d31'; g.font = 'bold 34px serif'; g.textAlign = 'center';
+    g.fillText('风车磨坊', 640, 148);
+    g.font = '15px sans-serif'; g.fillText('WINDMILL MILL · EST. 1846', 640, 180);
+
+    // Grain hopper.
+    g.fillStyle = '#60442c'; g.fillRect(115, 370, 260, 175);
+    g.fillStyle = '#b58a54';
+    g.beginPath(); g.moveTo(130, 350); g.lineTo(360, 350); g.lineTo(330, 430); g.lineTo(160, 430); g.closePath(); g.fill();
+    g.fillStyle = '#e1c28a'; g.fillRect(160, 430, 170, 18);
+    g.fillStyle = '#c6a36d'; g.fillRect(175, 448, 140, 80);
+
+    // Millstone.
+    g.fillStyle = '#59432f'; g.fillRect(515, 500, 250, 145);
+    g.fillStyle = '#b8aa8d'; g.beginPath(); g.ellipse(640, 485, 150, 54, 0, 0, Math.PI * 2); g.fill();
+    g.strokeStyle = '#776c59'; g.lineWidth = 8;
+    for (let i = 0; i < 8; i++) {
+      const a = i * Math.PI / 4;
+      g.beginPath(); g.moveTo(640, 485); g.lineTo(640 + Math.cos(a) * 125, 485 + Math.sin(a) * 42); g.stroke();
+    }
+    g.fillStyle = '#6f5638'; g.beginPath(); g.arc(640, 485, 22, 0, Math.PI * 2); g.fill();
+
+    // Flour bagging station.
+    g.fillStyle = '#694a2e'; g.fillRect(875, 405, 280, 135);
+    g.fillStyle = '#c29a61'; g.fillRect(850, 382, 330, 30);
+    g.fillStyle = '#e7d6b3';
+    for (let i = 0; i < 3; i++) {
+      g.beginPath(); g.moveTo(900 + i * 82, 430); g.lineTo(950 + i * 82, 430); g.lineTo(958 + i * 82, 510); g.lineTo(892 + i * 82, 510); g.closePath(); g.fill();
+    }
+    g.fillStyle = '#f0dfb8'; g.font = 'bold 17px serif';
+    g.fillText('谷物料斗', 245, 580);
+    g.fillText('石磨', 640, 680);
+    g.fillText('面粉装袋台', 1015, 575);
+    g.fillStyle = 'rgba(240,210,150,0.15)';
+    g.beginPath(); g.ellipse(640, 620, 360, 70, 0, 0, Math.PI * 2); g.fill();
+  });
+}
+
 function makeSimpleFallbackSprite(w, h, fill, shape = 'capsule') {
   const c = makeCanvas(w, h, (g) => {
     g.fillStyle = fill;
@@ -497,6 +610,8 @@ export function initProceduralFallbacks() {
   state.assets.bg_windmill_hill = makeGreyboxBackground('windmill_hill');
   state.assets.bg_inn_interior = makeInnInteriorBackground();
   state.assets.bg_blacksmith_interior = makeBlacksmithInteriorBackground();
+  state.assets.bg_fish_market_interior = makeFishMarketInteriorBackground();
+  state.assets.bg_windmill_mill_interior = makeWindmillMillInteriorBackground();
   state.assets.fg_fence = null;
   state.assets.fg_signpost = null;
   state.assets.fg_bush = null;
