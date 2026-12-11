@@ -37,6 +37,7 @@ export function buildWorldSnapshot(res = null) {
         sceneId: r.sceneId,
         sceneName: SCENES[r.sceneId]?.name || r.sceneId,
         poiId: r.currentPoiId,
+        needs: { ...r.needs },
         targetSceneId: r.targetSceneId,
         targetSceneName: SCENES[r.targetSceneId]?.name || r.targetSceneId,
         isTravelling: r.sceneId !== r.targetSceneId,
@@ -107,6 +108,15 @@ export const RuleScheduleBrain = {
     const isBadWeather = isAdverseWeather(perception.weather);
     const weatherLabel = getWeatherLabel(perception.weather);
     const timeLabel = perception.timeLabel;
+
+    if (!['lina', 'horn'].includes(res.id)) {
+      const topics = res.def.persona.favoriteTopics || [];
+      const topic = topics.find(value => q.includes(value));
+      if (/(工作|职业|做什么|忙)/.test(q)) return res.def.persona.bio;
+      if (topic) return res.shortName + '聊起' + topic + '：' + res.def.persona.bio;
+      if (isBadWeather) return res.shortName + '说：' + weatherLabel + '时我会先待在安全的地方，等天气缓和再继续工作。';
+      return res.shortName + '说：' + res.def.persona.bio;
+    }
 
     if (!q) {
       return isLina ? '嗯？有什么想聊的吗？' : '哈哈，想打听什么尽管问！';
@@ -231,6 +241,9 @@ export function initResidents() {
       assetKey: def.assetKey,
       radius: def.radius,
       persona: def.persona,
+      needs: { ...def.initialNeeds },
+      needsProfile: { ...def.needsProfile },
+      hasMetPlayer: false,
       def,
       brain: RuleScheduleBrain,
       sceneId,

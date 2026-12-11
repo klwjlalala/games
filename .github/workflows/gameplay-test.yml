@@ -24,6 +24,8 @@ jobs:
           node-version: '22'
       - name: Parse Whispering Coast application modules
         run: |
+          node --check prototypes/whispering_coast_walk/src/config/residents.js
+          node --check prototypes/whispering_coast_walk/src/engine/assetLoader.js
           node --check prototypes/whispering_coast_walk/src/state.js
           node --check prototypes/whispering_coast_walk/src/game/update.js
           node --check prototypes/whispering_coast_walk/src/game/dialogue.js

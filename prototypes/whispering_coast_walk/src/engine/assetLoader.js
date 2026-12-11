@@ -645,6 +645,58 @@ function makeSimpleFallbackSprite(w, h, fill, shape = 'capsule') {
   return { canvas: c, width: w, height: h, anchorX: w * 0.5, footY: h - 4 };
 }
 
+function makeResidentPlaceholderSprite(kind, fill, accent) {
+  const c = makeCanvas(120, 200, g => {
+    g.lineWidth = 3;
+    g.strokeStyle = '#263344';
+    g.fillStyle = fill;
+    if (kind === 'mara') {
+      g.beginPath(); g.moveTo(38, 82); g.lineTo(82, 82); g.lineTo(104, 190); g.lineTo(16, 190); g.closePath(); g.fill(); g.stroke();
+      g.fillStyle = accent; g.fillRect(42, 92, 36, 82);
+      g.fillStyle = '#d9a77e'; g.beginPath(); g.arc(60, 48, 23, 0, Math.PI * 2); g.fill(); g.stroke();
+      g.fillStyle = '#5b352e'; g.beginPath(); g.arc(60, 34, 27, Math.PI, Math.PI * 2); g.fill(); g.fillRect(83, 42, 12, 32);
+      g.fillStyle = accent; g.beginPath(); g.arc(88, 25, 9, 0, Math.PI * 2); g.fill();
+    } else if (kind === 'garrick') {
+      g.beginPath(); g.moveTo(22, 82); g.lineTo(98, 82); g.lineTo(108, 190); g.lineTo(12, 190); g.closePath(); g.fill(); g.stroke();
+      g.fillStyle = accent; g.fillRect(35, 92, 50, 90);
+      g.fillStyle = '#d5a27e'; g.beginPath(); g.arc(60, 48, 25, 0, Math.PI * 2); g.fill(); g.stroke();
+      g.fillStyle = '#4a3026'; g.beginPath(); g.moveTo(35, 58); g.lineTo(42, 78); g.lineTo(60, 88); g.lineTo(80, 76); g.lineTo(86, 56); g.closePath(); g.fill();
+      g.fillStyle = '#3d332b'; g.fillRect(34, 19, 52, 14);
+      g.fillStyle = accent; g.fillRect(96, 102, 8, 66); g.fillRect(88, 100, 25, 9);
+    } else if (kind === 'barton') {
+      g.beginPath(); g.moveTo(34, 76); g.lineTo(86, 76); g.lineTo(95, 190); g.lineTo(25, 190); g.closePath(); g.fill(); g.stroke();
+      g.fillStyle = accent; g.fillRect(38, 96, 44, 84);
+      g.fillStyle = '#d2a17d'; g.beginPath(); g.ellipse(60, 48, 20, 27, 0, 0, Math.PI * 2); g.fill(); g.stroke();
+      g.fillStyle = '#d4d0c5'; g.beginPath(); g.moveTo(40, 60); g.lineTo(60, 83); g.lineTo(82, 60); g.lineTo(78, 78); g.lineTo(60, 91); g.lineTo(42, 78); g.closePath(); g.fill();
+      g.fillStyle = '#5b4a39'; g.fillRect(25, 15, 70, 9); g.fillRect(42, 2, 36, 16);
+      g.strokeStyle = accent; g.lineWidth = 6; g.beginPath(); g.moveTo(100, 98); g.lineTo(108, 190); g.stroke();
+    } else if (kind === 'finn') {
+      g.beginPath(); g.moveTo(35, 80); g.lineTo(85, 80); g.lineTo(94, 190); g.lineTo(26, 190); g.closePath(); g.fill(); g.stroke();
+      g.fillStyle = accent; g.beginPath(); g.moveTo(38, 90); g.lineTo(82, 90); g.lineTo(76, 170); g.lineTo(44, 170); g.closePath(); g.fill();
+      g.fillStyle = '#d9ad89'; g.beginPath(); g.arc(60, 48, 22, 0, Math.PI * 2); g.fill(); g.stroke();
+      g.fillStyle = '#31556b'; g.beginPath(); g.arc(60, 38, 24, Math.PI, Math.PI * 2); g.fill(); g.fillRect(38, 34, 44, 8);
+      g.strokeStyle = accent; g.lineWidth = 4; g.beginPath(); g.moveTo(22, 105); g.lineTo(7, 165); g.lineTo(27, 180); g.stroke();
+    } else if (kind === 'orin') {
+      g.beginPath(); g.moveTo(28, 78); g.lineTo(92, 78); g.lineTo(102, 190); g.lineTo(18, 190); g.closePath(); g.fill(); g.stroke();
+      g.fillStyle = accent; g.fillRect(34, 96, 52, 78);
+      g.fillStyle = '#c99572'; g.beginPath(); g.ellipse(60, 49, 21, 28, 0, 0, Math.PI * 2); g.fill(); g.stroke();
+      g.fillStyle = '#b88b3e'; g.beginPath(); g.ellipse(60, 25, 48, 10, 0, 0, Math.PI * 2); g.fill(); g.fillRect(43, 7, 34, 19);
+      g.fillStyle = '#5c4533'; g.fillRect(43, 57, 34, 8);
+      g.strokeStyle = '#8b6b38'; g.lineWidth = 5; g.beginPath(); g.moveTo(102, 90); g.lineTo(108, 190); g.stroke();
+    } else {
+      g.beginPath(); g.moveTo(35, 80); g.lineTo(85, 80); g.lineTo(90, 190); g.lineTo(30, 190); g.closePath(); g.fill(); g.stroke();
+      g.fillStyle = accent; g.beginPath(); g.moveTo(37, 91); g.lineTo(83, 91); g.lineTo(78, 180); g.lineTo(42, 180); g.closePath(); g.fill();
+      g.fillStyle = '#e2b493'; g.beginPath(); g.arc(60, 48, 21, 0, Math.PI * 2); g.fill(); g.stroke();
+      g.fillStyle = '#6d5138'; g.beginPath(); g.arc(60, 40, 25, Math.PI, Math.PI * 2); g.fill();
+      g.fillStyle = accent; g.beginPath(); g.moveTo(32, 34); g.lineTo(60, 4); g.lineTo(88, 34); g.closePath(); g.fill();
+      g.strokeStyle = '#8b6b38'; g.lineWidth = 5; g.beginPath(); g.moveTo(99, 95); g.lineTo(105, 190); g.stroke();
+    }
+    g.fillStyle = '#2a2a2a';
+    g.beginPath(); g.arc(52, 49, 2.3, 0, Math.PI * 2); g.arc(68, 49, 2.3, 0, Math.PI * 2); g.fill();
+  });
+  return { canvas: c, width: 120, height: 200, anchorX: 60, footY: 196 };
+}
+
 function makeFallbackSheet(count, w, h, fill, shape = 'capsule') {
   const frames = [];
   for (let i = 0; i < count; i++) {
@@ -692,6 +744,12 @@ export function initProceduralFallbacks() {
   state.assets.characters.horn.fallbackSingle = hornFallback;
   state.assets.npc_herbalist = linaFallback;
   state.assets.npc_merchant = hornFallback;
+  state.assets.npc_innkeeper = makeResidentPlaceholderSprite('mara', '#8b5366', '#e6c6a8');
+  state.assets.npc_blacksmith = makeResidentPlaceholderSprite('garrick', '#58616a', '#a96f45');
+  state.assets.npc_captain = makeResidentPlaceholderSprite('barton', '#596c78', '#c8b78b');
+  state.assets.npc_fisher = makeResidentPlaceholderSprite('finn', '#3d7184', '#d6a75d');
+  state.assets.npc_miller = makeResidentPlaceholderSprite('orin', '#8b7448', '#c8ad69');
+  state.assets.npc_shepherd = makeResidentPlaceholderSprite('nia', '#6b8054', '#d9b36a');
 
   state.assets.slimeSheet = makeFallbackSheet(4, 100, 100, '#38bdf8', 'circle');
   state.assets.item_windflower = makeSimpleFallbackSprite(90, 90, '#7dd3fc', 'circle');

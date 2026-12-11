@@ -407,6 +407,13 @@ for (const resident of RESIDENT_DEFS) {
   if (!homeScene.pois?.[resident.homePoi]) {
     errors.push(`Resident home POI does not exist: ${resident.id}/${resident.homePoi}`);
   }
+  const workScene = SCENES[resident.workScene];
+  if (!workScene || !workScene.pois?.[resident.workPoi]) {
+    errors.push(`Resident work location does not exist: ${resident.id}/${resident.workScene}/${resident.workPoi}`);
+  }
+  if (!resident.initialNeeds || ['hunger', 'energy', 'social', 'comfort', 'safety'].some(key => !Number.isFinite(resident.initialNeeds[key]) || resident.initialNeeds[key] < 0 || resident.initialNeeds[key] > 100)) {
+    errors.push(`Resident initial needs are invalid: ${resident.id}`);
+  }
   for (const [scheduleId, schedule] of Object.entries(resident.schedule)) {
     const targetScene = SCENES[schedule.sceneId];
     if (!targetScene) {
@@ -423,6 +430,12 @@ for (const resident of RESIDENT_DEFS) {
       errors.push(`Resident cannot route from home to schedule: ${resident.id}/${scheduleId}`);
     }
   }
+}
+
+const requiredResidentIds = ['lina', 'horn', 'mara', 'garrick', 'barton', 'finn', 'orin', 'nia'];
+const registeredResidentIds = RESIDENT_DEFS.map(resident => resident.id);
+if (registeredResidentIds.length !== requiredResidentIds.length || requiredResidentIds.some(id => !registeredResidentIds.includes(id))) {
+  errors.push('The first eight core residents are not fully registered.');
 }
 
 for (const warning of warnings) console.warn(`[world warning] ${warning}`);

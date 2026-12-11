@@ -486,6 +486,31 @@ export function talkToResident(res) {
     ];
 
     openDialogue([{ speaker: res.name, side: 'right', showLeft: true, showRight: true, text: greeting }], choices, res.assetKey, res.id);
+  } else {
+    const firstMeet = !res.hasMetPlayer;
+    res.hasMetPlayer = true;
+    recordResidentMemory(res, timeLabel + '在' + curScene().name + '与 ASTRA 见面。');
+    const persona = res.def.persona;
+    const greeting = firstMeet
+      ? '你好，ASTRA。我是' + res.shortName + '。' + persona.bio
+      : '又见面了，ASTRA。我正在' + res.activity + '，有什么想聊的吗？';
+    const choices = [
+      {
+        label: '了解我的工作',
+        action: () => openDialogue([{
+          speaker: res.name, side: 'right', showLeft: true, showRight: true, text: persona.bio
+        }], [{ label: '明白了', action: closeDialogue }], res.assetKey, res.id)
+      },
+      {
+        label: '聊聊我的兴趣',
+        action: () => openDialogue([{
+          speaker: res.name, side: 'right', showLeft: true, showRight: true,
+          text: '我平时最喜欢聊' + persona.favoriteTopics.join('、') + '。'
+        }], [{ label: '下次再聊', action: closeDialogue }], res.assetKey, res.id)
+      },
+      { label: '先不打扰了', action: closeDialogue }
+    ];
+    openDialogue([{ speaker: res.name, side: 'right', showLeft: true, showRight: true, text: greeting }], choices, res.assetKey, res.id);
   }
 }
 

@@ -6,7 +6,7 @@ import { RESOURCE_DEFS } from '../world/definitions/resources.js';
 import { restoreWeatherState } from '../world/simulation/weather.js';
 
 const SAVE_KEY = 'whispering-coast-walk.save';
-const SAVE_VERSION = 5;
+const SAVE_VERSION = 6;
 let saveWriteFailed = false;
 
 function bounded(value, min, max, fallback) {
@@ -86,6 +86,8 @@ export function saveGame() {
       targetSceneId: resident.targetSceneId,
       targetPoiId: resident.targetPoiId,
       activity: resident.activity,
+      needs: { ...resident.needs },
+      hasMetPlayer: resident.hasMetPlayer,
       memory: resident.memory.slice(-20)
     }))
   };
@@ -107,7 +109,7 @@ export function loadGame() {
     if (!raw) return false;
 
     const saved = JSON.parse(raw);
-    if (!saved || ![1, 2, 3, 4, SAVE_VERSION].includes(saved.version) || !SCENES[saved.sceneId] || !saved.char) return false;
+    if (!saved || ![1, 2, 3, 4, 5, SAVE_VERSION].includes(saved.version) || !SCENES[saved.sceneId] || !saved.char) return false;
 
     const scene = SCENES[saved.sceneId];
     const x = Number(saved.char.x);
@@ -246,6 +248,14 @@ export function loadGame() {
       resident.targetSceneId = SCENES[item.targetSceneId] ? item.targetSceneId : resident.sceneId;
       resident.targetPoiId = SCENES[resident.targetSceneId].pois?.[item.targetPoiId] ? item.targetPoiId : null;
       resident.activity = typeof item.activity === 'string' ? item.activity.slice(0, 80) : resident.activity;
+      resident.needs = {
+        hunger: bounded(item.needs?.hunger, 0, 100, resident.needs.hunger),
+        energy: bounded(item.needs?.energy, 0, 100, resident.needs.energy),
+        social: bounded(item.needs?.social, 0, 100, resident.needs.social),
+        comfort: bounded(item.needs?.comfort, 0, 100, resident.needs.comfort),
+        safety: bounded(item.needs?.safety, 0, 100, resident.needs.safety)
+      };
+      resident.hasMetPlayer = item.hasMetPlayer === true;
       resident.memory = Array.isArray(item.memory)
         ? item.memory.slice(-20)
           .filter(entry => entry && typeof entry.text === 'string')
