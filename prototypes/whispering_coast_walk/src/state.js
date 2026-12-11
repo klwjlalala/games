@@ -6,6 +6,7 @@ import { addItem, createInventoryRegistry } from './world/entities/inventory.js'
 import { createWorldEntityStore } from './world/entities/world-entity-store.js';
 import { createWorldClock, getTimeModeIndex, setTimeMode } from './world/simulation/world-clock.js';
 import { createWeatherState, setWeatherType } from './world/simulation/weather.js';
+import { createEconomyState } from './world/simulation/economy.js';
 
 export const dom = {};
 
@@ -61,6 +62,8 @@ const weatherState = createWeatherState();
 const playerInventory = inventories.player;
 addItem(playerInventory, 'windflower_potion', 1);
 addItem(inventories.buildings.seabreeze_inn, 'prepared_meal', 12);
+addItem(inventories.buildings.fish_market, 'fish_raw', 6);
+const economy = createEconomyState();
 
 export const state = {
   currentSceneId: 'coast',
@@ -157,6 +160,7 @@ export const state = {
   },
   productionJobs: [],
   nextProductionJobId: 1,
+  economy,
   worldEntityStore,
   get worldEntities() {
     return worldEntityStore.list();

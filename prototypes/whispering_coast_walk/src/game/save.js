@@ -6,9 +6,10 @@ import { RESOURCE_DEFS } from '../world/definitions/resources.js';
 import { restoreWeatherState } from '../world/simulation/weather.js';
 import { restoreRelationshipState } from '../world/simulation/resident-relationships.js';
 import { restoreProductionJobs } from '../world/simulation/production.js';
+import { restoreEconomy, serializeEconomy } from '../world/simulation/economy.js';
 
 const SAVE_KEY = 'whispering-coast-walk.save';
-const SAVE_VERSION = 8;
+const SAVE_VERSION = 9;
 let saveWriteFailed = false;
 
 function bounded(value, min, max, fallback) {
@@ -68,6 +69,7 @@ export function saveGame() {
     },
     productionJobs: state.productionJobs.map(job => ({ ...job })),
     nextProductionJobId: state.nextProductionJobId,
+    economy: serializeEconomy(state.economy),
     resourceNodes: state.resourceNodes.map(node => ({
       id: node.id,
       resourceId: node.resourceId,
@@ -114,7 +116,7 @@ export function loadGame() {
     if (!raw) return false;
 
     const saved = JSON.parse(raw);
-    if (!saved || ![1, 2, 3, 4, 5, 6, 7, SAVE_VERSION].includes(saved.version) || !SCENES[saved.sceneId] || !saved.char) return false;
+    if (!saved || ![1, 2, 3, 4, 5, 6, 7, 8, SAVE_VERSION].includes(saved.version) || !SCENES[saved.sceneId] || !saved.char) return false;
 
     const scene = SCENES[saved.sceneId];
     const x = Number(saved.char.x);
@@ -162,6 +164,10 @@ export function loadGame() {
     if (saved.version < 7 && getItemCount(state.inventories.buildings.seabreeze_inn, 'prepared_meal') === 0) {
       addItem(state.inventories.buildings.seabreeze_inn, 'prepared_meal', 12);
     }
+    if (saved.version < 9 && getItemCount(state.inventories.buildings.fish_market, 'fish_raw') === 0) {
+      addItem(state.inventories.buildings.fish_market, 'fish_raw', 6);
+    }
+    if (saved.version >= 9) restoreEconomy(state.economy, saved.economy);
     if (saved.version >= 8) {
       state.productionJobs = restoreProductionJobs(saved.productionJobs || []);
       state.nextProductionJobId = whole(saved.nextProductionJobId, 1, 999999, state.nextProductionJobId);
