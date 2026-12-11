@@ -9,9 +9,13 @@ export function startSceneTransition(targetSceneId, customSpawn = null) {
   if (state.iris.active) return;
   const sc = curScene();
   const matchedPortal = sc.portals.find(p => p.targetScene === targetSceneId);
-  const targetSpawn = customSpawn
-    || matchedPortal?.targetSpawn
-    || (targetSceneId === 'town' ? SCENES.town.spawnFromCoast : SCENES.coast.spawnFromTown);
+  const fallbackSpawn = targetSceneId === 'town'
+    ? SCENES.town.spawnFromCoast
+    : (targetSceneId === 'coast' ? SCENES.coast.spawnFromTown : null);
+  const targetSpawn = customSpawn || matchedPortal?.targetSpawn || fallbackSpawn;
+  if (!SCENES[targetSceneId] || !targetSpawn) {
+    throw new Error(`Cannot transition from ${sc.id} to ${targetSceneId}: no destination portal or spawn.`);
+  }
   state.iris = { active: true, phase: 'closing', progress: 0, targetScene: targetSceneId, targetSpawn };
   state.char.path = [];
   state.char.hasTarget = false;
@@ -57,6 +61,17 @@ export function applySceneSwitch(sceneId, spawnPos) {
   state.currentSceneId = sceneId;
   state.char.x = spawnPos.x;
   state.char.y = spawnPos.y;
+  state.char.vx = 0;
+  state.char.vy = 0;
+  state.char.z = 0;
+  state.char.vz = 0;
+  state.char.isMoving = false;
+  state.char.path = [];
+  state.char.hasTarget = false;
+  state.char.pendingInteract = null;
+  state.char.nearInteract = null;
+  state.char.targetX = spawnPos.x;
+  state.char.targetY = spawnPos.y;
   state.cam.x = spawnPos.x;
   state.cam.y = spawnPos.y;
   state.cam.lookX = 0;
