@@ -42,7 +42,7 @@ export const OUTDOOR_SPACES = [
       'inn_front', 'tavern_common', 'blacksmith_front',
       'carpenter_workbench', 'residential_lane'
     ],
-    portalIds: ['to_town', 'to_windmill_hill']
+    portalIds: ['to_town', 'enter_inn', 'to_windmill_hill', 'enter_blacksmith']
   },
   {
     id: 'old_pier',
@@ -58,7 +58,7 @@ export const OUTDOOR_SPACES = [
       'pier_gate', 'fish_market', 'fishing_spot_west',
       'warehouse_door', 'lighthouse_base', 'fisher_hut'
     ],
-    portalIds: ['to_town', 'to_coast']
+    portalIds: ['to_town', 'to_coast', 'enter_fish_market']
   },
   {
     id: 'windmill_hill',
@@ -74,7 +74,7 @@ export const OUTDOOR_SPACES = [
       'windmill_yard', 'mill_workbench', 'wheat_field',
       'herb_greenhouse', 'sheep_pasture', 'starlookout'
     ],
-    portalIds: ['to_town', 'to_inn_street']
+    portalIds: ['to_town', 'to_inn_street', 'enter_windmill_mill', 'enter_herb_greenhouse']
   }
 ];
 
