@@ -11,8 +11,21 @@ export function validateWorldDefinition(spaces, connections) {
     if (spaceById.has(space.id)) errors.push(`Duplicate space id: ${space.id}`);
     spaceById.set(space.id, space);
 
+    if (!['outdoor', 'interior'].includes(space.type)) {
+      errors.push(`Space ${space.id} has an unsupported type.`);
+    }
+    if (!['playable', 'planned'].includes(space.status)) {
+      errors.push(`Space ${space.id} has an unsupported status.`);
+    }
     if (!Array.isArray(space.poiIds)) errors.push(`Space ${space.id} must define poiIds.`);
     if (!Array.isArray(space.portalIds)) errors.push(`Space ${space.id} must define portalIds.`);
+
+    for (const [field, point] of [['mapPosition', space.mapPosition], ['spawn', space.spawn]]) {
+      if (!point || !Number.isFinite(point.x) || !Number.isFinite(point.y)
+        || point.x < 0 || point.x > 1 || point.y < 0 || point.y > 1) {
+        errors.push(`Space ${space.id} must define a normalized ${field} point.`);
+      }
+    }
 
     const portalIds = Array.isArray(space.portalIds) ? space.portalIds : [];
     if (new Set(portalIds).size !== portalIds.length) {
@@ -24,8 +37,8 @@ export function validateWorldDefinition(spaces, connections) {
       errors.push(`Space ${space.id} contains duplicate POI ids.`);
     }
 
-    if (space.status === 'playable' && !space.legacySceneId) {
-      errors.push(`Playable space ${space.id} must reference a legacy scene during migration.`);
+    if (space.status === 'playable' && (!space.legacySceneId || !space.backgroundKey)) {
+      errors.push(`Playable space ${space.id} must reference its legacy scene and background during migration.`);
     }
   }
 
@@ -71,6 +84,9 @@ export function validateWorldDefinition(spaces, connections) {
     if (!Number.isFinite(connection.travelMinutes) || connection.travelMinutes <= 0) {
       errors.push(`Connection ${connection.id} must have a positive travelMinutes value.`);
     }
+    if (!['existing', 'planned'].includes(connection.status)) {
+      errors.push(`Connection ${connection.id} has an unsupported status.`);
+    }
   }
 
   if (spaceById.size > 1) {
@@ -101,7 +117,7 @@ export function validateWorldDefinition(spaces, connections) {
 
   for (const space of spaces) {
     if (space.status === 'planned') {
-      warnings.push(`Space ${space.id} is defined but not yet connected to a playable scene.`);
+      warnings.push(`Space ${space.id} has a world definition but is not yet playable.`);
     }
   }
 
