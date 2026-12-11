@@ -262,6 +262,25 @@ function drawTownWellForeground(ctx, part, camRect) {
   ctx.restore();
 }
 
+function drawInnFurnitureFront(ctx, camRect, part) {
+  const points = part === 'counter'
+    ? [[0.105, 0.57], [0.34, 0.57], [0.33, 0.67], [0.11, 0.67]]
+    : [[0.64, 0.665], [0.89, 0.665], [0.89, 0.72], [0.64, 0.72]];
+  const screenPoints = points.map(([x, y]) => sceneToScreen(x, y, camRect));
+  ctx.save();
+  ctx.beginPath();
+  screenPoints.forEach((point, index) => index
+    ? ctx.lineTo(point.x, point.y)
+    : ctx.moveTo(point.x, point.y));
+  ctx.closePath();
+  ctx.fillStyle = part === 'counter' ? '#65412d' : '#6b4934';
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(42, 27, 20, 0.72)';
+  ctx.lineWidth = 3;
+  ctx.stroke();
+  ctx.restore();
+}
+
 function drawForegroundBushParallax(ctx, camRect) {
   const img = state.assets.fg_bush;
   if (!img) return;
@@ -623,6 +642,9 @@ export function render() {
   } else if (sc.id === 'town') {
     queue.push({ type: 'town_well', y: 0.855 });
     queue.push({ type: 'town_wall', y: 0.96 });
+  } else if (sc.id === 'inn_interior') {
+    queue.push({ type: 'inn_counter_front', y: 0.67 });
+    queue.push({ type: 'inn_bed_front', y: 0.72 });
   }
   queue.sort((a, b) => a.y - b.y);
 
@@ -638,6 +660,8 @@ export function render() {
     else if (item.type === 'slime') drawSlime(ctx, item.ref, camRect);
     else if (item.type === 'town_well') drawTownWellForeground(ctx, 'well', camRect);
     else if (item.type === 'town_wall') drawTownWellForeground(ctx, 'wall', camRect);
+    else if (item.type === 'inn_counter_front') drawInnFurnitureFront(ctx, camRect, 'counter');
+    else if (item.type === 'inn_bed_front') drawInnFurnitureFront(ctx, camRect, 'bed');
     else if (item.type === 'fg_bush') drawForegroundBushParallax(ctx, camRect);
     else if (state.assets[item.type]) ctx.drawImage(state.assets[item.type], camRect.x, camRect.y, camRect.w, camRect.h);
   }
