@@ -29,6 +29,11 @@ jobs:
           node --check prototypes/whispering_coast_walk/src/state.js
           node --check prototypes/whispering_coast_walk/src/game/update.js
           node --check prototypes/whispering_coast_walk/src/game/dialogue.js
+          node --check prototypes/whispering_coast_walk/src/game/combat.js
+          node --check prototypes/whispering_coast_walk/src/world/definitions/items.js
+          node --check prototypes/whispering_coast_walk/src/world/definitions/buildings.js
+          node --check prototypes/whispering_coast_walk/src/world/definitions/resources.js
+          node --check prototypes/whispering_coast_walk/src/world/definitions/resource-spawns.js
           node --check prototypes/whispering_coast_walk/src/game/residents.js
           node --check prototypes/whispering_coast_walk/src/main.js
           node --check prototypes/whispering_coast_walk/src/engine/render.js

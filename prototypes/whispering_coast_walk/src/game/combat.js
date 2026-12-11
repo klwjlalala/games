@@ -268,7 +268,7 @@ function openTradeMenu(building, workstation, offers) {
   if (building.storageWorkstationId === workstation.workstation.id) {
     choices.push({ label: '打开建筑库存', action: () => openBuildingStorage(building, workstation) });
   }
-  choices.push({ label: '离开', action: closeDialogue);
+  choices.push({ label: '离开', action: closeDialogue });
   const stockSummary = offers.map(offer =>
     ITEMS[offer.itemId].name + ' ×' + getItemCount(buildingInventory, offer.itemId)
   ).join('；');
