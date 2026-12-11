@@ -9,6 +9,15 @@ export const PRODUCTION_RECIPES = {
     inputs: { wheat_grain: 2 },
     outputs: { flour: 1 },
     durationMinutes: 30
+  },
+  inn_meal: {
+    id: 'inn_meal',
+    name: '制作旅馆热餐',
+    buildingId: 'seabreeze_inn',
+    workstationId: 'front_desk',
+    inputs: { fish_raw: 1, flour: 1 },
+    outputs: { prepared_meal: 2 },
+    durationMinutes: 20
   }
 };
 

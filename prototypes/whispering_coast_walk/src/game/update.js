@@ -70,7 +70,10 @@ export function update(dt) {
   }
   updateResourceNodes(state.resourceNodes, dt * state.worldClock.timeScale * 60, state.weatherState);
   const completedProduction = advanceProductionJobs(state.productionJobs, state.inventories.buildings, dt * state.worldClock.timeScale);
-  for (const job of completedProduction) showToast(job.name + '完成，面粉已存入磨坊库存。', 2600);
+  const productionBuildingNames = { windmill_mill: '磨坊', seabreeze_inn: '旅馆' };
+  for (const job of completedProduction) {
+    showToast(job.name + '完成，成品已存入' + productionBuildingNames[job.buildingId] + '库存。', 2600);
+  }
 
   // Smooth Time-of-Day Lighting Interpolation
   const targetLight = TIME_MODES[state.timeIndex];

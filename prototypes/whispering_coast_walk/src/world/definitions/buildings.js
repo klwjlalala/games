@@ -15,7 +15,7 @@ export const BUILDINGS = {
     },
     services: [
       { id: 'rest', status: 'available' },
-      { id: 'food', status: 'planned' }
+      { id: 'food', status: 'available' }
     ],
     workstations: [
       {
@@ -23,7 +23,7 @@ export const BUILDINGS = {
         hotspotId: 'inn_counter',
         name: '旅馆登记柜台',
         status: 'inspectable',
-        description: '登记簿记录着近期旅客和客房安排。老板娘玛拉负责接待、住宿登记与餐食安排。'
+        description: '登记簿记录着近期旅客和客房安排。老板娘玛拉负责接待、住宿登记与餐食安排；她会采购鲜鱼和面粉，在柜台制作热餐。'
       }
     ]
   },
