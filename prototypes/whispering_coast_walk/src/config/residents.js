@@ -28,10 +28,10 @@ export const RESIDENT_DEFS = [
         barks: ['清晨的海风带着咸味，风铃草开得正好。', '刚醒来别太勉强自己，慢慢逛逛就好。', '草地上的史莱姆今天好像格外活泼呢。']
       },
       sunset: {
-        sceneId: 'town',
-        poiIds: ['well_side', 'market_stall', 'plaza_center'],
-        activity: '傍晚进镇买日用品',
-        barks: ['黄昏的石板路被夕阳照得暖融融的。', '顺路来霍恩大叔这儿换点新茶和玻璃瓶。']
+        sceneId: 'windmill_hill',
+        poiIds: ['herb_greenhouse', 'wheat_field', 'starlookout'],
+        activity: '傍晚到温室整理草药与育苗',
+        barks: ['温室里的风铃草幼苗长得不错，明天就能分盆了。', '站在高地看日落，能看见整片旧港的灯火。']
       },
       night: {
         sceneId: 'town',
@@ -70,10 +70,10 @@ export const RESIDENT_DEFS = [
         barks: ['早安！新鲜的海湾柑橘刚摆出来！', '海雾还没散，这两天商船都停在旧港歇着呢。']
       },
       sunset: {
-        sceneId: 'town',
-        poiIds: ['market_stall', 'well_side'],
-        activity: '傍晚盘点货摊',
-        barks: ['夕阳配着山坡上的大风车，看多少年都不腻。', '莉娜刚才是不是来广场买玻璃瓶了？']
+        sceneId: 'old_pier',
+        poiIds: ['fish_market', 'warehouse_door', 'pier_gate'],
+        activity: '傍晚前往旧港清点渔获与补给',
+        barks: ['海雾没散，今天的渔获比平时少了不少。', '仓库里的铁料还没到，得催一催码头的船队。']
       },
       night: {
         sceneId: 'town',
