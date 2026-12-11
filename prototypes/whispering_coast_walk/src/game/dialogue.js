@@ -3,6 +3,7 @@ import { drawPortraitToCanvas } from '../engine/assetLoader.js';
 import { audio } from '../engine/audio.js';
 import { buildNavGrid, updateSceneRect } from '../engine/nav.js';
 import { curScene, dom, showToast, state } from '../state.js';
+import { addItem, canAddItems, getItemCount, removeItem } from '../world/entities/inventory.js';
 import { recordResidentMemory, RuleScheduleBrain } from './residents.js';
 
 export function startSceneTransition(targetSceneId, customSpawn = null) {
@@ -118,7 +119,7 @@ export function updateHpUI() {
   dom.hudHpTrail.style.width = `${trailPct}%`;
   dom.hudHpFill.classList.toggle('low', pct <= 35);
   dom.hudHpText.textContent = `${Math.ceil(c.hp)}/${c.maxHp}`;
-  dom.potionCount.textContent = c.potions;
+  dom.potionCount.textContent = getItemCount(state.inventory, 'windflower_potion');
 }
 
 export function updateExpUI() {
@@ -283,14 +284,17 @@ export function advanceDialogue() {
 }
 
 function exchangeFlowersWithLina(res) {
-  const uncollected = state.flowers.filter(f => f.collected);
-  const gained = Math.min(3, uncollected.length);
+  const gained = Math.min(3, getItemCount(state.inventory, 'windflower'));
   if (gained <= 0) return;
+  if (!canAddItems(state.inventory, 'windflower_potion', gained)) {
+    showToast('背包空间不足，先整理药水再来兑换。', 2200);
+    return;
+  }
 
-  // Reset collected flowers? Keep them collected on the field, just reward potions once per batch
+  removeItem(state.inventory, 'windflower', gained);
+  addItem(state.inventory, 'windflower_potion', gained);
   state.journal.favorStatus = 'helped';
   const c = state.char;
-  c.potions += gained;
   gainExperience(25);
   updateHpUI();
   updateQuestUI();
@@ -380,12 +384,15 @@ export function talkToResident(res) {
         label: '免费补满风铃草药水（至 5 瓶）',
         gold: true,
         action: () => {
-          state.char.potions = Math.max(state.char.potions, 5);
+          const needed = Math.max(0, 5 - getItemCount(state.inventory, 'windflower_potion'));
+          const added = addItem(state.inventory, 'windflower_potion', needed);
           updateHpUI();
           audio.playChime([523.25, 659.25, 1046.5]);
-          recordResidentMemory(res, '给 ASTRA 补满了风铃草药水。');
+          recordResidentMemory(res, '给 ASTRA 补充了风铃草药水。');
           closeDialogue();
-          showToast('霍恩为你补满了 5 瓶风铃草药水！');
+          showToast(added === needed
+            ? '霍恩为你补满了 5 瓶风铃草药水！'
+            : `背包空间不足，霍恩只补充了 ${added} 瓶药水。`);
         }
       },
       {
@@ -451,9 +458,9 @@ export async function handleFreeChatSubmit(rawText) {
 export function usePotion() {
   audio.unlock();
   const c = state.char;
-  if (c.potions <= 0) { showToast('药水已用完！可前往风车广场找霍恩免费补充', 2200); return; }
+  if (getItemCount(state.inventory, 'windflower_potion') <= 0) { showToast('药水已用完！可前往风车广场找霍恩免费补充', 2200); return; }
   if (c.hp >= c.maxHp) { showToast('当前生命值已满', 1400); return; }
-  c.potions--;
+  removeItem(state.inventory, 'windflower_potion', 1);
   c.actionName = 'drink';
   c.actionDuration = 0.58;
   c.actionTimer = 0.58;
@@ -471,6 +478,10 @@ export function usePotion() {
 
 export function collectFlower(fl) {
   if (fl.collected) return;
+  if (addItem(state.inventory, 'windflower', 1) !== 1) {
+    showToast('背包已满，无法采集风铃草。', 1800);
+    return;
+  }
   fl.collected = true;
   state.char.actionName = 'gather';
   state.char.actionDuration = 0.55;
