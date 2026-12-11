@@ -147,6 +147,17 @@ export const GREYBOX_SCENES = {
       {
         id: 'to_coast', x: 0.93, y: 0.86, targetScene: 'coast',
         targetSpawn: { x: 0.89, y: 0.88 }, prompt: '沿海滩小径前往风吟海岸', radius: 0.075
+      },
+      {
+        id: 'enter_fish_market',
+        kind: 'door',
+        buildingId: 'fish_market',
+        x: 0.34,
+        y: 0.80,
+        targetScene: 'fish_market_interior',
+        targetSpawn: { x: 0.50, y: 0.86 },
+        prompt: '进入旧港鱼市',
+        radius: 0.075
       }
     ],
     hotspots: [
@@ -220,6 +231,17 @@ export const GREYBOX_SCENES = {
       {
         id: 'to_inn_street', x: 0.10, y: 0.76, targetScene: 'inn_street',
         targetSpawn: { x: 0.90, y: 0.76 }, prompt: '沿后山小路前往旅馆街', radius: 0.075
+      },
+      {
+        id: 'enter_windmill_mill',
+        kind: 'door',
+        buildingId: 'windmill_mill',
+        x: 0.72,
+        y: 0.80,
+        targetScene: 'windmill_mill_interior',
+        targetSpawn: { x: 0.50, y: 0.86 },
+        prompt: '进入风车磨坊',
+        radius: 0.075
       }
     ],
     hotspots: [
