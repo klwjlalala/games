@@ -4,6 +4,6 @@ export const RESOURCE_DEFS = {
     name: '风铃草丛',
     itemId: 'windflower',
     yield: 1,
-    regrowMs: 5 * 60 * 1000
+    regrowSeconds: 5 * 60
   }
 };
