@@ -348,6 +348,18 @@ if (completedProduction.length !== 1 || getItemCount(productionInventory, 'flour
   errors.push('Mill production did not produce and store flour after its game-time duration.');
 }
 
+const innProductionInventory = createInventory('building:seabreeze_inn');
+addItem(innProductionInventory, 'fish_raw', 1);
+addItem(innProductionInventory, 'flour', 1);
+const innProductionJobs = [];
+if (!startProductionJob(innProductionJobs, 'inn_meal', innProductionInventory, 'validator-inn-job')) {
+  errors.push('Inn meal production did not accept available fish and flour.');
+}
+const completedMeals = advanceProductionJobs(innProductionJobs, { seabreeze_inn: innProductionInventory }, 20);
+if (completedMeals.length !== 1 || getItemCount(innProductionInventory, 'prepared_meal') !== 2) {
+  errors.push('Inn meal production did not turn fish and flour into two meals.');
+}
+
 const economy = createEconomyState();
 const buyerInventory = createInventory('player');
 const sellerInventory = createInventory('building:fish_market');
