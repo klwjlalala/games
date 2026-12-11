@@ -239,24 +239,31 @@ for (const startSceneId of Object.keys(SCENES)) {
 
 for (const building of Object.values(BUILDINGS)) {
   const exterior = SCENES[building.exteriorSceneId];
-  const interior = SCENES[building.interiorSceneId];
-  const entrance = exterior?.portals.find(portal => portal.id === building.entrancePortalId);
-  const exit = interior?.portals.find(portal =>
-    portal.kind === 'exit' && portal.targetScene === building.exteriorSceneId
-  );
+  const interior = building.interiorSceneId ? SCENES[building.interiorSceneId] : null;
 
   if (!exterior) errors.push(`Building exterior scene does not exist: ${building.id}/${building.exteriorSceneId}`);
-  if (!interior) errors.push(`Building interior scene does not exist: ${building.id}/${building.interiorSceneId}`);
-  if (!entrance || entrance.targetScene !== building.interiorSceneId || entrance.buildingId !== building.id) {
-    errors.push(`Building entrance does not match its definition: ${building.id}/${building.entrancePortalId}`);
-  }
   if (!exterior?.pois?.[building.exteriorPoiId]) {
     errors.push(`Building exterior POI does not exist: ${building.id}/${building.exteriorPoiId}`);
   }
-  if (interior && (interior.buildingId !== building.id || interior.exteriorSceneId !== building.exteriorSceneId)) {
-    errors.push(`Building interior ownership does not match: ${building.id}/${building.interiorSceneId}`);
+
+  if (building.exteriorOnly) {
+    if (building.interiorSceneId || building.entrancePortalId) {
+      errors.push(`Exterior-only building must not define an interior or entrance: ${building.id}`);
+    }
+  } else {
+    const entrance = exterior?.portals.find(portal => portal.id === building.entrancePortalId);
+    const exit = interior?.portals.find(portal =>
+      portal.kind === 'exit' && portal.targetScene === building.exteriorSceneId
+    );
+    if (!interior) errors.push(`Building interior scene does not exist: ${building.id}/${building.interiorSceneId}`);
+    if (!entrance || entrance.targetScene !== building.interiorSceneId || entrance.buildingId !== building.id) {
+      errors.push(`Building entrance does not match its definition: ${building.id}/${building.entrancePortalId}`);
+    }
+    if (interior && (interior.buildingId !== building.id || interior.exteriorSceneId !== building.exteriorSceneId)) {
+      errors.push(`Building interior ownership does not match: ${building.id}/${building.interiorSceneId}`);
+    }
+    if (!exit) errors.push(`Building interior has no return exit: ${building.id}/${building.interiorSceneId}`);
   }
-  if (!exit) errors.push(`Building interior has no return exit: ${building.id}/${building.interiorSceneId}`);
 
   for (const modeId of building.opening.openModes) {
     if (!TIME_MODES.some(mode => mode.id === modeId)) {
@@ -283,6 +290,12 @@ for (const building of Object.values(BUILDINGS)) {
 
 for (const scene of Object.values(SCENES)) {
   for (const hotspot of scene.hotspots || []) {
+    if (hotspot.buildingId) {
+      const building = BUILDINGS[hotspot.buildingId];
+      if (!building || building.exteriorSceneId !== scene.id || building.exteriorPoiId !== hotspot.id) {
+        errors.push(`Building exterior hotspot does not match its definition: ${scene.id}/${hotspot.id}`);
+      }
+    }
     if (!hotspot.workstationId) continue;
     const building = Object.values(BUILDINGS).find(item => item.interiorSceneId === scene.id);
     const workstation = building?.workstations.find(item =>
