@@ -11,6 +11,7 @@ import { advanceWorldClock, createWorldClock, formatWorldTime, getTimeModeIndex 
 import { advanceWeather, createWeatherState, getResourceGrowthRate, getResourceYield, isAdverseWeather } from '../src/world/simulation/weather.js';
 import { advanceResidentNeeds, chooseResidentNeedAction } from '../src/world/simulation/resident-needs.js';
 import { advanceRelationship, applyRelationshipEvent, createRelationshipState } from '../src/world/simulation/resident-relationships.js';
+import { advanceProductionJobs, startProductionJob } from '../src/world/simulation/production.js';
 import { INTERIOR_SCENES } from '../src/world/definitions/interior-scenes.js';
 import { OUTDOOR_SPACES } from '../src/world/definitions/spaces.js';
 import { SPACE_CONNECTIONS } from '../src/world/definitions/connections.js';
@@ -332,6 +333,18 @@ if (relationship.familiarity <= 0 || relationship.affinity <= 0 || relationship.
 applyRelationshipEvent(relationship, 'trade_failed', 10);
 if (Object.values(relationship).some(value => value < 0 || value > 100)) {
   errors.push('Resident relationship values escaped their normalized range.');
+}
+
+const productionInventory = createInventory('building:windmill_mill');
+addItem(productionInventory, 'wheat_grain', 2);
+const productionJobs = [];
+const productionJob = startProductionJob(productionJobs, 'windmill_flour', productionInventory, 'validator-mill-job');
+if (!productionJob || getItemCount(productionInventory, 'wheat_grain') !== 0) {
+  errors.push('Mill production did not atomically consume its wheat inputs.');
+}
+const completedProduction = advanceProductionJobs(productionJobs, { windmill_mill: productionInventory }, 30);
+if (completedProduction.length !== 1 || getItemCount(productionInventory, 'flour') !== 1 || productionJobs.length !== 0) {
+  errors.push('Mill production did not produce and store flour after its game-time duration.');
 }
 
 const entityStore = createWorldEntityStore();

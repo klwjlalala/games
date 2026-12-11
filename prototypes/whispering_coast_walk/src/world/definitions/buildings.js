@@ -8,7 +8,7 @@ export const BUILDINGS = {
     exteriorPoiId: 'inn_front',
     interiorSceneId: 'inn_interior',
     storageWorkstationId: 'front_desk',
-    operator: { residentId: null, name: '玛拉' },
+    operator: { residentId: 'mara', name: '玛拉' },
     opening: {
       openModes: ['morning', 'sunset', 'night'],
       closedMessage: '海风旅馆暂时停止接待。'
@@ -36,7 +36,7 @@ export const BUILDINGS = {
     exteriorPoiId: 'blacksmith_front',
     interiorSceneId: 'blacksmith_interior',
     storageWorkstationId: 'tool_bench',
-    operator: { residentId: null, name: '铁匠师傅' },
+    operator: { residentId: 'garrick', name: '加里克' },
     opening: {
       openModes: ['morning', 'sunset'],
       closedMessage: '铁匠铺已经打烊。炉火熄了，明天清晨再来吧。'
@@ -78,7 +78,7 @@ export const BUILDINGS = {
     exteriorPoiId: 'fish_market',
     interiorSceneId: 'fish_market_interior',
     storageWorkstationId: 'ice_storage',
-    operator: { residentId: null, name: '鱼市摊主' },
+    operator: { residentId: 'finn', name: '芬恩' },
     opening: {
       openModes: ['morning', 'sunset'],
       closedMessage: '鱼市已经收摊。新鲜渔获要等明天清晨才会送来。'
@@ -120,13 +120,13 @@ export const BUILDINGS = {
     exteriorPoiId: 'windmill_yard',
     interiorSceneId: 'windmill_mill_interior',
     storageWorkstationId: 'grain_hopper',
-    operator: { residentId: null, name: '守磨老人' },
+    operator: { residentId: 'orin', name: '奥林' },
     opening: {
       openModes: ['morning', 'sunset'],
       closedMessage: '磨坊已经停工。夜间风力不稳，磨盘会在明天清晨重新启动。'
     },
     services: [
-      { id: 'grain_processing', status: 'planned' }
+      { id: 'grain_processing', status: 'available' }
     ],
     workstations: [
       {
@@ -141,7 +141,7 @@ export const BUILDINGS = {
         hotspotId: 'millstone',
         name: '石磨',
         status: 'inspectable',
-        description: '上下两块磨石由风车轴带动。磨盘转速、谷物投入量和设备状态将决定面粉产量，目前尚未启用真实加工。'
+        description: '上下两块磨石由风车轴带动。将两份小麦存入磨坊谷物料斗后，可由奥林或玩家启动磨粉；加工需要三十个游戏分钟，完成后面粉进入磨坊库存。'
       },
       {
         id: 'flour_station',

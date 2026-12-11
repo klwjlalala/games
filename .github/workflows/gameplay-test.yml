@@ -38,6 +38,7 @@ jobs:
           node --check prototypes/whispering_coast_walk/src/world/entities/world-entity-store.js
           node --check prototypes/whispering_coast_walk/src/world/simulation/resident-needs.js
           node --check prototypes/whispering_coast_walk/src/world/simulation/resident-relationships.js
+          node --check prototypes/whispering_coast_walk/src/world/simulation/production.js
           node --check prototypes/whispering_coast_walk/src/world/simulation/world-clock.js
           node --check prototypes/whispering_coast_walk/src/world/simulation/weather.js
           node --check prototypes/whispering_coast_walk/scripts/validate-world-runtime.mjs
