@@ -2,6 +2,8 @@ import { updateEntityDirection } from '../engine/animator.js';
 import { audio } from '../engine/audio.js';
 import { getDepthScale, pointInPolygon } from '../engine/nav.js';
 import { curScene, showToast, state } from '../state.js';
+import { TIME_MODES } from '../config/scenes.js';
+import { getBuildingForPortal, getWorkstationForHotspot, isBuildingOpen } from '../world/queries/buildings.js';
 import {
   advanceDialogue,
   collectFlower,
@@ -232,10 +234,31 @@ export function triggerInteract() {
   if (state.dialogue.open) { advanceDialogue(); return; }
   const target = state.char.nearInteract;
   if (!target) return;
-  if (target.kind === 'portal') startSceneTransition(target.ref.targetScene, target.ref.targetSpawn);
-  else if (target.kind === 'npc') talkToResident(target.ref);
+  if (target.kind === 'portal') {
+    const building = getBuildingForPortal(curScene().id, target.ref);
+    if (building && !isBuildingOpen(building, TIME_MODES[state.timeIndex].id)) {
+      showToast(building.opening.closedMessage, 2200);
+      return;
+    }
+    startSceneTransition(target.ref.targetScene, target.ref.targetSpawn);
+  } else if (target.kind === 'npc') talkToResident(target.ref);
   else if (target.kind === 'flower') collectFlower(target.ref);
   else if (target.kind === 'lore') {
+    const workstation = getWorkstationForHotspot(curScene().id, target.ref);
+    if (workstation) {
+      if (!isBuildingOpen(workstation.building, TIME_MODES[state.timeIndex].id)) {
+        showToast(workstation.building.opening.closedMessage, 2200);
+        return;
+      }
+      openDialogue([{
+        speaker: `${workstation.building.name} · ${workstation.workstation.name}`,
+        side: 'left',
+        showLeft: true,
+        showRight: false,
+        text: workstation.workstation.description
+      }]);
+      return;
+    }
     if (target.ref.healWell) {
       state.char.hp = state.char.maxHp;
       state.char.hpTrail = state.char.maxHp;
