@@ -461,7 +461,7 @@ export function renderMinimap() {
   const mapY = (ny) => ((ny - 0.45) / 0.55) * h;
 
   mctx.beginPath(); sc.walkablePoly.forEach((p, i) => i ? mctx.lineTo(p.x * w, mapY(p.y)) : mctx.moveTo(p.x * w, mapY(p.y))); mctx.closePath();
-  mctx.fillStyle = sc.id === 'town' ? '#cbb286' : '#5c9449'; mctx.fill();
+  mctx.fillStyle = sc.minimapColor || (sc.id === 'town' ? '#cbb286' : (sc.surfaceDefault === 'wood' ? '#b58a61' : '#5c9449')); mctx.fill();
   if (sc.dirtPoly.length) {
     mctx.beginPath(); sc.dirtPoly.forEach((p, i) => i ? mctx.lineTo(p.x * w, mapY(p.y)) : mctx.moveTo(p.x * w, mapY(p.y))); mctx.closePath();
     mctx.fillStyle = '#d4b47c'; mctx.fill();
@@ -611,7 +611,7 @@ export function render() {
     queue.push({ type: 'fg_bush', y: 0.985 });
     state.flowers.forEach(fl => { if (!fl.collected) queue.push({ type: 'flower', y: fl.y, ref: fl }); });
     state.slimes.forEach(sl => { if (sl.alive) queue.push({ type: 'slime', y: sl.y, ref: sl }); });
-  } else {
+  } else if (sc.id === 'town') {
     queue.push({ type: 'town_well', y: 0.855 });
     queue.push({ type: 'town_wall', y: 0.96 });
   }
