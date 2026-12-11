@@ -500,7 +500,7 @@ src/
 │   ├── buildings/      # 建筑与室内空间定义
 │   ├── entities/       # 世界实体
 │   ├── portals/        # 空间连接图
-│   └── queries/        # 世界查询接口
+│   └── queries/        # 世界查询接口（含 scene-graph.js）
 ├── simulation/
 │   ├── clock.js
 │   ├── weather.js
