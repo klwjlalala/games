@@ -1,7 +1,7 @@
 import { SCENES, TIME_MODES } from '../config/scenes.js';
 import { isWalkablePoint } from '../engine/nav.js';
 import { state } from '../state.js';
-import { addItem, restoreInventory, serializeInventory } from '../world/entities/inventory.js';
+import { addItem, getItemCount, restoreInventory, serializeInventory } from '../world/entities/inventory.js';
 import { RESOURCE_DEFS } from '../world/definitions/resources.js';
 import { restoreWeatherState } from '../world/simulation/weather.js';
 import { restoreRelationshipState } from '../world/simulation/resident-relationships.js';
@@ -155,6 +155,9 @@ export function loadGame() {
       restoreInventory(state.inventories.player, inventories.player || []);
       for (const [id, inventory] of Object.entries(state.inventories.residents)) restoreInventory(inventory, inventories.residents?.[id] || []);
       for (const [id, inventory] of Object.entries(state.inventories.buildings)) restoreInventory(inventory, inventories.buildings?.[id] || []);
+    }
+    if (saved.version < 7 && getItemCount(state.inventories.buildings.seabreeze_inn, 'prepared_meal') === 0) {
+      addItem(state.inventories.buildings.seabreeze_inn, 'prepared_meal', 12);
     }
     c.hpTrail = c.hp;
     c.hpTrailDelay = 0;

@@ -308,6 +308,10 @@ if (chooseResidentNeedAction(
   { foodStock: 1 }
 ) !== 'eat') errors.push('Resident Utility AI did not choose an available meal for high hunger.');
 if (chooseResidentNeedAction(
+  { hunger: 20, energy: 35, social: 20, comfort: 80, safety: 90 },
+  needProfile
+) !== 'rest') errors.push('Resident Utility AI did not choose rest when energy is depleted.');
+if (chooseResidentNeedAction(
   { hunger: 95, energy: 10, social: 90, comfort: 20, safety: 20 },
   needProfile,
   { foodStock: 1, adverseWeather: true }

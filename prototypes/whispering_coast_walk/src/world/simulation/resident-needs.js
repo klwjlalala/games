@@ -48,5 +48,5 @@ export function chooseResidentNeedAction(needs, profile, { foodStock = 0, advers
   }
 
   candidates.sort((a, b) => b.score - a.score);
-  return candidates[0]?.score >= 75 ? candidates[0].action : null;
+  return candidates[0]?.score >= 70 ? candidates[0].action : null;
 }
