@@ -186,6 +186,175 @@ function makeGreyboxBackground(kind) {
   });
 }
 
+function makeInnInteriorBackground() {
+  return makeCanvas(1280, 720, (g, w, h) => {
+    const wall = g.createLinearGradient(0, 0, 0, 390);
+    wall.addColorStop(0, '#72513b');
+    wall.addColorStop(0.62, '#b88a60');
+    wall.addColorStop(1, '#8c6348');
+    g.fillStyle = wall;
+    g.fillRect(0, 0, w, h);
+
+    g.fillStyle = '#d6b58a';
+    g.beginPath();
+    g.moveTo(78, 260); g.lineTo(1202, 260); g.lineTo(1280, 720); g.lineTo(0, 720);
+    g.closePath(); g.fill();
+
+    const floor = g.createLinearGradient(0, 280, 0, 720);
+    floor.addColorStop(0, '#9a6c48');
+    floor.addColorStop(1, '#513b2d');
+    g.fillStyle = floor;
+    g.fillRect(0, 292, w, h - 292);
+
+    g.strokeStyle = 'rgba(55, 34, 25, 0.32)';
+    g.lineWidth = 3;
+    for (let y = 320; y < 720; y += 42) {
+      const spread = (y - 290) * 0.44;
+      g.beginPath(); g.moveTo(640 - spread, y); g.lineTo(640 + spread, y); g.stroke();
+    }
+    for (let x = 120; x <= 1160; x += 105) {
+      g.beginPath(); g.moveTo(640 + (x - 640) * 0.12, 292); g.lineTo(x, 720); g.stroke();
+    }
+
+    g.fillStyle = '#503727';
+    g.fillRect(0, 254, w, 22);
+    g.fillStyle = '#d5ad78';
+    g.fillRect(0, 276, w, 12);
+    g.fillStyle = 'rgba(255,230,184,0.12)';
+    g.fillRect(0, 290, w, 16);
+
+    g.fillStyle = '#4b3327';
+    g.fillRect(70, 80, 1140, 18);
+    g.fillRect(70, 80, 18, 210);
+    g.fillRect(1192, 80, 18, 210);
+    g.fillStyle = 'rgba(255,236,197,0.12)';
+    g.fillRect(88, 100, 1104, 5);
+
+    const windowFrame = (x, y, width, height) => {
+      g.fillStyle = '#4d3428';
+      g.fillRect(x - 10, y - 10, width + 20, height + 20);
+      const glass = g.createLinearGradient(x, y, x + width, y + height);
+      glass.addColorStop(0, '#b8d9d5');
+      glass.addColorStop(1, '#5f99a2');
+      g.fillStyle = glass;
+      g.fillRect(x, y, width, height);
+      g.strokeStyle = '#68452f';
+      g.lineWidth = 9;
+      g.strokeRect(x, y, width, height);
+      g.lineWidth = 5;
+      g.beginPath(); g.moveTo(x + width * 0.5, y); g.lineTo(x + width * 0.5, y + height); g.stroke();
+      g.beginPath(); g.moveTo(x, y + height * 0.5); g.lineTo(x + width, y + height * 0.5); g.stroke();
+      g.fillStyle = 'rgba(255,242,205,0.25)';
+      g.fillRect(x + 10, y + 10, width * 0.18, height - 20);
+    };
+    windowFrame(145, 125, 190, 118);
+    windowFrame(945, 125, 190, 118);
+
+    g.fillStyle = '#4c3325';
+    g.fillRect(515, 112, 250, 112);
+    g.fillStyle = '#d7bd8e';
+    g.fillRect(528, 125, 224, 86);
+    g.fillStyle = '#6d4a34';
+    g.font = 'bold 34px serif';
+    g.textAlign = 'center';
+    g.fillText('海风旅馆', 640, 166);
+    g.font = '15px sans-serif';
+    g.fillStyle = '#8a6445';
+    g.fillText('SEABREEZE INN · EST. 1846', 640, 192);
+
+    g.fillStyle = '#4b3023';
+    g.fillRect(440, 226, 400, 16);
+    g.fillStyle = '#b27b4c';
+    g.fillRect(454, 242, 372, 8);
+    g.fillStyle = '#6e4b35';
+    g.fillRect(472, 170, 336, 52);
+    g.fillStyle = '#e5d1a9';
+    g.font = '20px serif';
+    g.fillText('旅人留言簿', 640, 203);
+    g.fillStyle = '#c9a36c';
+    g.fillRect(610, 211, 60, 9);
+
+    const lamp = (x, y) => {
+      g.fillStyle = '#4a3024';
+      g.fillRect(x - 4, y - 35, 8, 42);
+      g.fillStyle = '#e6bd76';
+      g.beginPath(); g.moveTo(x - 28, y - 28); g.lineTo(x + 28, y - 28); g.lineTo(x + 18, y + 8); g.lineTo(x - 18, y + 8); g.closePath(); g.fill();
+      const glow = g.createRadialGradient(x, y - 10, 4, x, y - 10, 92);
+      glow.addColorStop(0, 'rgba(255,218,150,0.34)');
+      glow.addColorStop(1, 'rgba(255,190,110,0)');
+      g.fillStyle = glow;
+      g.beginPath(); g.arc(x, y - 10, 92, 0, Math.PI * 2); g.fill();
+    };
+    lamp(390, 285);
+    lamp(890, 285);
+
+    g.fillStyle = '#65412d';
+    g.fillRect(130, 380, 300, 105);
+    g.fillStyle = '#b98a58';
+    g.beginPath();
+    g.moveTo(112, 380); g.lineTo(445, 380); g.lineTo(423, 407); g.lineTo(132, 407); g.closePath(); g.fill();
+    g.fillStyle = '#d2ad78';
+    g.fillRect(144, 411, 270, 10);
+    g.fillStyle = '#4c3023';
+    g.fillRect(156, 423, 18, 63);
+    g.fillRect(386, 423, 18, 63);
+    g.fillStyle = '#ead5a8';
+    g.font = 'bold 18px serif';
+    g.fillText('CHECK IN', 278, 372);
+    g.fillStyle = '#6d4b35';
+    g.fillRect(235, 348, 90, 25);
+    g.fillStyle = '#e5d3ad';
+    g.font = '13px sans-serif';
+    g.fillText('登记 · 问询', 280, 366);
+    g.fillStyle = '#d8c39b';
+    g.fillRect(270, 351, 5, 18);
+
+    g.fillStyle = '#6b4934';
+    g.fillRect(820, 338, 320, 155);
+    g.fillStyle = '#d9c29a';
+    g.fillRect(840, 354, 280, 126);
+    g.fillStyle = '#f0e3c6';
+    g.fillRect(858, 370, 245, 94);
+    g.fillStyle = '#9e6b4e';
+    g.fillRect(840, 354, 280, 22);
+    g.fillStyle = '#b88d68';
+    g.fillRect(860, 388, 240, 64);
+    g.fillStyle = '#e7d8b8';
+    g.fillRect(872, 380, 84, 58);
+    g.fillStyle = '#8c6144';
+    g.fillRect(820, 478, 320, 18);
+    g.fillStyle = '#5a3d2b';
+    g.fillRect(846, 494, 18, 22);
+    g.fillRect(1094, 494, 18, 22);
+    g.fillStyle = '#f1e1c1';
+    g.font = 'bold 17px serif';
+    g.fillText('客房', 980, 329);
+
+    g.fillStyle = 'rgba(245,220,176,0.22)';
+    g.beginPath(); g.ellipse(640, 570, 250, 82, 0, 0, Math.PI * 2); g.fill();
+    g.strokeStyle = 'rgba(238,208,159,0.34)';
+    g.lineWidth = 4;
+    g.beginPath(); g.ellipse(640, 570, 220, 66, 0, 0, Math.PI * 2); g.stroke();
+
+    g.fillStyle = '#40291e';
+    g.fillRect(535, 594, 210, 126);
+    g.fillStyle = '#986744';
+    g.fillRect(548, 610, 184, 110);
+    g.fillStyle = '#d7b17a';
+    g.fillRect(570, 610, 140, 8);
+    g.fillStyle = '#f3d9a6';
+    g.font = '16px sans-serif';
+    g.fillText('出口 · EXIT', 640, 674);
+    g.fillStyle = 'rgba(255,214,142,0.28)';
+    g.beginPath(); g.ellipse(640, 650, 120, 34, 0, 0, Math.PI * 2); g.fill();
+
+    g.fillStyle = 'rgba(48,31,22,0.20)';
+    g.fillRect(0, 0, w, 18);
+    g.fillStyle = 'rgba(255,234,192,0.10)';
+    g.fillRect(0, 18, w, 5);
+  });
+}
+
 function makeSimpleFallbackSprite(w, h, fill, shape = 'capsule') {
   const c = makeCanvas(w, h, (g) => {
     g.fillStyle = fill;
@@ -220,6 +389,7 @@ export function initProceduralFallbacks() {
   state.assets.bg_inn_street = makeGreyboxBackground('inn_street');
   state.assets.bg_old_pier = makeGreyboxBackground('old_pier');
   state.assets.bg_windmill_hill = makeGreyboxBackground('windmill_hill');
+  state.assets.bg_inn_interior = makeInnInteriorBackground();
   state.assets.fg_fence = null;
   state.assets.fg_signpost = null;
   state.assets.fg_bush = null;
