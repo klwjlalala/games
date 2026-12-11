@@ -202,6 +202,8 @@ export function startActivity(world, residentId, type, location, options = {}) {
   if (!world.spaces[location]) return { ok: false, reason: 'unknown-location' };
   if (actor.state.location !== location) return { ok: false, reason: 'resident-not-at-location' };
   if (actor.state.currentActivityId) return { ok: false, reason: 'resident-already-busy' };
+  if (!['fishing', 'rest', 'foraging'].includes(type)) return { ok: false, reason: 'unsupported-activity-type' };
+  if (options.quantity !== undefined && (!Number.isInteger(options.quantity) || options.quantity <= 0)) return { ok: false, reason: 'invalid-quantity' };
   const duration = Number(options.duration ?? (type === 'fishing' ? 20 : 10));
   if (!Number.isFinite(duration) || duration <= 0) return { ok: false, reason: 'invalid-duration' };
   if (type === 'fishing') {
