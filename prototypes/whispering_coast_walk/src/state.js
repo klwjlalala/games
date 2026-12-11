@@ -155,6 +155,8 @@ export const state = {
     slimesDefeated: 0,
     notes: []
   },
+  productionJobs: [],
+  nextProductionJobId: 1,
   worldEntityStore,
   get worldEntities() {
     return worldEntityStore.list();

@@ -3,10 +3,11 @@ import { getBuildingForHotspot, getBuildingForPortal, getWorkstationForHotspot, 
 import { updateResourceNodes } from '../world/entities/resource-nodes.js';
 import { advanceWorldClock } from '../world/simulation/world-clock.js';
 import { advanceWeather } from '../world/simulation/weather.js';
+import { advanceProductionJobs } from '../world/simulation/production.js';
 import { advanceStridePhase } from '../engine/animator.js';
 import { audio } from '../engine/audio.js';
 import { getCameraDrawRect, getDepthScale, isWalkablePoint, pointInPolygon } from '../engine/nav.js';
-import { curScene, dom, state } from '../state.js';
+import { curScene, dom, showToast, state } from '../state.js';
 import { damagePlayer, spawnFootParticles, triggerPerfectDodge, update8Direction } from './combat.js';
 import {
   applySceneSwitch,
@@ -68,6 +69,8 @@ export function update(dt) {
     updateTimeHeaderUI();
   }
   updateResourceNodes(state.resourceNodes, dt * state.worldClock.timeScale * 60, state.weatherState);
+  const completedProduction = advanceProductionJobs(state.productionJobs, state.inventories.buildings, dt * state.worldClock.timeScale);
+  for (const job of completedProduction) showToast(job.name + '完成，面粉已存入磨坊库存。', 2600);
 
   // Smooth Time-of-Day Lighting Interpolation
   const targetLight = TIME_MODES[state.timeIndex];

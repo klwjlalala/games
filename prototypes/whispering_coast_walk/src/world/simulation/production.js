@@ -1,0 +1,108 @@
+import { addItem, canAddItems, getItemCount, removeItem } from '../entities/inventory.js';
+
+export const PRODUCTION_RECIPES = {
+  windmill_flour: {
+    id: 'windmill_flour',
+    name: '磨制面粉',
+    buildingId: 'windmill_mill',
+    workstationId: 'millstone',
+    inputs: { wheat_grain: 2 },
+    outputs: { flour: 1 },
+    durationMinutes: 30
+  }
+};
+
+export function getProductionRecipe(recipeId) {
+  const recipe = PRODUCTION_RECIPES[recipeId];
+  if (!recipe) throw new Error('Unknown production recipe: ' + recipeId);
+  return recipe;
+}
+
+export function hasActiveProductionJob(jobs, recipeId) {
+  return jobs.some(job => job.recipeId === recipeId && (job.status === 'running' || job.status === 'blocked'));
+}
+
+export function startProductionJob(jobs, recipeId, inventory, jobId) {
+  const recipe = getProductionRecipe(recipeId);
+  if (inventory.id !== 'building:' + recipe.buildingId) throw new Error('Production inventory does not belong to the recipe building.');
+  if (!jobId || jobs.some(job => job.id === jobId)) throw new Error('Production job id must be unique.');
+
+  if (jobs.some(job => job.buildingId === recipe.buildingId
+    && job.workstationId === recipe.workstationId
+    && (job.status === 'running' || job.status === 'blocked'))) return null;
+
+  for (const [itemId, quantity] of Object.entries(recipe.inputs)) {
+    if (getItemCount(inventory, itemId) < quantity) return null;
+  }
+  for (const [itemId, quantity] of Object.entries(recipe.inputs)) {
+    if (!removeItem(inventory, itemId, quantity)) throw new Error('Production input changed after validation: ' + itemId);
+  }
+
+  const job = {
+    id: jobId,
+    recipeId,
+    buildingId: recipe.buildingId,
+    workstationId: recipe.workstationId,
+    remainingMinutes: recipe.durationMinutes,
+    status: 'running'
+  };
+  jobs.push(job);
+  return job;
+}
+
+export function advanceProductionJobs(jobs, buildingInventories, gameMinutes) {
+  if (!Number.isFinite(gameMinutes) || gameMinutes < 0) throw new Error('Production update delta must be non-negative.');
+  const activeJobs = [];
+  const completedJobs = [];
+
+  for (const job of jobs) {
+    const recipe = getProductionRecipe(job.recipeId);
+    const inventory = buildingInventories[job.buildingId];
+    if (!inventory) throw new Error('Production building inventory is missing: ' + job.buildingId);
+
+    if (job.status === 'running') {
+      job.remainingMinutes = Math.max(0, job.remainingMinutes - gameMinutes);
+      if (job.remainingMinutes > 0) {
+        activeJobs.push(job);
+        continue;
+      }
+    }
+
+    const outputsFit = Object.entries(recipe.outputs).every(([itemId, quantity]) => canAddItems(inventory, itemId, quantity));
+    if (!outputsFit) {
+      job.status = 'blocked';
+      job.remainingMinutes = 0;
+      activeJobs.push(job);
+      continue;
+    }
+
+    for (const [itemId, quantity] of Object.entries(recipe.outputs)) {
+      if (addItem(inventory, itemId, quantity) !== quantity) throw new Error('Production output could not be committed: ' + itemId);
+    }
+    job.status = 'completed';
+    completedJobs.push({ ...job, name: recipe.name });
+  }
+
+  jobs.splice(0, jobs.length, ...activeJobs);
+  return completedJobs;
+}
+
+export function restoreProductionJobs(savedJobs) {
+  if (!Array.isArray(savedJobs)) throw new Error('Saved production jobs must be an array.');
+  return savedJobs.map(job => {
+    const recipe = getProductionRecipe(job.recipeId);
+    if (!job.id || job.buildingId !== recipe.buildingId || job.workstationId !== recipe.workstationId
+      || !Number.isFinite(job.remainingMinutes) || job.remainingMinutes < 0
+      || !['running', 'blocked'].includes(job.status)) {
+      throw new Error('Saved production job is invalid: ' + (job.id || job.recipeId));
+    }
+    return {
+      id: job.id,
+      recipeId: job.recipeId,
+      buildingId: job.buildingId,
+      workstationId: job.workstationId,
+      remainingMinutes: job.remainingMinutes,
+      status: job.status
+    };
+  });
+}

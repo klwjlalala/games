@@ -5,9 +5,10 @@ import { addItem, getItemCount, restoreInventory, serializeInventory } from '../
 import { RESOURCE_DEFS } from '../world/definitions/resources.js';
 import { restoreWeatherState } from '../world/simulation/weather.js';
 import { restoreRelationshipState } from '../world/simulation/resident-relationships.js';
+import { restoreProductionJobs } from '../world/simulation/production.js';
 
 const SAVE_KEY = 'whispering-coast-walk.save';
-const SAVE_VERSION = 7;
+const SAVE_VERSION = 8;
 let saveWriteFailed = false;
 
 function bounded(value, min, max, fallback) {
@@ -65,6 +66,8 @@ export function saveGame() {
       slimesDefeated: state.journal.slimesDefeated,
       notes: Array.isArray(state.journal.notes) ? state.journal.notes.slice(-50) : []
     },
+    productionJobs: state.productionJobs.map(job => ({ ...job })),
+    nextProductionJobId: state.nextProductionJobId,
     resourceNodes: state.resourceNodes.map(node => ({
       id: node.id,
       resourceId: node.resourceId,
@@ -111,7 +114,7 @@ export function loadGame() {
     if (!raw) return false;
 
     const saved = JSON.parse(raw);
-    if (!saved || ![1, 2, 3, 4, 5, 6, SAVE_VERSION].includes(saved.version) || !SCENES[saved.sceneId] || !saved.char) return false;
+    if (!saved || ![1, 2, 3, 4, 5, 6, 7, SAVE_VERSION].includes(saved.version) || !SCENES[saved.sceneId] || !saved.char) return false;
 
     const scene = SCENES[saved.sceneId];
     const x = Number(saved.char.x);
@@ -158,6 +161,13 @@ export function loadGame() {
     }
     if (saved.version < 7 && getItemCount(state.inventories.buildings.seabreeze_inn, 'prepared_meal') === 0) {
       addItem(state.inventories.buildings.seabreeze_inn, 'prepared_meal', 12);
+    }
+    if (saved.version >= 8) {
+      state.productionJobs = restoreProductionJobs(saved.productionJobs || []);
+      state.nextProductionJobId = whole(saved.nextProductionJobId, 1, 999999, state.nextProductionJobId);
+    } else {
+      state.productionJobs = [];
+      state.nextProductionJobId = 1;
     }
     c.hpTrail = c.hp;
     c.hpTrailDelay = 0;
