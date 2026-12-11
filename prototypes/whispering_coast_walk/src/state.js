@@ -13,13 +13,14 @@ export function initDom() {
     'joystickZone', 'joystickKnob',
     'btnTimeCycle', 'timeClock', 'timeLoc', 'timeIcon',
     'btnWeather', 'btnMusic', 'btnSound', 'btnTouch',
-    'btnCamFollow', 'btnQuickWarp', 'btnSave', 'btnResetQuest', 'btnDebug',
+    'btnCamFollow', 'btnQuickWarp', 'btnWorldMap', 'btnSave', 'btnResetQuest', 'btnDebug',
     'btnPotion', 'btnJump', 'btnDash', 'btnInteract', 'btnAttack', 'btnSkill', 'skillCdOverlay',
     'worldPrompt', 'worldPromptBtn', 'worldPromptText',
     'dialogueWrap', 'portraitLeft', 'portraitRight',
     'portraitLeftCanvas', 'portraitRightCanvas',
     'dialoguePanel', 'speakerTag', 'dialogueHint', 'dialogueBody', 'dialogueChoices',
     'dialogueChatForm', 'dialogueChatInput', 'dialogueChatSend',
+    'worldMapOverlay', 'btnWorldMapClose', 'worldMapStatus',
     'statusToast'
   ];
   for (const id of ids) {
@@ -49,6 +50,8 @@ const hornAnimSet = makeCharAnimSet();
 
 export const state = {
   currentSceneId: 'coast',
+  worldMapOpen: false,
+  worldMapSelectedSpaceId: null,
   assets: {
     bg: null, bg_town: null,
     fg_signpost: null, fg_fence: null, fg_bush: null, fg_town_well: null,
