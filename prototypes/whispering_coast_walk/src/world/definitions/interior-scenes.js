@@ -85,7 +85,7 @@ export const INTERIOR_SCENES = {
     id: 'blacksmith_interior',
     name: '铁匠铺',
     type: 'interior',
-    buildingId: 'blacksmith',
+    buildingId: 'blacksmith_shop',
     exteriorSceneId: 'inn_street',
     bgKey: 'bg_blacksmith_interior',
     surfaceDefault: 'stone',
