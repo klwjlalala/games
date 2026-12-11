@@ -1,5 +1,6 @@
 import { TIME_MODES } from '../config/scenes.js';
 import { getBuildingForHotspot, getBuildingForPortal, getWorkstationForHotspot, isBuildingOpen } from '../world/queries/buildings.js';
+import { updateResourceNodes } from '../world/entities/resource-nodes.js';
 import { advanceStridePhase } from '../engine/animator.js';
 import { audio } from '../engine/audio.js';
 import { getCameraDrawRect, getDepthScale, isWalkablePoint, pointInPolygon } from '../engine/nav.js';
@@ -50,6 +51,7 @@ export function initLivingEnvironment() {
 
 export function update(dt) {
   state.elapsed += dt;
+  updateResourceNodes(state.flowers);
 
   // Smooth Time-of-Day Lighting Interpolation
   const targetLight = TIME_MODES[state.timeIndex];
