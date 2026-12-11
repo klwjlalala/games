@@ -51,7 +51,7 @@ export function initLivingEnvironment() {
 
 export function update(dt) {
   state.elapsed += dt;
-  updateResourceNodes(state.flowers);
+  updateResourceNodes(state.flowers, dt);
 
   // Smooth Time-of-Day Lighting Interpolation
   const targetLight = TIME_MODES[state.timeIndex];
