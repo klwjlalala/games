@@ -149,7 +149,7 @@ function renderWorldMap() {
   )];
   const firstStep = route[0];
   const exitPortal = SCENES[currentSpaceId].portals.find(portal => portal.id === firstStep.exitPortalId);
-  const interiorNote = currentScene.type === 'interior' ? `你当前位于${currentScene.name}内部。 ` : '';
+  const interiorNote = currentScene.type === 'interior' ? `你当前位于${currentScene.name}内部，请先从旅馆出口返回室外。 ` : '';
   dom.worldMapStatus.textContent = `${interiorNote}目标：${targetSpace.name}。路线：${routeNames.join(' → ')}。下一步：${exitPortal?.prompt || '沿道路前往相邻区域'}。`;
 }
 
