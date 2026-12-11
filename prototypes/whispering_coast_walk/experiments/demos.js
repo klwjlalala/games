@@ -588,13 +588,15 @@ export async function runDemo(id, context = {}) {
         });
         const buyerDecision = parseJson(buyerResponse.choices?.[0]?.message?.content || '');
         negotiation.push({ speaker: 'merchant', offer: price, decision: buyerDecision });
+        if (!['accept', 'counter', 'reject'].includes(buyerDecision.decision)) throw new Error('buyer-returned-invalid-decision');
         if (buyerDecision.decision === 'accept') {
           agreed = true;
-          price = clamp(Number(buyerDecision.price || price), 0, 20);
           break;
         }
         if (buyerDecision.decision === 'reject') break;
-        const counter = clamp(Number(buyerDecision.price), 0, 20);
+        const counterValue = Number(buyerDecision.price);
+        if (!Number.isFinite(counterValue)) throw new Error('buyer-counter-price-is-invalid');
+        const counter = clamp(counterValue, 0, 20);
         const sellerResponse = await model({
           messages: [
             { role: 'system', content: '你扮演渔民老约翰，勤劳谨慎，不愿低价卖鱼。输出 JSON：{"decision":"accept|counter|reject","price":数字,"reason":"简短理由"}。' },
@@ -604,11 +606,14 @@ export async function runDemo(id, context = {}) {
         });
         const sellerDecision = parseJson(sellerResponse.choices?.[0]?.message?.content || '');
         negotiation.push({ speaker: 'fisher', counter, decision: sellerDecision });
+        if (!['accept', 'counter', 'reject'].includes(sellerDecision.decision)) throw new Error('seller-returned-invalid-decision');
         if (sellerDecision.decision === 'accept') {
           agreed = true;
           price = counter;
         } else if (sellerDecision.decision === 'counter') {
-          price = clamp(Number(sellerDecision.price), 0, 20);
+          const sellerCounter = Number(sellerDecision.price);
+          if (!Number.isFinite(sellerCounter)) throw new Error('seller-counter-price-is-invalid');
+          price = clamp(sellerCounter, 0, 20);
         } else {
           break;
         }
