@@ -21,7 +21,7 @@ export function spawnFootParticles(nx, ny, ds, burst = 2) {
   const isRain = state.weather === 'rain';
   let surface = sc.surfaceDefault;
   if (sc.dirtPoly.length && pointInPolygon(nx, ny, sc.dirtPoly)) surface = 'dirt';
-  if (isRain) surface = 'water';
+  if (isRain && sc.type !== 'interior') surface = 'water';
 
   for (let i = 0; i < burst; i++) {
     state.particles.push({
@@ -242,6 +242,15 @@ export function triggerInteract() {
       state.char.stamina = 100;
       updateHpUI();
       audio.playChime([523.25, 659.25, 783.99, 1046.5]);
+    }
+    if (target.ref.rest) {
+      state.char.hp = state.char.maxHp;
+      state.char.hpTrail = state.char.maxHp;
+      state.char.hpTrailDelay = 0;
+      state.char.stamina = 100;
+      updateHpUI();
+      audio.playChime([523.25, 659.25, 783.99]);
+      showToast('你在客房休息片刻，生命值与耐力已恢复。', 2200);
     }
     openDialogue([{ speaker: target.ref.name, side: 'left', showLeft: true, showRight: false, text: target.ref.text }]);
   }
