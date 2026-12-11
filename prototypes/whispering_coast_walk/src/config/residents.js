@@ -28,10 +28,10 @@ export const RESIDENT_DEFS = [
         barks: ['清晨的海风带着咸味，风铃草开得正好。', '刚醒来别太勉强自己，慢慢逛逛就好。', '草地上的史莱姆今天好像格外活泼呢。']
       },
       sunset: {
-        sceneId: 'windmill_hill',
-        poiIds: ['herb_greenhouse', 'wheat_field', 'starlookout'],
-        activity: '傍晚到温室整理草药与育苗',
-        barks: ['温室里的风铃草幼苗长得不错，明天就能分盆了。', '站在高地看日落，能看见整片旧港的灯火。']
+        sceneId: 'herb_greenhouse_interior',
+        poiIds: ['seed_bench', 'potting_table', 'herb_beds'],
+        activity: '傍晚在草药温室整理草药与育苗',
+        barks: ['温室里的风铃草幼苗长得不错，明天就能分盆了。', '站在玻璃屋顶下看日落，能看见整片旧港的灯火。']
       },
       night: {
         sceneId: 'town',
