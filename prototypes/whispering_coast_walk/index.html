@@ -61,6 +61,7 @@
       <button class="tool-btn" id="btnTouch" type="button" title="开关移动端虚拟摇杆">🕹️ 摇杆</button>
       <button class="tool-btn active" id="btnCamFollow" type="button" title="开关镜头微跟随 (1.07x)">🎥 跟随</button>
       <button class="tool-btn" id="btnQuickWarp" type="button" title="快速切换风吟海岸与风车小镇">🗺️ 前往风车小镇</button>
+      <button class="tool-btn" id="btnWorldMap" type="button" title="查看风车港五个区域与道路连接">🌍 世界地图</button>
       <button class="tool-btn" id="btnSave" type="button" title="保存当前冒险进度">💾 存档</button>
       <button class="tool-btn" id="btnResetQuest" type="button" title="重新生长风吟海岸的风铃草与海风史莱姆">🌿 刷新草甸</button>
       <button class="tool-btn" id="btnDebug" type="button" title="快捷键 B 切换调试层">🧭 调试 [B]</button>
@@ -151,6 +152,52 @@
     </div>
   </div>
 
+  <div class="world-map-overlay" id="worldMapOverlay" aria-hidden="true">
+    <section class="world-map-card" role="dialog" aria-modal="true" aria-labelledby="worldMapTitle">
+      <header class="world-map-header">
+        <div>
+          <div class="world-map-eyebrow">WINDMILL HARBOR · WORLD MAP</div>
+          <h2 id="worldMapTitle">风车港 · 世界地图</h2>
+          <p>五个相连的区域，沿道路步行探索整个海湾。</p>
+        </div>
+        <button class="world-map-close" id="btnWorldMapClose" type="button" aria-label="关闭世界地图">×</button>
+      </header>
+      <div class="world-map-canvas">
+        <svg class="world-map-lines" viewBox="0 0 1000 620" aria-hidden="true">
+          <path d="M180 480 L500 360" />
+          <path d="M500 360 L310 145" />
+          <path d="M500 360 L810 390" />
+          <path d="M500 360 L590 95" />
+          <path d="M310 145 Q450 55 590 95" />
+          <path d="M180 480 Q500 590 810 390" />
+        </svg>
+        <button class="world-map-node coast" data-space-id="coast" type="button">
+          <span class="world-map-node-icon">🌊</span>
+          <span>风吟海岸</span><small>浅滩 · 草甸</small>
+        </button>
+        <button class="world-map-node town" data-space-id="town" type="button">
+          <span class="world-map-node-icon">🏘️</span>
+          <span>风车广场</span><small>集市 · 井泉</small>
+        </button>
+        <button class="world-map-node inn" data-space-id="inn_street" type="button">
+          <span class="world-map-node-icon">🏡</span>
+          <span>旅馆与铁匠街</span><small>旅馆 · 工坊</small>
+        </button>
+        <button class="world-map-node pier" data-space-id="old_pier" type="button">
+          <span class="world-map-node-icon">⚓</span>
+          <span>旧港码头</span><small>鱼市 · 灯塔</small>
+        </button>
+        <button class="world-map-node hill" data-space-id="windmill_hill" type="button">
+          <span class="world-map-node-icon">🌾</span>
+          <span>风车高地</span><small>磨坊 · 麦田</small>
+        </button>
+      </div>
+      <div class="world-map-footer">
+        <div id="worldMapStatus" class="world-map-status" aria-live="polite">正在读取区域路线…</div>
+        <p>地图用于查看区域与道路关系，不会直接传送角色。靠近道路出口后按 F 即可前往相邻区域。</p>
+      </div>
+    </section>
+  </div>
   <div class="status-toast" id="statusToast"></div>
 
   <script type="module" src="./src/main.js"></script>
