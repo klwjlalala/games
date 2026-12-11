@@ -4,6 +4,8 @@ import { getDepthScale, pointInPolygon } from '../engine/nav.js';
 import { curScene, showToast, state } from '../state.js';
 import { TIME_MODES } from '../config/scenes.js';
 import { getBuildingForHotspot, getBuildingForPortal, getWorkstationForHotspot, isBuildingOpen } from '../world/queries/buildings.js';
+import { getItemCount } from '../world/entities/inventory.js';
+import { hasActiveProductionJob, startProductionJob } from '../world/simulation/production.js';
 import {
   advanceDialogue,
   collectResourceNode,
@@ -252,14 +254,38 @@ export function triggerInteract() {
       return;
     }
     if (workstation) {
-      if (building.storageWorkstationId === workstation.workstation.id) openBuildingStorage(building, workstation);
-      else openDialogue([{
-        speaker: `${workstation.building.name} · ${workstation.workstation.name}`,
-        side: 'left',
-        showLeft: true,
-        showRight: false,
-        text: workstation.workstation.description
-      }]);
+      if (workstation.workstation.id === 'millstone') {
+        const inventory = state.inventories.buildings.windmill_mill;
+        const activeJob = state.productionJobs.find(job => job.recipeId === 'windmill_flour');
+        if (activeJob) {
+          showToast(activeJob.status === 'blocked'
+            ? '磨坊成品库存已满，清出空间后才能收取面粉。'
+            : '石磨正在运转，剩余 ' + Math.ceil(activeJob.remainingMinutes) + ' 游戏分钟。', 2400);
+        } else {
+          const job = startProductionJob(
+            state.productionJobs,
+            'windmill_flour',
+            inventory,
+            'windmill-' + state.nextProductionJobId
+          );
+          if (!job) {
+            showToast('磨坊库存有 ' + getItemCount(inventory, 'wheat_grain') + ' 份小麦；加工需要至少 2 份。', 2400);
+          } else {
+            state.nextProductionJobId += 1;
+            showToast('磨粉已启动，30 游戏分钟后完成。', 2400);
+          }
+        }
+      } else if (building.storageWorkstationId === workstation.workstation.id) {
+        openBuildingStorage(building, workstation);
+      } else {
+        openDialogue([{
+          speaker: `${workstation.building.name} · ${workstation.workstation.name}`,
+          side: 'left',
+          showLeft: true,
+          showRight: false,
+          text: workstation.workstation.description
+        }]);
+      }
       return;
     }
     if (target.ref.healWell) {

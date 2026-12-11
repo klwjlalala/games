@@ -4,6 +4,7 @@ import { formatWorldTime } from '../world/simulation/world-clock.js';
 import { getWeatherLabel, isAdverseWeather } from '../world/simulation/weather.js';
 import { advanceResidentNeeds, chooseResidentNeedAction } from '../world/simulation/resident-needs.js';
 import { advanceRelationship, createRelationshipState } from '../world/simulation/resident-relationships.js';
+import { hasActiveProductionJob, startProductionJob } from '../world/simulation/production.js';
 import { getItemCount, removeItem } from '../world/entities/inventory.js';
 import { advanceStridePhase, updateEntityDirection, vectorTo8Dir } from '../engine/animator.js';
 import { audio } from '../engine/audio.js';
@@ -442,6 +443,21 @@ function updateResidentNeeds(resident, gameMinutes) {
       resident.needs.hunger = Math.max(0, resident.needs.hunger - 65);
       resident.activity = '在旅馆吃了一份热餐';
       recordResidentMemory(resident, '在海风旅馆吃了一份热餐。');
+    }
+  }
+
+  if (resident.id === 'orin' && isAtResidentPoi(resident, 'windmill_mill_interior', 'millstone')
+    && !hasActiveProductionJob(state.productionJobs, 'windmill_flour')) {
+    const millInventory = state.inventories.buildings.windmill_mill;
+    const job = startProductionJob(
+      state.productionJobs,
+      'windmill_flour',
+      millInventory,
+      'windmill-' + state.nextProductionJobId
+    );
+    if (job) {
+      state.nextProductionJobId += 1;
+      recordResidentMemory(resident, '开始将小麦送入石磨，准备加工面粉。');
     }
   }
 }
