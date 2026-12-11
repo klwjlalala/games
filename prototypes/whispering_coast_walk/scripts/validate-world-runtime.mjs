@@ -1,6 +1,7 @@
 import { SCENES, TIME_MODES } from '../src/config/scenes.js';
 import { RESIDENT_DEFS } from '../src/config/residents.js';
 import { BUILDINGS } from '../src/world/definitions/buildings.js';
+import { ITEMS } from '../src/world/definitions/items.js';
 import { INTERIOR_SCENES } from '../src/world/definitions/interior-scenes.js';
 import { OUTDOOR_SPACES } from '../src/world/definitions/spaces.js';
 import { SPACE_CONNECTIONS } from '../src/world/definitions/connections.js';
@@ -237,6 +238,22 @@ for (const startSceneId of Object.keys(SCENES)) {
   }
 }
 
+for (const [itemId, item] of Object.entries(ITEMS)) {
+  if (item.id !== itemId) errors.push(`Item id does not match its registry key: ${itemId}`);
+  if (!Number.isInteger(item.maxStack) || item.maxStack < 1) {
+    errors.push(`Item has an invalid stack limit: ${itemId}`);
+  }
+  if (!Number.isFinite(item.weight) || item.weight < 0) {
+    errors.push(`Item has an invalid weight: ${itemId}`);
+  }
+  if (!Number.isFinite(item.baseValue) || item.baseValue < 0) {
+    errors.push(`Item has an invalid base value: ${itemId}`);
+  }
+  if (item.effect?.type === 'heal' && (!Number.isFinite(item.effect.amount) || item.effect.amount <= 0)) {
+    errors.push(`Healing item has an invalid effect amount: ${itemId}`);
+  }
+}
+
 for (const building of Object.values(BUILDINGS)) {
   const exterior = SCENES[building.exteriorSceneId];
   const interior = building.interiorSceneId ? SCENES[building.interiorSceneId] : null;
@@ -340,6 +357,6 @@ if (errors.length) {
   process.exitCode = 1;
 } else {
   console.log(
-    `World runtime valid: ${OUTDOOR_SPACES.length} outdoor scenes, ${Object.keys(INTERIOR_SCENES).length} interiors, ${Object.keys(BUILDINGS).length} buildings, ${SPACE_CONNECTIONS.length} outdoor connections; all POIs, building links and resident routes reachable.`
+    `World runtime valid: ${OUTDOOR_SPACES.length} outdoor scenes, ${Object.keys(INTERIOR_SCENES).length} interiors, ${Object.keys(BUILDINGS).length} buildings, ${Object.keys(ITEMS).length} items, ${SPACE_CONNECTIONS.length} outdoor connections; all POIs, building links and resident routes reachable.`
   );
 }
