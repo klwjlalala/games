@@ -237,11 +237,17 @@ export function registerResidentBrain(residentId, brainImpl) {
 export function commandResident(residentId, { sceneId, poiId, activity, bark } = {}) {
   const res = state.residents.find(r => r.id === residentId);
   if (!res) return false;
-  if (sceneId && SCENES[sceneId]) res.targetSceneId = sceneId;
+  if (sceneId && SCENES[sceneId]) {
+    res.targetSceneId = sceneId;
+    if (!SCENES[sceneId].pois?.[res.targetPoiId]) res.targetPoiId = null;
+  }
   const targetScene = SCENES[res.targetSceneId];
   if (poiId && targetScene.pois?.[poiId]) res.targetPoiId = poiId;
   if (activity) res.activity = String(activity).slice(0, 80);
   if (bark) res.speechBubble = { text: String(bark).slice(0, 120), timer: 4.2 };
+  res.decisionToken += 1;
+  res.decisionController?.abort();
+  res.decisionTimer = res.decisionInterval;
   res.path = [];
   res.pathFailedTargetKey = null;
   return true;
@@ -299,7 +305,6 @@ function requestResidentDecision(res) {
         if (res.decisionInFlightToken === token) {
           res.decisionInFlight = false;
           res.decisionController = null;
-          if (res.decisionToken !== token) res.decisionTimer = 0;
         }
       });
     return;
