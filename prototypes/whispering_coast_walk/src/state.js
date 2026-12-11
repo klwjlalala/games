@@ -53,7 +53,7 @@ export const state = {
   worldMapOpen: false,
   worldMapSelectedSpaceId: null,
   assets: {
-    bg: null, bg_town: null, bg_inn_interior: null, bg_blacksmith_interior: null, bg_fish_market_interior: null, bg_windmill_mill_interior: null,
+    bg: null, bg_town: null, bg_inn_interior: null, bg_blacksmith_interior: null, bg_fish_market_interior: null, bg_windmill_mill_interior: null, bg_herb_greenhouse_interior: null,
     fg_signpost: null, fg_fence: null, fg_bush: null, fg_town_well: null,
     characters: {
       astra: astraAnimSet,
