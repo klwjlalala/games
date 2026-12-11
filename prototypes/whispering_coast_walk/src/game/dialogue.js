@@ -88,8 +88,16 @@ export function applySceneSwitch(sceneId, spawnPos) {
   initSceneAtmospherePoints();
   updateTimeHeaderUI();
   updateQuestUI();
-  dom.btnQuickWarp.textContent = sceneId === 'coast' ? '🗺️ 前往风车广场' : '🗺️ 返回风吟海岸';
+  updateQuickWarpUI();
   showToast(`已抵达：${curScene().name}`);
+}
+
+export function updateQuickWarpUI() {
+  const scene = curScene();
+  const exit = scene.type === 'interior' ? scene.portals.find(portal => portal.kind === 'exit') : null;
+  dom.btnQuickWarp.textContent = exit
+    ? `🚪 ${exit.prompt}`
+    : (state.currentSceneId === 'coast' ? '🗺️ 前往风车广场' : '🗺️ 返回风吟海岸');
 }
 
 export function updateTimeHeaderUI() {
