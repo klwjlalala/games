@@ -508,11 +508,10 @@ src/
 │   ├── runtime/        # 世界运行时、空间切换
 │   ├── definitions/    # 地图、建筑、物品、配方定义
 │   │   └── items.js    # 统一物品目录
-│   ├── entities/
-│   │   └── inventory.js # 可复用库存容器与堆叠操作
 │   ├── maps/           # 五张室外地图定义
 │   ├── buildings/      # 建筑与室内空间定义
-│   ├── entities/       # 世界实体
+│   ├── entities/       # 世界实体与库存容器
+│   │   └── inventory.js # 可复用库存容器与堆叠操作
 │   ├── portals/        # 空间连接图
 │   └── queries/        # 世界查询接口（含 scene-graph.js）
 ├── simulation/
