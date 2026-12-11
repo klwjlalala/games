@@ -103,6 +103,7 @@ function makeGreyboxBackground(kind) {
       g.fillRect(0, 445, w, 275);
       drawGreyboxRoad(g, [[640, 720], [625, 610], [640, 510], [620, 435]], 145);
       drawGreyboxRoad(g, [[620, 545], [410, 500], [260, 455]], 76, '#d4bf98');
+      drawGreyboxRoad(g, [[268, 420], [268, 455], [268, 482]], 42, '#c6ad83');
       drawGreyboxRoad(g, [[645, 540], [845, 490], [1040, 455]], 76, '#d4bf98');
       drawGreyboxBuilding(g, 115, 190, 300, 240, '#a95745', '#e5c99a', '海风旅馆');
       drawGreyboxBuilding(g, 475, 250, 220, 175, '#9c6548', '#d8c39d', '锚与风酒馆');
