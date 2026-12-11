@@ -18,10 +18,10 @@ export function update8Direction(dx, dy) {
 
 export function spawnFootParticles(nx, ny, ds, burst = 2) {
   const sc = curScene();
-  const isRain = state.weather === 'rain';
+  const isRain = state.weather === 'rain' && sc.type !== 'interior';
   let surface = sc.surfaceDefault;
   if (sc.dirtPoly.length && pointInPolygon(nx, ny, sc.dirtPoly)) surface = 'dirt';
-  if (isRain && sc.type !== 'interior') surface = 'water';
+  if (isRain) surface = 'water';
 
   for (let i = 0; i < burst; i++) {
     state.particles.push({
