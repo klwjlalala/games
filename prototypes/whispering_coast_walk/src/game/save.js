@@ -4,9 +4,10 @@ import { state } from '../state.js';
 import { addItem, restoreInventory, serializeInventory } from '../world/entities/inventory.js';
 import { RESOURCE_DEFS } from '../world/definitions/resources.js';
 import { restoreWeatherState } from '../world/simulation/weather.js';
+import { restoreRelationshipState } from '../world/simulation/resident-relationships.js';
 
 const SAVE_KEY = 'whispering-coast-walk.save';
-const SAVE_VERSION = 6;
+const SAVE_VERSION = 7;
 let saveWriteFailed = false;
 
 function bounded(value, min, max, fallback) {
@@ -87,6 +88,7 @@ export function saveGame() {
       targetPoiId: resident.targetPoiId,
       activity: resident.activity,
       needs: { ...resident.needs },
+      relationships: Object.fromEntries(Object.entries(resident.relationships).map(([id, relationship]) => [id, { ...relationship }])),
       hasMetPlayer: resident.hasMetPlayer,
       memory: resident.memory.slice(-20)
     }))
@@ -109,7 +111,7 @@ export function loadGame() {
     if (!raw) return false;
 
     const saved = JSON.parse(raw);
-    if (!saved || ![1, 2, 3, 4, 5, SAVE_VERSION].includes(saved.version) || !SCENES[saved.sceneId] || !saved.char) return false;
+    if (!saved || ![1, 2, 3, 4, 5, 6, SAVE_VERSION].includes(saved.version) || !SCENES[saved.sceneId] || !saved.char) return false;
 
     const scene = SCENES[saved.sceneId];
     const x = Number(saved.char.x);
@@ -255,6 +257,11 @@ export function loadGame() {
         comfort: bounded(item.needs?.comfort, 0, 100, resident.needs.comfort),
         safety: bounded(item.needs?.safety, 0, 100, resident.needs.safety)
       };
+      resident.relationships = Object.fromEntries(
+        Object.entries(item.relationships || {})
+          .filter(([id]) => state.residents.some(other => other.id === id))
+          .map(([id, relationship]) => [id, restoreRelationshipState(relationship)])
+      );
       resident.hasMetPlayer = item.hasMetPlayer === true;
       resident.memory = Array.isArray(item.memory)
         ? item.memory.slice(-20)

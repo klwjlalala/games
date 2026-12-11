@@ -3,6 +3,7 @@ import { SCENES, TIME_MODES } from '../config/scenes.js';
 import { formatWorldTime } from '../world/simulation/world-clock.js';
 import { getWeatherLabel, isAdverseWeather } from '../world/simulation/weather.js';
 import { advanceResidentNeeds, chooseResidentNeedAction } from '../world/simulation/resident-needs.js';
+import { advanceRelationship, createRelationshipState } from '../world/simulation/resident-relationships.js';
 import { getItemCount, removeItem } from '../world/entities/inventory.js';
 import { advanceStridePhase, updateEntityDirection, vectorTo8Dir } from '../engine/animator.js';
 import { audio } from '../engine/audio.js';
@@ -41,6 +42,7 @@ export function buildWorldSnapshot(res = null) {
         sceneName: SCENES[r.sceneId]?.name || r.sceneId,
         poiId: r.currentPoiId,
         needs: { ...r.needs },
+        relationship: res?.relationships?.[r.id] || null,
         targetSceneId: r.targetSceneId,
         targetSceneName: SCENES[r.targetSceneId]?.name || r.targetSceneId,
         isTravelling: r.sceneId !== r.targetSceneId,
@@ -254,6 +256,7 @@ export function initResidents() {
       persona: def.persona,
       needs: { ...def.initialNeeds },
       needsProfile: { ...def.needsProfile },
+      relationships: {},
       hasMetPlayer: false,
       def,
       brain: RuleScheduleBrain,
@@ -413,11 +416,17 @@ function updateResidentNeeds(resident, gameMinutes) {
   const indoor = scene.type === 'interior';
   const atHome = isAtResidentPoi(resident, resident.def.homeScene, resident.def.homePoi);
   const socialPoi = resident.sceneId === 'town' && resident.currentPoiId === 'market_stall';
-  const socializing = socialPoi && state.residents.some(other =>
+  const socialPeers = socialPoi ? state.residents.filter(other =>
     other.id !== resident.id
     && other.sceneId === resident.sceneId
     && Math.hypot(other.x - resident.x, other.y - resident.y) < 0.085
-  );
+  ) : [];
+  const socializing = socialPeers.length > 0;
+
+  for (const other of socialPeers) {
+    const relationship = resident.relationships[other.id] || (resident.relationships[other.id] = createRelationshipState());
+    advanceRelationship(relationship, gameMinutes, { socializing: true });
+  }
 
   advanceResidentNeeds(resident.needs, resident.needsProfile, {
     gameMinutes,
