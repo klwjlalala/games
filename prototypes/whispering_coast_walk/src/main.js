@@ -185,9 +185,11 @@ function updateAiButton() {
     ? '🤖 AI检测中'
     : (!status.configured ? '🤖 AI未连接' : (status.enabled ? '🤖 AI居民运行中' : '🤖 AI居民关闭'));
   dom.btnAiWorld.classList.toggle('active', status.enabled);
-  dom.btnAiWorld.title = status.enabled
-    ? 'AI 正在为居民自主规划下一步，点击切回规则日程'
-    : (status.configured ? '启用真实模型驱动的居民自主决策' : (status.error || '请启动本地服务并配置模型 API'));
+  dom.btnAiWorld.title = status.error
+    ? (status.enabled ? 'AI 决策请求异常：' + status.error : status.error)
+    : (status.enabled
+      ? 'AI 正在为居民自主规划下一步，点击切回规则日程'
+      : (status.configured ? '启用真实模型驱动的居民自主决策' : '请启动本地服务并配置模型 API'));
 }
 
 function bindEvents() {
