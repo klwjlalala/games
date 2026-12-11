@@ -2,6 +2,8 @@ import { RESIDENT_DEFS } from '../config/residents.js';
 import { SCENES, TIME_MODES } from '../config/scenes.js';
 import { formatWorldTime } from '../world/simulation/world-clock.js';
 import { getWeatherLabel, isAdverseWeather } from '../world/simulation/weather.js';
+import { advanceResidentNeeds, chooseResidentNeedAction } from '../world/simulation/resident-needs.js';
+import { getItemCount, removeItem } from '../world/entities/inventory.js';
 import { advanceStridePhase, updateEntityDirection, vectorTo8Dir } from '../engine/animator.js';
 import { audio } from '../engine/audio.js';
 import { findPathAStar, getCameraDrawRect, getDepthScale, pointInPolygon } from '../engine/nav.js';
@@ -29,6 +31,7 @@ export function buildWorldSnapshot(res = null) {
     currentSceneId: sc.id,
     currentSceneName: sc.name,
     availablePois: Object.values(sc.pois || {}).map(p => ({ id: p.id, label: p.label, tags: p.tags })),
+    foodStock: getItemCount(state.inventories.buildings.seabreeze_inn, 'prepared_meal'),
     otherResidents: state.residents
       .filter(r => !res || r.id !== res.id)
       .map(r => ({
@@ -69,6 +72,14 @@ export const RuleScheduleBrain = {
 
   decide(res, perception) {
     const def = res.def;
+    const needAction = chooseResidentNeedAction(res.needs, res.needsProfile, {
+      foodStock: perception.foodStock,
+      adverseWeather: isAdverseWeather(perception.weather)
+    });
+    if (needAction === 'shelter') return { sceneId: 'inn_interior', poiId: 'guest_room_bed', activity: '躲避恶劣天气', priority: 100 };
+    if (needAction === 'eat') return { sceneId: 'inn_interior', poiId: 'inn_counter', activity: '前往旅馆用餐', priority: 90 };
+    if (needAction === 'rest') return { sceneId: def.homeScene, poiId: def.homePoi, activity: '回家休息', priority: 80 };
+    if (needAction === 'social') return { sceneId: 'town', poiId: 'market_stall', activity: '前往集市与居民交流', priority: 60 };
     const sched = isAdverseWeather(perception.weather)
       ? (def.schedule.rain || def.schedule[perception.timeId] || def.schedule.morning)
       : (def.schedule[perception.timeId] || def.schedule.morning);
@@ -393,7 +404,41 @@ function requestResidentDecision(res) {
 
 let lastEnvSignature = '';
 
+function isAtResidentPoi(resident, sceneId, poiId) {
+  return resident.sceneId === sceneId && resident.currentPoiId === poiId;
+}
+
+function updateResidentNeeds(resident, gameMinutes) {
+  const scene = SCENES[resident.sceneId];
+  const indoor = scene.type === 'interior';
+  const atHome = isAtResidentPoi(resident, resident.def.homeScene, resident.def.homePoi);
+  const socialPoi = resident.sceneId === 'town' && resident.currentPoiId === 'market_stall';
+  const socializing = socialPoi && state.residents.some(other =>
+    other.id !== resident.id
+    && other.sceneId === resident.sceneId
+    && Math.hypot(other.x - resident.x, other.y - resident.y) < 0.085
+  );
+
+  advanceResidentNeeds(resident.needs, resident.needsProfile, {
+    gameMinutes,
+    resting: atHome || resident.activity.includes('休息'),
+    indoor,
+    adverseWeather: !indoor && isAdverseWeather(state.weather),
+    socializing
+  });
+
+  if (isAtResidentPoi(resident, 'inn_interior', 'inn_counter') && resident.needs.hunger >= 65) {
+    const innInventory = state.inventories.buildings.seabreeze_inn;
+    if (removeItem(innInventory, 'prepared_meal', 1)) {
+      resident.needs.hunger = Math.max(0, resident.needs.hunger - 65);
+      resident.activity = '在旅馆吃了一份热餐';
+      recordResidentMemory(resident, '在海风旅馆吃了一份热餐。');
+    }
+  }
+}
+
 export function updateResidents(dt) {
+  const gameMinutes = dt * state.worldClock.timeScale;
   const envSig = `${state.weather}:${TIME_MODES[state.timeIndex].id}`;
   if (envSig !== lastEnvSignature) {
     lastEnvSignature = envSig;
@@ -401,6 +446,7 @@ export function updateResidents(dt) {
   }
 
   for (const res of state.residents) {
+    updateResidentNeeds(res, gameMinutes);
     if (res.strollCooldown > 0) res.strollCooldown = Math.max(0, res.strollCooldown - dt);
     if (res.barkCooldown > 0) res.barkCooldown = Math.max(0, res.barkCooldown - dt);
     if (res.speechBubble) {
