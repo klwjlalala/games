@@ -1,3 +1,5 @@
+import { GREYBOX_SCENES } from '../world/definitions/greybox-scenes.js';
+
 export const GRID_COLS = 64;
 export const GRID_ROWS = 36;
 
@@ -96,6 +98,14 @@ export const SCENES = {
         targetSpawn: { x: 0.22, y: 0.88 },
         prompt: '前往风车广场',
         radius: 0.085
+      },
+      {
+        id: 'to_old_pier',
+        x: 0.91, y: 0.88,
+        targetScene: 'old_pier',
+        targetSpawn: { x: 0.12, y: 0.85 },
+        prompt: '沿海滩小径前往旧港码头',
+        radius: 0.075
       }
     ],
     hotspots: [
@@ -167,6 +177,30 @@ export const SCENES = {
         targetSpawn: { x: 0.56, y: 0.60 },
         prompt: '前往风吟海岸',
         radius: 0.09
+      },
+      {
+        id: 'to_inn_street',
+        x: 0.40, y: 0.68,
+        targetScene: 'inn_street',
+        targetSpawn: { x: 0.50, y: 0.91 },
+        prompt: '前往旅馆与铁匠街',
+        radius: 0.075
+      },
+      {
+        id: 'to_old_pier',
+        x: 0.91, y: 0.63,
+        targetScene: 'old_pier',
+        targetSpawn: { x: 0.12, y: 0.85 },
+        prompt: '前往旧港码头',
+        radius: 0.075
+      },
+      {
+        id: 'to_windmill_hill',
+        x: 0.56, y: 0.66,
+        targetScene: 'windmill_hill',
+        targetSpawn: { x: 0.50, y: 0.91 },
+        prompt: '前往风车高地',
+        radius: 0.075
       }
     ],
     hotspots: [
@@ -185,3 +219,5 @@ export const SCENES = {
     ]
   }
 };
+
+Object.assign(SCENES, GREYBOX_SCENES);
