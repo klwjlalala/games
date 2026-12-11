@@ -188,5 +188,25 @@ export const BUILDINGS = {
         description: '种植床按光照和湿度分区。不同草药的成熟时间、产量和环境偏好会由后续种植模拟负责。'
       }
     ]
+   },
+  horn_shop: {
+    id: 'horn_shop',
+    name: '霍恩杂货摊',
+    type: 'shop',
+    exteriorOnly: true,
+    exteriorSceneId: 'town',
+    entrancePortalId: null,
+    exteriorPoiId: 'market_stall',
+    interiorSceneId: null,
+    operator: { residentId: 'horn', name: '霍恩' },
+    opening: {
+      openModes: ['morning'],
+      closedMessage: '霍恩已经收起杂货摊，正在旧港清点补给。明天清晨再来吧。'
+    },
+    services: [
+      { id: 'trade', status: 'planned' },
+      { id: 'orders', status: 'planned' }
+    ],
+    workstations: []
   }
 };
