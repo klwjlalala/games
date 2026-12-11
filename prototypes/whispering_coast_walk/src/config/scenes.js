@@ -214,7 +214,7 @@ export const SCENES = {
         text: '巨大的白帆风车在海风中缓缓旋转，驱动着小镇的磨坊与灯塔。从这里可以一眼望见整片风吟海岸的蔚蓝海湾。'
       },
       {
-        id: 'market_stall', name: '集市杂货摊', prompt: '查看杂货摊', x: 0.18, y: 0.84, radius: 0.08,
+        id: 'market_stall', buildingId: 'horn_shop', name: '集市杂货摊', prompt: '查看杂货摊', x: 0.18, y: 0.84, radius: 0.08,
         text: '摊位上摆满了新鲜采摘的柑橘、风铃草干花与航海地图，散发着淡淡的草木香气。'
       }
     ]
