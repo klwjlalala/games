@@ -2,7 +2,7 @@ import {
   ITEM_DEFS, createWorld, createEventBus, advanceClock, formatClock, findSpacePath,
   moveResident, observeWorld, harvestResource, startActivity, cancelActivity,
   advanceWorld, produceRecipe, executeTrade, saveWorld, loadWorld, advanceOffline,
-  applyRelationshipEvent, publishEvent, inventoryCount, validateWorld
+  applyRelationshipEvent, publishEvent, inventoryCount, validateWorld, transferItems
 } from './core.js';
 
 export const DEMOS = [
@@ -621,9 +621,9 @@ export async function runDemo(id, context = {}) {
   if (id === 'D06') {
     const board = {
       tasks: [
-        { id: 'gather-wheat', title: '准备小麦', owner: null, status: 'open', dependsOn: [] },
-        { id: 'mill-flour', title: '磨制面粉', owner: null, status: 'blocked', dependsOn: ['gather-wheat'] },
-        { id: 'deliver-flour', title: '交付面粉', owner: null, status: 'blocked', dependsOn: ['mill-flour'] }
+        { id: 'gather-wheat', title: '采集并运送小麦', owner: null, status: 'open', dependsOn: [] },
+        { id: 'mill-flour', title: '在磨坊加工面粉', owner: null, status: 'blocked', dependsOn: ['gather-wheat'] },
+        { id: 'deliver-flour', title: '将面粉送到旅馆', owner: null, status: 'blocked', dependsOn: ['mill-flour'] }
       ],
       claim(taskId, agentId) {
         const task = this.tasks.find(item => item.id === taskId);
@@ -632,25 +632,58 @@ export async function runDemo(id, context = {}) {
         task.status = 'claimed';
         return { ok: true, task: copy(task) };
       },
-      complete(taskId, agentId) {
+      complete(taskId, agentId, evidence) {
         const task = this.tasks.find(item => item.id === taskId);
         if (!task || task.owner !== agentId || task.status !== 'claimed') return { ok: false, reason: 'claim-mismatch' };
+        if (!evidence?.ok) return { ok: false, reason: 'world-action-not-completed' };
         task.status = 'completed';
+        task.evidence = copy(evidence);
         for (const next of this.tasks) {
           if (next.status === 'blocked' && next.dependsOn.every(dep => this.tasks.find(item => item.id === dep)?.status === 'completed')) next.status = 'open';
         }
         return { ok: true, unlocked: this.tasks.filter(item => item.status === 'open').map(item => item.id) };
       }
     };
-    const firstClaim = board.claim('gather-wheat', 'farmer');
-    const conflictClaim = board.claim('gather-wheat', 'fisher');
-    const firstDone = board.complete('gather-wheat', 'farmer');
+
+    const gatherClaim = board.claim('gather-wheat', 'farmer');
+    const conflictingClaim = board.claim('gather-wheat', 'fisher');
+    const harvested = harvestResource(world, 'farmer', 'wheat_field', 3);
+    const farmerMoved = moveResident(world, 'farmer', 'mill');
+    const wheatDeposited = harvested.ok && farmerMoved.ok
+      ? transferItems(world.residents.farmer.state.inventory, world.buildings.windmill.inventory, 'wheat', 3)
+      : { ok: false, reason: 'gather-or-movement-failed' };
+    if (wheatDeposited.ok) publishEvent(world, 'inventory-transferred', { from: 'farmer', to: 'windmill', itemId: 'wheat', quantity: 3 });
+    const gatherEvidence = { ok: harvested.ok && farmerMoved.ok && wheatDeposited.ok, harvested, farmerMoved, wheatDeposited };
+    const gatherCompleted = board.complete('gather-wheat', 'farmer', gatherEvidence);
+
     const millClaim = board.claim('mill-flour', 'farmer');
-    const millDone = board.complete('mill-flour', 'farmer');
+    const production = millClaim.ok ? produceRecipe(world, 'farmer', 'windmill', 'mill_flour') : { ok: false, reason: 'task-not-claimed' };
+    const millCompleted = board.complete('mill-flour', 'farmer', production);
+
     const deliveryClaim = board.claim('deliver-flour', 'merchant');
-    const deliveryDone = board.complete('deliver-flour', 'merchant');
-    return result('群体任务认领、依赖解锁与协作完成', {
-      firstClaim, conflictClaim, firstDone, millClaim, millDone, deliveryClaim, deliveryDone, tasks: board.tasks
+    const merchantToMill = deliveryClaim.ok ? moveResident(world, 'merchant', 'mill') : { ok: false, reason: 'task-not-claimed' };
+    const flourCollected = merchantToMill.ok
+      ? transferItems(world.buildings.windmill.inventory, world.residents.merchant.state.inventory, 'flour', 2)
+      : { ok: false, reason: 'merchant-could-not-reach-mill' };
+    if (flourCollected.ok) publishEvent(world, 'inventory-transferred', { from: 'windmill', to: 'merchant', itemId: 'flour', quantity: 2 });
+    const merchantToInn = flourCollected.ok ? moveResident(world, 'merchant', 'inn') : { ok: false, reason: 'flour-not-collected' };
+    const flourDelivered = merchantToInn.ok
+      ? transferItems(world.residents.merchant.state.inventory, world.buildings.inn.inventory, 'flour', 2)
+      : { ok: false, reason: 'merchant-could-not-reach-inn' };
+    if (flourDelivered.ok) publishEvent(world, 'inventory-transferred', { from: 'merchant', to: 'inn', itemId: 'flour', quantity: 2 });
+    const deliveryEvidence = { ok: deliveryClaim.ok && merchantToMill.ok && flourCollected.ok && merchantToInn.ok && flourDelivered.ok, merchantToMill, flourCollected, merchantToInn, flourDelivered };
+    const deliveryCompleted = board.complete('deliver-flour', 'merchant', deliveryEvidence);
+
+    return result('群体任务协作完成：采集、加工、运输均改变真实世界状态', {
+      gatherClaim, conflictingClaim, gatherEvidence, gatherCompleted,
+      millClaim, production, millCompleted,
+      deliveryClaim, deliveryEvidence, deliveryCompleted,
+      tasks: board.tasks,
+      finalStocks: {
+        millWheat: inventoryCount(world.buildings.windmill.inventory, 'wheat'),
+        millFlour: inventoryCount(world.buildings.windmill.inventory, 'flour'),
+        innFlour: inventoryCount(world.buildings.inn.inventory, 'flour')
+      }
     }, world);
   }
   if (id === 'E01') {
