@@ -1,0 +1,9 @@
+{
+  "name": "windmill-harbor-functional-lab",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node server.mjs",
+    "check": "node self-check.mjs"
+  }
+}
