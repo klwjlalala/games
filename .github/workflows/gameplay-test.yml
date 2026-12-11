@@ -43,6 +43,13 @@ jobs:
           node --check prototypes/whispering_coast_walk/src/world/simulation/world-clock.js
           node --check prototypes/whispering_coast_walk/src/world/simulation/weather.js
           node --check prototypes/whispering_coast_walk/scripts/validate-world-runtime.mjs
+      - name: Check isolated AI open-world functional experiments
+        run: |
+          node --check prototypes/whispering_coast_walk/experiments/server.mjs
+          node --check prototypes/whispering_coast_walk/experiments/core.js
+          node --check prototypes/whispering_coast_walk/experiments/demos.js
+          node --check prototypes/whispering_coast_walk/experiments/app.js
+          npm run check --prefix prototypes/whispering_coast_walk/experiments
       - name: Validate Whispering Coast world runtime, resource graph, entity store, clock and weather
         run: node prototypes/whispering_coast_walk/scripts/validate-world-runtime.mjs
       - name: Run deterministic adversarial gameplay tests
