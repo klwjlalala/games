@@ -24,6 +24,15 @@ export const ITEMS = {
     weight: 0.6,
     baseValue: 8
   },
+  prepared_meal: {
+    id: 'prepared_meal',
+    name: '旅馆热餐',
+    category: 'food',
+    maxStack: 30,
+    weight: 0.7,
+    baseValue: 14,
+    effect: { type: 'satiety', amount: 65 }
+  },
   wheat_grain: {
     id: 'wheat_grain',
     name: '小麦',

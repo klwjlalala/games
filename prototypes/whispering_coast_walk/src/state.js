@@ -60,6 +60,7 @@ const worldClock = createWorldClock();
 const weatherState = createWeatherState();
 const playerInventory = inventories.player;
 addItem(playerInventory, 'windflower_potion', 1);
+addItem(inventories.buildings.seabreeze_inn, 'prepared_meal', 12);
 
 export const state = {
   currentSceneId: 'coast',
