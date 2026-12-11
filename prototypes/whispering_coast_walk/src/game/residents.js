@@ -181,17 +181,18 @@ function ensureResidentRoute(res) {
   res.pathFailedTargetKey = null;
 }
 
-function enterNextResidentScene(res, step, offscreen = false) {
+function enterNextResidentScene(res, step) {
   const destination = SCENES[step.toSceneId];
-  let arrival = step.arrivalPosition;
-  if (offscreen && step.toSceneId === res.targetSceneId) {
-    arrival = destination.pois?.[res.targetPoiId] || arrival;
-  }
+  const arrivedAtOffscreenTarget = step.toSceneId === res.targetSceneId
+    && step.toSceneId !== state.currentSceneId;
+  const arrival = arrivedAtOffscreenTarget
+    ? (destination.pois?.[res.targetPoiId] || step.arrivalPosition)
+    : step.arrivalPosition;
 
   res.sceneId = step.toSceneId;
   res.x = arrival.x;
   res.y = arrival.y;
-  res.currentPoiId = offscreen && res.sceneId === res.targetSceneId ? res.targetPoiId : null;
+  res.currentPoiId = arrivedAtOffscreenTarget ? res.targetPoiId : null;
   res.route.shift();
   res.routeStartSceneId = res.sceneId;
   res.path = [];
@@ -408,7 +409,7 @@ export function updateResidents(dt) {
         if (!step) throw new Error(`Resident route ended before destination: ${res.id} ${res.sceneId} -> ${res.targetSceneId}`);
         res.crossTravelTimer += dt;
         const travelSeconds = step.kind === 'door' || step.kind === 'exit' ? 0.7 : 2.2;
-        if (res.crossTravelTimer >= travelSeconds) enterNextResidentScene(res, step, true);
+        if (res.crossTravelTimer >= travelSeconds) enterNextResidentScene(res, step);
       } else {
         res.crossTravelTimer = 0;
       }
