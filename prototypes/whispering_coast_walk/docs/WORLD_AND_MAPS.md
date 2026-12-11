@@ -49,12 +49,13 @@
 - **Tier 3（生态/氛围实体）**：海风史莱姆、海鸥、猫狗、镇上孩童。纯本地规则/行为树运行，零 API 成本，持续丰富世界生机。
 
 ### 3.2 标准 `AgentBrain` 接口协议
-引擎内置默认实现 `RuleScheduleBrain`（位于 `src/game/residents.js`），外部 AI 适配器只需实现可选的异步或同步方法：
+引擎内置默认实现 `RuleScheduleBrain`（位于 `src/game/residents.js`），外部 AI 适配器只需实现可选的异步或同步方法。异步 `decide` 默认每 30 秒最多触发一次，默认 20 秒后发出取消信号；适配器应将第三个参数 `signal` 传给 `fetch`。只有原请求结束后才会释放居民的决策锁，避免请求重叠。可通过 `decisionIntervalMs`（异步最小 15 秒）和 `decisionTimeoutMs` 调整：
 
 ```js
 const CustomLLMBrain = {
   // 决定当前想去哪个场景的哪个语义 POI、做什么活动、是否冒气泡
-  async decide(resident, perception) {
+  async decide(resident, perception, signal) {
+    // 网络请求示例：fetch('/api/decide', { method: 'POST', signal, body: JSON.stringify(perception) })
     // perception 包含: timeId, weather, currentSceneId, currentPoi,
     // availablePois, otherResidents, playerDistance, recentMemories
     return {
@@ -69,7 +70,9 @@ const CustomLLMBrain = {
   async respondToChat(resident, userText, perception) {
     // 调用你的后端 / LLM API，返回自然语言回复字符串
     return '海雾已经笼罩外海半个月了，不过风吟草的光依然很温柔呢。';
-  }
+  },
+  decisionIntervalMs: 30000,
+  decisionTimeoutMs: 20000
 };
 
 // 运行时热插拔接入任意居民：

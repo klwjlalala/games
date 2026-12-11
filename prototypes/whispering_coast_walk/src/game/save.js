@@ -4,6 +4,7 @@ import { state } from '../state.js';
 
 const SAVE_KEY = 'whispering-coast-walk.save';
 const SAVE_VERSION = 1;
+let saveWriteFailed = false;
 
 function bounded(value, min, max, fallback) {
   return Number.isFinite(value) ? Math.min(max, Math.max(min, value)) : fallback;
@@ -63,9 +64,11 @@ export function saveGame() {
 
   try {
     window.localStorage.setItem(SAVE_KEY, JSON.stringify(payload));
+    saveWriteFailed = false;
     return true;
   } catch (error) {
-    console.warn('[Save] unable to write local save:', error);
+    if (!saveWriteFailed) console.warn('[Save] unable to write local save:', error);
+    saveWriteFailed = true;
     return false;
   }
 }

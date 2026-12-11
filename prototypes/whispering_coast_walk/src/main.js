@@ -289,8 +289,7 @@ function init() {
     })),
     registerResidentBrain,
     commandResident,
-    saveGame,
-    loadGame
+    saveGame
   };
 
   if (('ontouchstart' in window || navigator.maxTouchPoints > 0) && window.innerWidth <= 900) {
