@@ -328,7 +328,7 @@ export function update(dt) {
   dom.btnInteract.classList.toggle('glow', Boolean(near));
 
   // Rain Weather, Puddle Splashes & Coastal Thunder
-  if (state.weather === 'rain') {
+  if (state.weather === 'rain' && curScene().type !== 'interior') {
     for (const rd of state.rainDrops) {
       rd.x -= rd.speed * 0.24 * dt; rd.y += rd.speed * dt;
       if (rd.y > 1.02) {
