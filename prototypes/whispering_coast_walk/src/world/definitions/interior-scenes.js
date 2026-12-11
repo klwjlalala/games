@@ -10,8 +10,8 @@ export const INTERIOR_SCENES = {
     minimapColor: '#9a7658',
     spawnDefault: { x: 0.50, y: 0.84 },
     walkablePoly: [
-      { x: 0.10, y: 0.95 }, { x: 0.10, y: 0.43 }, { x: 0.18, y: 0.29 },
-      { x: 0.82, y: 0.29 }, { x: 0.90, y: 0.43 }, { x: 0.90, y: 0.95 }
+      { x: 0.10, y: 0.95 }, { x: 0.10, y: 0.45 }, { x: 0.18, y: 0.40 },
+      { x: 0.82, y: 0.40 }, { x: 0.90, y: 0.45 }, { x: 0.90, y: 0.95 }
     ],
     dirtPoly: [],
     obstacles: [
@@ -20,12 +20,8 @@ export const INTERIOR_SCENES = {
         { x: 0.37, y: 0.65 }, { x: 0.12, y: 0.65 }
       ],
       [
-        { x: 0.66, y: 0.39 }, { x: 0.88, y: 0.39 },
-        { x: 0.88, y: 0.56 }, { x: 0.66, y: 0.56 }
-      ],
-      [
-        { x: 0.43, y: 0.28 }, { x: 0.57, y: 0.28 },
-        { x: 0.57, y: 0.36 }, { x: 0.43, y: 0.36 }
+        { x: 0.66, y: 0.45 }, { x: 0.88, y: 0.45 },
+        { x: 0.88, y: 0.69 }, { x: 0.66, y: 0.69 }
       ]
     ],
     shadeZones: [],
@@ -38,7 +34,7 @@ export const INTERIOR_SCENES = {
     ],
     pois: {
       inn_counter: { id: 'inn_counter', label: '旅馆登记柜台', x: 0.25, y: 0.70, tags: ['trade', 'social', 'service'] },
-      guest_room_bed: { id: 'guest_room_bed', label: '客房床铺', x: 0.77, y: 0.63, tags: ['rest', 'home'] },
+      guest_room_bed: { id: 'guest_room_bed', label: '客房床铺', x: 0.77, y: 0.74, tags: ['rest', 'home'] },
       inn_guestbook: { id: 'inn_guestbook', label: '旅人留言簿', x: 0.50, y: 0.46, tags: ['lore', 'social'] }
     },
     portals: [
@@ -68,7 +64,7 @@ export const INTERIOR_SCENES = {
         name: '客房床铺',
         prompt: '在客房休息',
         x: 0.77,
-        y: 0.63,
+        y: 0.74,
         radius: 0.10,
         rest: true,
         text: '柔软的羽绒被带着阳光晒过的气息。你在床边坐下，听着窗外的海风休息了一会儿，旅途的疲惫逐渐消散。'
