@@ -390,6 +390,11 @@ export function talkToResident(res) {
         gold: true,
         action: () => {
           const needed = Math.max(0, 5 - getItemCount(state.inventory, 'windflower_potion'));
+          if (needed === 0) {
+            closeDialogue();
+            showToast('你的风铃草药水已经足够了。', 1800);
+            return;
+          }
           const added = addItem(state.inventory, 'windflower_potion', needed);
           updateHpUI();
           audio.playChime([523.25, 659.25, 1046.5]);
