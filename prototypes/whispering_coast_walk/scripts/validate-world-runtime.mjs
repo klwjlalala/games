@@ -279,7 +279,6 @@ const ironInventory = createInventory('validation:iron', 2);
 harvestResourceNode(ironNode, ironInventory);
 updateResourceNodes([ironNode], 24 * 60 * 60);
 if (!ironNode.collected) errors.push('Finite iron supply unexpectedly regenerated.');
-}
 
 for (const [itemId, item] of Object.entries(ITEMS)) {
   if (item.id !== itemId) errors.push(`Item id does not match its registry key: ${itemId}`);
