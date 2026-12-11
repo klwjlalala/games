@@ -66,7 +66,7 @@ export const GREYBOX_SCENES = {
       {
         id: 'enter_blacksmith',
         kind: 'door',
-        buildingId: 'blacksmith',
+        buildingId: 'blacksmith_shop',
         x: 0.80,
         y: 0.78,
         targetScene: 'blacksmith_interior',
