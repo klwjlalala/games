@@ -322,7 +322,7 @@ export function talkToResident(res) {
     recordResidentMemory(res, `${timeLabel}在${curScene().name}与 ASTRA 打了招呼。`);
     updateQuestUI();
 
-    const collectedCount = state.flowers.filter(f => f.collected).length;
+    const collectedCount = getItemCount(state.inventory, 'windflower');
     let greeting;
     if (firstMeet) {
       greeting = '你醒啦！刚才我在海岸浅滩采草药时，发现你被外海漂来的银白海雾冲到了岸边。别担心，风车港是个很安稳的地方，先在这里慢慢休养吧。';
@@ -335,8 +335,13 @@ export function talkToResident(res) {
     }
 
     const choices = [];
-    if (collectedCount > 0 && state.journal.favorStatus !== 'helped') {
-      choices.push({ label: `把采到的风铃草交给她（换 ${collectedCount} 瓶药水）`, gold: true, action: () => exchangeFlowersWithLina(res) });
+    if (collectedCount > 0) {
+      const exchangeCount = Math.min(3, collectedCount);
+      choices.push({
+        label: `把 ${exchangeCount} 株风铃草交给她（换 ${exchangeCount} 瓶药水）`,
+        gold: true,
+        action: () => exchangeFlowersWithLina(res)
+      });
     }
     if (state.journal.favorStatus === 'none') {
       choices.push({
