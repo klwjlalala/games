@@ -66,7 +66,7 @@ export const BUILDINGS = {
         description: '工作台上摆着钳子、锉刀和几件待修工具。维修服务会在统一物品耐久与库存系统接入后开放。'
       }
     ]
-,
+  },
   fish_market: {
     id: 'fish_market',
     name: '旧港鱼市',
@@ -147,6 +147,5 @@ export const BUILDINGS = {
         description: '加工后的面粉会在这里称重、装袋并入库。实际产出与库存记录将在生产系统接入后开放。'
       }
     ]
-  }
   }
 };
