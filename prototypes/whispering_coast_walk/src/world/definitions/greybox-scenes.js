@@ -120,7 +120,7 @@ export const GREYBOX_SCENES = {
     portals: [
       {
         id: 'to_town', x: 0.10, y: 0.85, targetScene: 'town',
-        targetSpawn: { x: 0.90, y: 0.84 }, prompt: '返回风车广场', radius: 0.075
+        targetSpawn: { x: 0.90, y: 0.76 }, prompt: '返回风车广场', radius: 0.075
       },
       {
         id: 'to_coast', x: 0.93, y: 0.86, targetScene: 'coast',
