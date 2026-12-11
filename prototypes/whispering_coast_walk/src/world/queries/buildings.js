@@ -16,6 +16,18 @@ export function getBuildingForPortal(sceneId, portal) {
   return building;
 }
 
+export function getBuildingForHotspot(sceneId, hotspot) {
+  if (!hotspot.buildingId) return null;
+
+  const building = getBuilding(hotspot.buildingId);
+  if (!building) throw new Error(`Unknown building on hotspot: ${sceneId}/${hotspot.id}/${hotspot.buildingId}`);
+  if (building.exteriorSceneId !== sceneId || building.exteriorPoiId !== hotspot.id) {
+    throw new Error(`Building exterior hotspot does not match its definition: ${building.id}`);
+  }
+
+  return building;
+}
+
 export function getWorkstationForHotspot(sceneId, hotspot) {
   if (!hotspot.workstationId) return null;
 
