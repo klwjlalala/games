@@ -160,5 +160,115 @@ export const INTERIOR_SCENES = {
         radius: 0.09
       }
     ]
+  },
+  fish_market_interior: {
+    id: 'fish_market_interior',
+    name: '旧港鱼市',
+    type: 'interior',
+    buildingId: 'fish_market',
+    exteriorSceneId: 'old_pier',
+    bgKey: 'bg_fish_market_interior',
+    surfaceDefault: 'wood',
+    minimapColor: '#6d9ba0',
+    spawnDefault: { x: 0.50, y: 0.86 },
+    walkablePoly: [
+      { x: 0.10, y: 0.95 }, { x: 0.10, y: 0.45 }, { x: 0.18, y: 0.40 },
+      { x: 0.82, y: 0.40 }, { x: 0.90, y: 0.45 }, { x: 0.90, y: 0.95 }
+    ],
+    dirtPoly: [],
+    obstacles: [
+      [
+        { x: 0.12, y: 0.50 }, { x: 0.34, y: 0.50 },
+        { x: 0.34, y: 0.64 }, { x: 0.12, y: 0.64 }
+      ],
+      [
+        { x: 0.68, y: 0.46 }, { x: 0.88, y: 0.46 },
+        { x: 0.88, y: 0.64 }, { x: 0.68, y: 0.64 }
+      ]
+    ],
+    shadeZones: [],
+    waterZones: [],
+    sunbeams: [],
+    nightLights: [
+      { x: 0.23, y: 0.54, r: 0.055, color: '125,205,220', lantern: true },
+      { x: 0.77, y: 0.54, r: 0.055, color: '255,205,130', lantern: true }
+    ],
+    pois: {
+      fish_counter: { id: 'fish_counter', label: '鱼市柜台', x: 0.23, y: 0.72, tags: ['trade', 'food'] },
+      sorting_table: { id: 'sorting_table', label: '渔获分拣台', x: 0.50, y: 0.75, tags: ['work', 'process'] },
+      ice_storage: { id: 'ice_storage', label: '冰鲜储藏柜', x: 0.77, y: 0.75, tags: ['store', 'preserve'] }
+    },
+    portals: [
+      {
+        id: 'exit_fish_market',
+        kind: 'exit',
+        x: 0.50,
+        y: 0.94,
+        targetScene: 'old_pier',
+        targetSpawn: { x: 0.36, y: 0.86 },
+        prompt: '离开旧港鱼市',
+        radius: 0.075
+      }
+    ],
+    hotspots: [
+      { id: 'fish_counter', workstationId: 'fish_counter', name: '鱼市柜台', prompt: '查看鱼市柜台', x: 0.23, y: 0.72, radius: 0.09 },
+      { id: 'sorting_table', workstationId: 'sorting_table', name: '渔获分拣台', prompt: '检查渔获分拣台', x: 0.50, y: 0.75, radius: 0.09 },
+      { id: 'ice_storage', workstationId: 'ice_storage', name: '冰鲜储藏柜', prompt: '检查冰鲜储藏柜', x: 0.77, y: 0.75, radius: 0.09 }
+    ]
+  },
+  windmill_mill_interior: {
+    id: 'windmill_mill_interior',
+    name: '风车磨坊内部',
+    type: 'interior',
+    buildingId: 'windmill_mill',
+    exteriorSceneId: 'windmill_hill',
+    bgKey: 'bg_windmill_mill_interior',
+    surfaceDefault: 'wood',
+    minimapColor: '#a68a60',
+    spawnDefault: { x: 0.50, y: 0.86 },
+    walkablePoly: [
+      { x: 0.10, y: 0.95 }, { x: 0.10, y: 0.45 }, { x: 0.18, y: 0.40 },
+      { x: 0.82, y: 0.40 }, { x: 0.90, y: 0.45 }, { x: 0.90, y: 0.95 }
+    ],
+    dirtPoly: [],
+    obstacles: [
+      [
+        { x: 0.12, y: 0.50 }, { x: 0.34, y: 0.50 },
+        { x: 0.34, y: 0.64 }, { x: 0.12, y: 0.64 }
+      ],
+      [
+        { x: 0.68, y: 0.46 }, { x: 0.88, y: 0.46 },
+        { x: 0.88, y: 0.64 }, { x: 0.68, y: 0.64 }
+      ]
+    ],
+    shadeZones: [],
+    waterZones: [],
+    sunbeams: [],
+    nightLights: [
+      { x: 0.23, y: 0.54, r: 0.05, color: '255,210,135', lantern: true },
+      { x: 0.77, y: 0.54, r: 0.05, color: '255,210,135', lantern: true }
+    ],
+    pois: {
+      grain_hopper: { id: 'grain_hopper', label: '谷物料斗', x: 0.23, y: 0.72, tags: ['store', 'process'] },
+      millstone: { id: 'millstone', label: '石磨', x: 0.50, y: 0.75, tags: ['work', 'process'] },
+      flour_station: { id: 'flour_station', label: '面粉装袋台', x: 0.77, y: 0.75, tags: ['store', 'work'] }
+    },
+    portals: [
+      {
+        id: 'exit_windmill_mill',
+        kind: 'exit',
+        x: 0.50,
+        y: 0.94,
+        targetScene: 'windmill_hill',
+        targetSpawn: { x: 0.72, y: 0.86 },
+        prompt: '离开风车磨坊',
+        radius: 0.075
+      }
+    ],
+    hotspots: [
+      { id: 'grain_hopper', workstationId: 'grain_hopper', name: '谷物料斗', prompt: '检查谷物料斗', x: 0.23, y: 0.72, radius: 0.09 },
+      { id: 'millstone', workstationId: 'millstone', name: '石磨', prompt: '检查石磨', x: 0.50, y: 0.75, radius: 0.09 },
+      { id: 'flour_station', workstationId: 'flour_station', name: '面粉装袋台', prompt: '检查面粉装袋台', x: 0.77, y: 0.75, radius: 0.09 }
+    ]
   }
 };
