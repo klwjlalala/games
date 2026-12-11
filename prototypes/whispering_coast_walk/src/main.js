@@ -107,8 +107,13 @@ function renderWorldMap() {
   const route = findSpaceRoute(OUTDOOR_SPACES, SPACE_CONNECTIONS, currentSpaceId, targetSpaceId);
 
   dom.worldMapOverlay.querySelectorAll('.world-map-node').forEach(node => {
+    const space = OUTDOOR_SPACES.find(item => item.id === node.dataset.spaceId);
     const isCurrent = node.dataset.spaceId === currentSpaceId;
     const isSelected = node.dataset.spaceId === targetSpaceId;
+    if (space) {
+      node.style.left = `${space.mapPosition.x * 100}%`;
+      node.style.top = `${space.mapPosition.y * 100}%`;
+    }
     node.classList.toggle('current', isCurrent);
     node.classList.toggle('selected', isSelected);
     node.setAttribute('aria-pressed', String(isSelected));
