@@ -1,4 +1,5 @@
 import { TIME_MODES } from '../config/scenes.js';
+import { getBuildingForPortal, getWorkstationForHotspot, isBuildingOpen } from '../world/queries/buildings.js';
 import { advanceStridePhase } from '../engine/animator.js';
 import { audio } from '../engine/audio.js';
 import { getCameraDrawRect, getDepthScale, isWalkablePoint, pointInPolygon } from '../engine/nav.js';
@@ -302,7 +303,15 @@ export function update(dt) {
   for (const portal of sc.portals) {
     const dPort = Math.hypot(c.x - portal.x, c.y - portal.y);
     if (dPort < portal.radius && dPort < minD) {
-      near = { kind: 'portal', x: portal.x, y: portal.y - 0.07, prompt: portal.prompt, ref: portal };
+      const building = getBuildingForPortal(sc.id, portal);
+      const isOpen = !building || isBuildingOpen(building, TIME_MODES[state.timeIndex].id);
+      near = {
+        kind: 'portal',
+        x: portal.x,
+        y: portal.y - 0.07,
+        prompt: isOpen ? portal.prompt : `${building.name}已打烊`,
+        ref: portal
+      };
       minD = dPort;
     }
   }
@@ -322,7 +331,18 @@ export function update(dt) {
   }
   for (const hs of sc.hotspots) {
     const d = Math.hypot(c.x - hs.x, c.y - hs.y);
-    if (d < hs.radius && d < minD) { near = { kind: 'lore', x: hs.x, y: hs.y - 0.12, prompt: hs.prompt, ref: hs }; minD = d; }
+    if (d < hs.radius && d < minD) {
+      const workstation = getWorkstationForHotspot(sc.id, hs);
+      const isOpen = !workstation || isBuildingOpen(workstation.building, TIME_MODES[state.timeIndex].id);
+      near = {
+        kind: 'lore',
+        x: hs.x,
+        y: hs.y - 0.12,
+        prompt: workstation && !isOpen ? `${workstation.workstation.name}已停止使用` : hs.prompt,
+        ref: hs
+      };
+      minD = d;
+    }
   }
   c.nearInteract = near;
   dom.btnInteract.classList.toggle('glow', Boolean(near));
