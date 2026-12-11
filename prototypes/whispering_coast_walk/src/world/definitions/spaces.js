@@ -10,7 +10,7 @@ export const OUTDOOR_SPACES = [
     legacySceneId: 'coast',
     backgroundKey: 'bg',
     surface: 'grass',
-    mapPosition: { x: 0.38, y: 0.76 },
+    mapPosition: { x: 0.18, y: 0.77 },
     spawn: { x: 0.49, y: 0.85 },
     poiIds: ['lina_meadow', 'west_flowers', 'road_cross', 'east_arch', 'town_trail'],
     portalIds: ['to_town', 'to_old_pier']
@@ -23,7 +23,7 @@ export const OUTDOOR_SPACES = [
     legacySceneId: 'town',
     backgroundKey: 'bg_town',
     surface: 'stone',
-    mapPosition: { x: 0.54, y: 0.56 },
+    mapPosition: { x: 0.50, y: 0.58 },
     spawn: { x: 0.22, y: 0.88 },
     poiIds: ['market_stall', 'rain_shelter', 'plaza_center', 'well_side', 'windmill_steps'],
     portalIds: ['to_coast', 'to_inn_street', 'to_old_pier', 'to_windmill_hill']
@@ -36,7 +36,7 @@ export const OUTDOOR_SPACES = [
     legacySceneId: null,
     backgroundKey: 'bg_inn_street',
     surface: 'stone',
-    mapPosition: { x: 0.32, y: 0.39 },
+    mapPosition: { x: 0.31, y: 0.23 },
     spawn: { x: 0.5, y: 0.91 },
     poiIds: [
       'inn_front', 'tavern_common', 'blacksmith_front',
@@ -52,7 +52,7 @@ export const OUTDOOR_SPACES = [
     legacySceneId: null,
     backgroundKey: 'bg_old_pier',
     surface: 'wood',
-    mapPosition: { x: 0.78, y: 0.65 },
+    mapPosition: { x: 0.81, y: 0.63 },
     spawn: { x: 0.5, y: 0.91 },
     poiIds: [
       'pier_gate', 'fish_market', 'fishing_spot_west',
@@ -68,7 +68,7 @@ export const OUTDOOR_SPACES = [
     legacySceneId: null,
     backgroundKey: 'bg_windmill_hill',
     surface: 'grass',
-    mapPosition: { x: 0.57, y: 0.23 },
+    mapPosition: { x: 0.59, y: 0.15 },
     spawn: { x: 0.5, y: 0.91 },
     poiIds: [
       'windmill_yard', 'mill_workbench', 'wheat_field',
