@@ -105,6 +105,9 @@ export function loadGame() {
     if (saved.version === 1) {
       state.inventory.items = [];
       addItem(state.inventory, 'windflower_potion', whole(saved.char.potions, 0, 99, 0));
+      const legacyFlowers = (Array.isArray(saved.flowers) ? saved.flowers : [])
+        .filter(item => item?.collected).length;
+      if (saved.journal?.favorStatus !== 'helped') addItem(state.inventory, 'windflower', legacyFlowers);
     } else {
       restoreInventory(state.inventory, saved.inventory || []);
     }
