@@ -213,7 +213,7 @@ export function updateQuestUI() {
 export function resetQuestAndEntities() {
   state.resourceNodes = RESOURCE_SPAWNS.map(spawn => createResourceNode(spawn.resourceId, spawn));
   state.slimes = SLIME_SPAWNS.map(s => ({
-    ...s, hp: 60, maxHp: 60, alive: true,
+    ...s, entityType: 'creature', speciesId: 'slime', sceneId: 'coast', hp: 60, maxHp: 60, alive: true,
     vx: 0, vy: 0, hopTimer: Math.random() * 1.4, hopPhase: 0,
     hitFlash: 0, aiState: 'patrol', aiTimer: 0, aggro: false, lungeDirX: 0, lungeDirY: 0
   }));

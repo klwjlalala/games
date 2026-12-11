@@ -6,6 +6,7 @@ import { RESOURCE_DEFS } from '../src/world/definitions/resources.js';
 import { RESOURCE_SPAWNS } from '../src/world/definitions/resource-spawns.js';
 import { addItem, createInventory, getItemCount, transferItems } from '../src/world/entities/inventory.js';
 import { createResourceNode, harvestResourceNode, updateResourceNodes } from '../src/world/entities/resource-nodes.js';
+import { createWorldEntityStore } from '../src/world/entities/world-entity-store.js';
 import { INTERIOR_SCENES } from '../src/world/definitions/interior-scenes.js';
 import { OUTDOOR_SPACES } from '../src/world/definitions/spaces.js';
 import { SPACE_CONNECTIONS } from '../src/world/definitions/connections.js';
@@ -279,6 +280,18 @@ const ironInventory = createInventory('validation:iron', 2);
 harvestResourceNode(ironNode, ironInventory);
 updateResourceNodes([ironNode], 24 * 60 * 60);
 if (!ironNode.collected) errors.push('Finite iron supply unexpectedly regenerated.');
+
+const entityStore = createWorldEntityStore();
+const validationSlime = { id: 'validation:slime', entityType: 'creature', speciesId: 'slime', sceneId: 'coast' };
+entityStore.replace(() => false, [fishNode, validationSlime]);
+if (entityStore.list(entity => entity.entityType === 'resource-node').length !== 1
+  || entityStore.list(entity => entity.entityType === 'creature' && entity.speciesId === 'slime').length !== 1) {
+  errors.push('World entity store did not expose typed resource and creature views.');
+}
+entityStore.replace(entity => entity.entityType === 'resource-node', [{ ...fishNode, id: 'validation:fish-replacement' }]);
+if (entityStore.get(validationSlime.id) !== validationSlime || entityStore.list().length !== 2) {
+  errors.push('Replacing one world entity type removed an unrelated entity.');
+}
 
 for (const [itemId, item] of Object.entries(ITEMS)) {
   if (item.id !== itemId) errors.push(`Item id does not match its registry key: ${itemId}`);

@@ -7,7 +7,7 @@ export function createResourceNode(resourceId, spawn) {
   if (!spawn || !spawn.id || !spawn.sceneId || !Number.isFinite(spawn.x) || !Number.isFinite(spawn.y)) {
     throw new Error('Resource node requires a stable id, scene and position: ' + resourceId);
   }
-  return { ...spawn, resourceId, prompt: spawn.prompt || definition.actionLabel, collected: false, regrowRemaining: null, phase: Number.isFinite(spawn.phase) ? spawn.phase : Math.random() * Math.PI * 2 };
+  return { ...spawn, entityType: 'resource-node', resourceId, prompt: spawn.prompt || definition.actionLabel, collected: false, regrowRemaining: null, phase: Number.isFinite(spawn.phase) ? spawn.phase : Math.random() * Math.PI * 2 };
 }
 
 export function harvestResourceNode(node, inventory) {

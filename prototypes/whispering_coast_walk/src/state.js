@@ -3,6 +3,7 @@ import { RESIDENT_DEFS } from './config/residents.js';
 import { GRID_COLS, GRID_ROWS, SCENES, TIME_MODES } from './config/scenes.js';
 import { BUILDINGS } from './world/definitions/buildings.js';
 import { addItem, createInventoryRegistry } from './world/entities/inventory.js';
+import { createWorldEntityStore } from './world/entities/world-entity-store.js';
 
 export const dom = {};
 
@@ -52,6 +53,7 @@ const linaAnimSet = makeCharAnimSet();
 const hornAnimSet = makeCharAnimSet();
 
 const inventories = createInventoryRegistry({ residentIds: RESIDENT_DEFS.map(resident => resident.id), buildingIds: Object.keys(BUILDINGS) });
+const worldEntityStore = createWorldEntityStore();
 const playerInventory = inventories.player;
 addItem(playerInventory, 'windflower_potion', 1);
 
@@ -136,8 +138,22 @@ export const state = {
     slimesDefeated: 0,
     notes: []
   },
-  resourceNodes: [],
-  slimes: [],
+  worldEntityStore,
+  get worldEntities() {
+    return worldEntityStore.list();
+  },
+  get resourceNodes() {
+    return worldEntityStore.list(entity => entity.entityType === 'resource-node');
+  },
+  set resourceNodes(nodes) {
+    worldEntityStore.replace(entity => entity.entityType === 'resource-node', nodes);
+  },
+  get slimes() {
+    return worldEntityStore.list(entity => entity.entityType === 'creature' && entity.speciesId === 'slime');
+  },
+  set slimes(nodes) {
+    worldEntityStore.replace(entity => entity.entityType === 'creature' && entity.speciesId === 'slime', nodes);
+  },
   expOrbs: [],
   floatingTexts: [],
 
