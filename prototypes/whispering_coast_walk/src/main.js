@@ -17,6 +17,7 @@ import {
   updateExpUI,
   updateQuestUI,
   updateTimeHeaderUI,
+  updateQuickWarpUI,
   usePotion
 } from './game/dialogue.js';
 import {
@@ -100,7 +101,8 @@ function commandMoveTo(clientX, clientY, withRipple) {
 }
 
 function renderWorldMap() {
-  const currentSpaceId = state.currentSceneId;
+  const currentScene = SCENES[state.currentSceneId];
+  const currentSpaceId = currentScene.exteriorSceneId || state.currentSceneId;
   const targetSpaceId = state.worldMapSelectedSpaceId || currentSpaceId;
   const targetSpace = OUTDOOR_SPACES.find(space => space.id === targetSpaceId);
   const currentSpace = OUTDOOR_SPACES.find(space => space.id === currentSpaceId);
@@ -137,7 +139,8 @@ function renderWorldMap() {
   }
 
   if (route.length === 0) {
-    dom.worldMapStatus.textContent = `当前位置：${currentSpace.name}。请选择其他区域查看步行路线。`;
+    const interiorNote = currentScene.type === 'interior' ? `你当前位于${currentScene.name}内部；室外所属区域为${currentSpace.name}。` : `当前位置：${currentSpace.name}。`;
+    dom.worldMapStatus.textContent = `${interiorNote}请选择其他区域查看步行路线。`;
     return;
   }
 
@@ -146,7 +149,8 @@ function renderWorldMap() {
   )];
   const firstStep = route[0];
   const exitPortal = SCENES[currentSpaceId].portals.find(portal => portal.id === firstStep.exitPortalId);
-  dom.worldMapStatus.textContent = `目标：${targetSpace.name}。路线：${routeNames.join(' → ')}。下一步：${exitPortal?.prompt || '沿道路前往相邻区域'}。`;
+  const interiorNote = currentScene.type === 'interior' ? `你当前位于${currentScene.name}内部。 ` : '';
+  dom.worldMapStatus.textContent = `${interiorNote}目标：${targetSpace.name}。路线：${routeNames.join(' → ')}。下一步：${exitPortal?.prompt || '沿道路前往相邻区域'}。`;
 }
 
 function setWorldMapOpen(open) {
@@ -159,7 +163,7 @@ function setWorldMapOpen(open) {
 
   if (open) {
     if (state.dialogue.open) closeDialogue();
-    state.worldMapSelectedSpaceId = state.currentSceneId;
+    state.worldMapSelectedSpaceId = SCENES[state.currentSceneId].exteriorSceneId || state.currentSceneId;
     renderWorldMap();
   } else {
     dom.btnWorldMap.focus();
@@ -275,6 +279,12 @@ function bindEvents() {
   dom.btnQuickWarp.addEventListener('click', () => {
     audio.unlock();
     if (state.dialogue.open) closeDialogue();
+    const scene = curScene();
+    if (scene.type === 'interior') {
+      const exit = scene.portals.find(portal => portal.kind === 'exit');
+      if (exit) startSceneTransition(exit.targetScene, exit.targetSpawn);
+      return;
+    }
     startSceneTransition(state.currentSceneId === 'coast' ? 'town' : 'coast');
   });
   dom.btnWorldMap.addEventListener('click', () => setWorldMapOpen(!state.worldMapOpen));
@@ -352,7 +362,7 @@ function init() {
   dom.btnWeather.textContent = state.weather === 'rain' ? '🌧️ 海岸骤雨' : '🌤️ 晴朗';
   dom.btnWeather.classList.toggle('active', state.weather === 'rain');
   audio.setRainVolume(state.weather === 'rain');
-  dom.btnQuickWarp.textContent = state.currentSceneId === 'coast' ? '🗺️ 前往风车广场' : '🗺️ 返回风吟海岸';
+  updateQuickWarpUI();
   if (restored) showToast('已恢复上次冒险进度', 1800);
   updateQuestUI();
   refreshPortraitsUI();
