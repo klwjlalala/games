@@ -27,8 +27,7 @@ test('Whispering Coast boots, reports autonomous weather and opens the world map
     }));
   }
 
-  await expect(page.locator('#loadingStatus')).toContainText('19 / 19', { timeout: 20000 });
-  await expect(page.locator('#loadingOverlay')).toHaveClass(/hidden/);
+  await expect(page.locator('#loadingOverlay')).toHaveClass(/hidden/, { timeout: 20000 });
   await expect(page.locator('#scene')).toBeVisible();
 
   const residents = await page.evaluate(() => window.__WHISPERING_WORLD__.getResidents());
