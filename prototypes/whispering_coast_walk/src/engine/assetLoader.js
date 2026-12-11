@@ -356,6 +356,111 @@ function makeInnInteriorBackground() {
   });
 }
 
+function makeBlacksmithInteriorBackground() {
+  return makeCanvas(1280, 720, (g, w, h) => {
+    const wall = g.createLinearGradient(0, 0, 0, 390);
+    wall.addColorStop(0, '#303943');
+    wall.addColorStop(0.62, '#59616a');
+    wall.addColorStop(1, '#3b4148');
+    g.fillStyle = wall;
+    g.fillRect(0, 0, w, h);
+
+    g.fillStyle = '#756451';
+    g.beginPath();
+    g.moveTo(70, 270); g.lineTo(1210, 270); g.lineTo(1280, 720); g.lineTo(0, 720);
+    g.closePath(); g.fill();
+    const floor = g.createLinearGradient(0, 300, 0, 720);
+    floor.addColorStop(0, '#6c6256');
+    floor.addColorStop(1, '#393a3a');
+    g.fillStyle = floor;
+    g.fillRect(0, 300, w, h - 300);
+
+    g.strokeStyle = 'rgba(25,29,32,0.42)';
+    g.lineWidth = 3;
+    for (let y = 330; y < 720; y += 48) {
+      const spread = (y - 300) * 0.42;
+      g.beginPath(); g.moveTo(640 - spread, y); g.lineTo(640 + spread, y); g.stroke();
+    }
+    for (let x = 110; x <= 1170; x += 120) {
+      g.beginPath(); g.moveTo(640 + (x - 640) * 0.12, 300); g.lineTo(x, 720); g.stroke();
+    }
+
+    g.fillStyle = '#252c32';
+    g.fillRect(0, 0, w, 24);
+    g.fillRect(65, 70, 1150, 18);
+    g.fillRect(65, 70, 18, 220);
+    g.fillRect(1197, 70, 18, 220);
+
+    g.fillStyle = '#343a40';
+    g.fillRect(125, 105, 240, 150);
+    g.fillStyle = '#8a8173';
+    g.fillRect(145, 122, 200, 116);
+    g.fillStyle = '#d5c4a4';
+    g.font = 'bold 30px serif';
+    g.textAlign = 'center';
+    g.fillText('铁匠铺', 245, 170);
+    g.font = '15px sans-serif';
+    g.fillStyle = '#4c4841';
+    g.fillText('FORGE & REPAIR', 245, 203);
+
+    // Stone forge and firebox.
+    g.fillStyle = '#393d40';
+    g.fillRect(90, 330, 310, 230);
+    g.fillStyle = '#74716a';
+    g.fillRect(112, 352, 266, 190);
+    g.fillStyle = '#282d31';
+    g.beginPath();
+    g.moveTo(150, 520); g.lineTo(150, 420); g.quadraticCurveTo(245, 325, 340, 420); g.lineTo(340, 520); g.closePath(); g.fill();
+    const fire = g.createRadialGradient(245, 465, 8, 245, 465, 110);
+    fire.addColorStop(0, '#fff0a6');
+    fire.addColorStop(0.28, '#ff9b3d');
+    fire.addColorStop(0.7, '#b83e22');
+    fire.addColorStop(1, 'rgba(80,28,20,0)');
+    g.fillStyle = fire;
+    g.beginPath(); g.arc(245, 465, 110, 0, Math.PI * 2); g.fill();
+    g.fillStyle = '#292b2d';
+    g.fillRect(130, 526, 230, 26);
+
+    // Anvil on a heavy stump.
+    g.fillStyle = '#503b2c';
+    g.fillRect(535, 505, 175, 145);
+    g.fillStyle = '#8a8175';
+    g.beginPath();
+    g.moveTo(535, 470); g.lineTo(575, 445); g.lineTo(665, 445); g.lineTo(710, 470);
+    g.lineTo(670, 490); g.lineTo(585, 490); g.closePath(); g.fill();
+    g.fillStyle = '#a9a49a';
+    g.fillRect(580, 458, 100, 28);
+    g.fillStyle = '#777b7b';
+    g.beginPath();
+    g.moveTo(615, 486); g.lineTo(650, 486); g.lineTo(666, 520); g.lineTo(598, 520); g.closePath(); g.fill();
+
+    // Tool bench and hanging tools.
+    g.fillStyle = '#4a3326';
+    g.fillRect(850, 390, 320, 150);
+    g.fillStyle = '#9a704b';
+    g.fillRect(830, 370, 360, 32);
+    g.fillStyle = '#c49a68';
+    g.fillRect(850, 404, 320, 14);
+    g.fillStyle = '#3c2c22';
+    g.fillRect(870, 540, 24, 110);
+    g.fillRect(1125, 540, 24, 110);
+    g.strokeStyle = '#b7b0a2';
+    g.lineWidth = 10;
+    for (const [x, y] of [[900, 245], [985, 255], [1070, 240]]) {
+      g.beginPath(); g.moveTo(x, y); g.lineTo(x + 22, y + 76); g.stroke();
+      g.fillStyle = '#c2b9a6';
+      g.fillRect(x - 12, y - 12, 52, 14);
+    }
+    g.fillStyle = 'rgba(255,170,92,0.18)';
+    g.beginPath(); g.ellipse(245, 520, 210, 85, 0, 0, Math.PI * 2); g.fill();
+    g.fillStyle = '#d9c6a3';
+    g.font = 'bold 18px serif';
+    g.fillText('锻炉', 245, 590);
+    g.fillText('铁砧', 620, 690);
+    g.fillText('维修工作台', 1010, 585);
+  });
+}
+
 function makeSimpleFallbackSprite(w, h, fill, shape = 'capsule') {
   const c = makeCanvas(w, h, (g) => {
     g.fillStyle = fill;
@@ -391,6 +496,7 @@ export function initProceduralFallbacks() {
   state.assets.bg_old_pier = makeGreyboxBackground('old_pier');
   state.assets.bg_windmill_hill = makeGreyboxBackground('windmill_hill');
   state.assets.bg_inn_interior = makeInnInteriorBackground();
+  state.assets.bg_blacksmith_interior = makeBlacksmithInteriorBackground();
   state.assets.fg_fence = null;
   state.assets.fg_signpost = null;
   state.assets.fg_bush = null;
