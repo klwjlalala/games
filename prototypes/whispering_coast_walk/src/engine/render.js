@@ -467,7 +467,7 @@ export function renderMinimap() {
     mctx.fillStyle = '#d4b47c'; mctx.fill();
   }
   for (const portal of sc.portals) {
-    mctx.strokeStyle = '#fde047'; mctx.lineWidth = 2; mctx.beginPath(); mctx.arc(portal.x * w, mapY(portal.y), 4.5, 0, Math.PI * 2); mctx.stroke();
+    mctx.strokeStyle = portal.kind === 'door' || portal.kind === 'exit' ? '#fbbf24' : '#fde047'; mctx.lineWidth = 2; mctx.beginPath(); mctx.arc(portal.x * w, mapY(portal.y), 4.5, 0, Math.PI * 2); mctx.stroke();
   }
   for (const res of getResidentsInScene(sc.id)) {
     mctx.fillStyle = '#4ade80'; mctx.beginPath(); mctx.arc(res.x * w, mapY(res.y), 4, 0, Math.PI * 2); mctx.fill();
