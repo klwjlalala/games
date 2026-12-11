@@ -95,28 +95,88 @@ export function updateHpUI() {
   dom.potionCount.textContent = c.potions;
 }
 
+export function updateExpUI() {
+  const c = state.char;
+  dom.hudLevel.textContent = 'Lv. ' + c.level;
+  dom.hudExpFill.style.width = Math.min(100, (c.exp / c.maxExp) * 100) + '%';
+  dom.hudExpFill.title = c.exp + ' / ' + c.maxExp + ' EXP';
+}
+
+export function gainExperience(amount) {
+  if (!Number.isFinite(amount) || amount <= 0) return 0;
+  const c = state.char;
+  if (c.level >= 99) {
+    c.exp = c.maxExp;
+    updateExpUI();
+    return 0;
+  }
+
+  c.exp += amount;
+  let levelsGained = 0;
+  while (c.exp >= c.maxExp && c.level < 99) {
+    c.exp -= c.maxExp;
+    c.level += 1;
+    c.maxExp = Math.ceil(c.maxExp * 1.15);
+    c.maxHp += 5;
+    c.hp = Math.min(c.maxHp, c.hp + 25);
+    c.hpTrail = Math.max(c.hpTrail, c.hp);
+    c.stamina = 100;
+    levelsGained += 1;
+  }
+
+  if (c.level >= 99) c.exp = Math.min(c.exp, c.maxExp);
+  if (levelsGained > 0) {
+    c.levelUpTimer = 2.2;
+    state.floatingTexts.push({
+      x: c.x,
+      y: c.y - 0.18,
+      text: '升级！Lv.' + c.level,
+      color: '#fde68a',
+      size: 18,
+      age: 0,
+      maxAge: 1.8
+    });
+    audio.playChime([659.25, 783.99, 987.77, 1318.5]);
+    showToast('等级提升！ASTRA 达到 Lv.' + c.level, 2200);
+  }
+
+  updateHpUI();
+  updateExpUI();
+  return levelsGained;
+}
+
 export function updateQuestUI() {
   const j = state.journal;
   dom.questTitle.textContent = '旅人手记 · 海湾听闻';
-  const rows = [];
+  dom.questList.replaceChildren();
+
+  const addRow = (label, count, done = false) => {
+    const row = document.createElement('div');
+    row.className = done ? 'quest-item done' : 'quest-item';
+    const labelNode = document.createElement('span');
+    labelNode.textContent = '• ' + label;
+    const countNode = document.createElement('span');
+    countNode.className = 'quest-count';
+    countNode.textContent = count;
+    row.append(labelNode, countNode);
+    dom.questList.appendChild(row);
+  };
 
   if (!j.metLina && !j.metHorn) {
-    rows.push(`<div class="quest-item"><span>• 海雾搁浅苏醒，自由漫步或找居民聊聊</span><span class="quest-count">✦</span></div>`);
+    addRow('海雾搁浅苏醒，自由漫步或找居民聊聊', '✦');
   }
 
   for (const res of state.residents) {
     const scName = SCENES[res.sceneId]?.name || res.sceneId;
-    rows.push(`<div class="quest-item"><span>• ${res.shortName}在${scName}（${res.activity}）</span><span class="quest-count">◇</span></div>`);
+    addRow(res.shortName + '在' + scName + '（' + res.activity + '）', '◇');
   }
 
   if (j.favorStatus === 'offered' || j.flowersCollected > 0 || j.slimesDefeated > 0) {
     const fCount = state.flowers.filter(f => f.collected).length;
     const sCount = state.slimes.filter(s => !s.alive).length;
-    rows.push(`<div class="quest-item ${fCount >= 3 ? 'done' : ''}"><span>• 海岸风铃草</span><span class="quest-count">${fCount}/3</span></div>`);
-    rows.push(`<div class="quest-item ${sCount >= 3 ? 'done' : ''}"><span>• 调皮史莱姆</span><span class="quest-count">${sCount}/3</span></div>`);
+    addRow('海岸风铃草', fCount + '/3', fCount >= 3);
+    addRow('调皮史莱姆', sCount + '/3', sCount >= 3);
   }
-
-  dom.questList.innerHTML = rows.join('');
 }
 
 export function resetQuestAndEntities() {
@@ -138,7 +198,7 @@ export function renderDialogueLine() {
   dom.portraitRight.className = 'portrait-slot' + (line.showRight ? ' visible ' + (line.side === 'right' ? 'active' : 'dimmed') : '');
   dom.dialogueBody.textContent = line.text.slice(0, d.shownChars);
   const isLast = d.index === d.script.length - 1, finished = d.shownChars >= line.text.length;
-  dom.dialogueChoices.innerHTML = '';
+  dom.dialogueChoices.replaceChildren();
 
   if (isLast && finished && d.choices.length > 0 && !d.isThinking) {
     dom.dialogueHint.textContent = d.residentId ? '可选择回复或下方自由输入' : '请选择';
@@ -205,8 +265,7 @@ function exchangeFlowersWithLina(res) {
   state.journal.favorStatus = 'helped';
   const c = state.char;
   c.potions += gained;
-  c.exp = Math.min(c.maxExp, c.exp + 25);
-  dom.hudExpFill.style.width = `${Math.min(100, (c.exp / c.maxExp) * 100)}%`;
+  gainExperience(25);
   updateHpUI();
   updateQuestUI();
   recordResidentMemory(res, `ASTRA 帮忙采来了 ${gained} 株风铃草，送了ta几瓶药水。`);

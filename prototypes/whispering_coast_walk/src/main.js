@@ -11,6 +11,7 @@ import {
   resetQuestAndEntities,
   startSceneTransition,
   updateHpUI,
+  updateExpUI,
   updateQuestUI,
   updateTimeHeaderUI,
   usePotion
@@ -23,6 +24,7 @@ import {
   registerResidentBrain
 } from './game/residents.js';
 import { initLivingEnvironment, update } from './game/update.js';
+import { loadGame, saveGame } from './game/save.js';
 import { curScene, dom, initDom, showToast, state } from './state.js';
 
 function setTouchControls(enabled) {
@@ -48,45 +50,50 @@ function commandMoveTo(clientX, clientY, withRipple) {
   audio.unlock();
   if (state.dialogue.open || state.iris.active) return;
   const { nx, ny } = screenToScene(clientX, clientY), sc = curScene();
+  state.char.path = [];
+  state.char.hasTarget = false;
   state.char.pendingInteract = null;
+
+  const assignPath = (path, pendingInteract = null) => {
+    if (path.length === 0) {
+      if (withRipple) showToast('这个位置暂时无法到达', 1500);
+      return false;
+    }
+    state.char.path = path;
+    state.char.targetX = path[path.length - 1].x;
+    state.char.targetY = path[path.length - 1].y;
+    state.char.hasTarget = true;
+    state.char.pendingInteract = pendingInteract;
+    if (withRipple && !pendingInteract) {
+      state.ripples.push({ x: state.char.targetX, y: state.char.targetY, age: 0, maxAge: 0.65 });
+    }
+    return true;
+  };
 
   if (withRipple) {
     for (const portal of sc.portals) {
       if (Math.hypot(nx - portal.x, ny - portal.y) < 0.055) {
-        state.char.pendingInteract = { kind: 'portal', ref: portal };
-        state.char.path = findPathAStar(state.char.x, state.char.y, portal.x, portal.y);
-        state.char.hasTarget = true;
+        assignPath(findPathAStar(state.char.x, state.char.y, portal.x, portal.y), { kind: 'portal', ref: portal });
         return;
       }
     }
     for (const res of getResidentsInScene(sc.id)) {
       if (Math.hypot(nx - res.x, ny - (res.y - 0.06)) < 0.065) {
-        state.char.pendingInteract = { kind: 'npc', ref: res };
-        state.char.path = findPathAStar(state.char.x, state.char.y, res.x + 0.04, res.y + 0.03);
-        state.char.hasTarget = true;
+        assignPath(findPathAStar(state.char.x, state.char.y, res.x + 0.04, res.y + 0.03), { kind: 'npc', ref: res });
         return;
       }
     }
     if (sc.id === 'coast') {
       for (const fl of state.flowers) {
         if (!fl.collected && Math.hypot(nx - fl.x, ny - (fl.y - 0.03)) < 0.05) {
-          state.char.pendingInteract = { kind: 'flower', ref: fl };
-          state.char.path = findPathAStar(state.char.x, state.char.y, fl.x, fl.y);
-          state.char.hasTarget = true;
+          assignPath(findPathAStar(state.char.x, state.char.y, fl.x, fl.y), { kind: 'flower', ref: fl });
           return;
         }
       }
     }
   }
 
-  const path = findPathAStar(state.char.x, state.char.y, nx, ny);
-  if (path.length > 0) {
-    state.char.path = path;
-    state.char.targetX = path[path.length - 1].x;
-    state.char.targetY = path[path.length - 1].y;
-    state.char.hasTarget = true;
-    if (withRipple) state.ripples.push({ x: state.char.targetX, y: state.char.targetY, age: 0, maxAge: 0.65 });
-  }
+  assignPath(findPathAStar(state.char.x, state.char.y, nx, ny));
 }
 
 function toggleMusic() {
@@ -205,6 +212,13 @@ function bindEvents() {
     state.showDebug = !state.showDebug;
     dom.btnDebug.classList.toggle('active', state.showDebug);
   });
+  dom.btnSave.addEventListener('click', () => {
+    showToast(saveGame() ? '冒险进度已保存' : '保存失败：浏览器存储不可用', 1800);
+  });
+  window.addEventListener('pagehide', saveGame);
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') saveGame();
+  });
 
   dom.btnPotion.addEventListener('click', usePotion);
   dom.btnJump.addEventListener('click', triggerJump);
@@ -216,6 +230,7 @@ function bindEvents() {
 }
 
 let journalRefreshAccum = 0;
+let autoSaveAccum = 0;
 
 function loop(ts) {
   if (!state.lastTime) state.lastTime = ts;
@@ -227,6 +242,11 @@ function loop(ts) {
     journalRefreshAccum = 0;
     updateQuestUI();
   }
+  autoSaveAccum += dt;
+  if (autoSaveAccum >= 10) {
+    autoSaveAccum = 0;
+    saveGame();
+  }
   render();
   requestAnimationFrame(loop);
 }
@@ -234,13 +254,19 @@ function loop(ts) {
 function init() {
   initDom();
   initProceduralFallbacks();
-  buildNavGrid();
   initResidents();
   resetQuestAndEntities();
+  const restored = loadGame();
+  buildNavGrid();
   initLivingEnvironment();
   updateSceneRect();
   updateHpUI();
+  updateExpUI();
   updateTimeHeaderUI();
+  dom.btnWeather.textContent = state.weather === 'rain' ? '🌧️ 海岸骤雨' : '🌤️ 晴朗';
+  dom.btnWeather.classList.toggle('active', state.weather === 'rain');
+  dom.btnQuickWarp.textContent = state.currentSceneId === 'coast' ? '🗺️ 前往风车广场' : '🗺️ 返回风吟海岸';
+  if (restored) showToast('已恢复上次冒险进度', 1800);
   updateQuestUI();
   refreshPortraitsUI();
   bindEvents();
@@ -261,7 +287,9 @@ function init() {
       memoryCount: r.memory.length
     })),
     registerResidentBrain,
-    commandResident
+    commandResident,
+    saveGame,
+    loadGame
   };
 
   if (('ontouchstart' in window || navigator.maxTouchPoints > 0) && window.innerWidth <= 900) {

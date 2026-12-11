@@ -57,8 +57,7 @@ function findNearestWalkableCell(c0, r0) {
     }
     if (best) return best;
   }
-  const sp = curScene().spawnDefault;
-  return normToCell(sp.x, sp.y);
+  return null;
 }
 
 export function hasLineOfSight(ax, ay, bx, by) {
@@ -71,10 +70,16 @@ export function hasLineOfSight(ax, ay, bx, by) {
 }
 
 export function findPathAStar(startX, startY, goalX, goalY) {
+  if (![startX, startY, goalX, goalY].every(Number.isFinite)) return [];
+  if (!isWalkablePoint(startX, startY)) return [];
+
   const s0 = normToCell(startX, startY), g0 = normToCell(goalX, goalY);
   const sCell = findNearestWalkableCell(s0.c, s0.r);
   const gCell = findNearestWalkableCell(g0.c, g0.r);
+  if (!sCell || !gCell) return [];
+
   const finalGoal = isWalkablePoint(goalX, goalY) ? { x: goalX, y: goalY } : cellToNorm(gCell.c, gCell.r);
+  if (!isWalkablePoint(finalGoal.x, finalGoal.y)) return [];
   if (hasLineOfSight(startX, startY, finalGoal.x, finalGoal.y)) return [finalGoal];
 
   const total = GRID_COLS * GRID_ROWS;
@@ -106,13 +111,14 @@ export function findPathAStar(startX, startY, goalX, goalY) {
       if (dc !== 0 && dr !== 0 && (state.navGrid[cr * GRID_COLS + nc] === 0 || state.navGrid[nr * GRID_COLS + cc] === 0)) continue;
       const tg = gScore[curr] + cost;
       if (tg < gScore[nIdx]) {
-        cameFrom[nIdx] = curr; gScore[nIdx] = tg;
+        cameFrom[nIdx] = curr;
+        gScore[nIdx] = tg;
         fScore[nIdx] = tg + Math.hypot(gCell.c - nc, gCell.r - nr);
         if (!open.includes(nIdx)) open.push(nIdx);
       }
     }
   }
-  if (!found) return [finalGoal];
+  if (!found) return [];
 
   const rawPts = [];
   let curr = goalIdx;
@@ -127,10 +133,14 @@ export function findPathAStar(startX, startY, goalX, goalY) {
   const smoothed = [];
   let anchor = { x: startX, y: startY }, i = 0;
   while (i < rawPts.length) {
-    let furthest = i;
-    for (let j = rawPts.length - 1; j > i; j--) {
-      if (hasLineOfSight(anchor.x, anchor.y, rawPts[j].x, rawPts[j].y)) { furthest = j; break; }
+    let furthest = -1;
+    for (let j = rawPts.length - 1; j >= i; j--) {
+      if (hasLineOfSight(anchor.x, anchor.y, rawPts[j].x, rawPts[j].y)) {
+        furthest = j;
+        break;
+      }
     }
+    if (furthest < 0) return [];
     smoothed.push(rawPts[furthest]);
     anchor = rawPts[furthest];
     i = furthest + 1;

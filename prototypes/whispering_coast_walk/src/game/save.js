@@ -1,0 +1,217 @@
+import { SCENES, TIME_MODES } from '../config/scenes.js';
+import { isWalkablePoint } from '../engine/nav.js';
+import { state } from '../state.js';
+
+const SAVE_KEY = 'whispering-coast-walk.save';
+const SAVE_VERSION = 1;
+
+function bounded(value, min, max, fallback) {
+  return Number.isFinite(value) ? Math.min(max, Math.max(min, value)) : fallback;
+}
+
+function whole(value, min, max, fallback) {
+  return Math.round(bounded(value, min, max, fallback));
+}
+
+export function saveGame() {
+  const c = state.char;
+  const payload = {
+    version: SAVE_VERSION,
+    savedAt: Date.now(),
+    sceneId: state.currentSceneId,
+    timeIndex: state.timeIndex,
+    weather: state.weather,
+    char: {
+      x: c.x,
+      y: c.y,
+      level: c.level,
+      hp: c.hp,
+      maxHp: c.maxHp,
+      exp: c.exp,
+      maxExp: c.maxExp,
+      stamina: c.stamina,
+      potions: c.potions
+    },
+    journal: {
+      metLina: state.journal.metLina,
+      metHorn: state.journal.metHorn,
+      favorStatus: state.journal.favorStatus,
+      flowersCollected: state.journal.flowersCollected,
+      slimesDefeated: state.journal.slimesDefeated,
+      notes: Array.isArray(state.journal.notes) ? state.journal.notes.slice(-50) : []
+    },
+    flowers: state.flowers.map(flower => ({ id: flower.id, collected: flower.collected })),
+    slimes: state.slimes.map(slime => ({
+      id: slime.id,
+      x: slime.x,
+      y: slime.y,
+      hp: slime.hp,
+      alive: slime.alive
+    })),
+    residents: state.residents.map(resident => ({
+      id: resident.id,
+      sceneId: resident.sceneId,
+      x: resident.x,
+      y: resident.y,
+      currentPoiId: resident.currentPoiId,
+      targetSceneId: resident.targetSceneId,
+      targetPoiId: resident.targetPoiId,
+      activity: resident.activity,
+      memory: resident.memory.slice(-20)
+    }))
+  };
+
+  try {
+    window.localStorage.setItem(SAVE_KEY, JSON.stringify(payload));
+    return true;
+  } catch (error) {
+    console.warn('[Save] unable to write local save:', error);
+    return false;
+  }
+}
+
+export function loadGame() {
+  try {
+    const raw = window.localStorage.getItem(SAVE_KEY);
+    if (!raw) return false;
+
+    const saved = JSON.parse(raw);
+    if (!saved || saved.version !== SAVE_VERSION || !SCENES[saved.sceneId] || !saved.char) return false;
+
+    const scene = SCENES[saved.sceneId];
+    const x = Number(saved.char.x);
+    const y = Number(saved.char.y);
+    const position = Number.isFinite(x) && Number.isFinite(y) && isWalkablePoint(x, y, scene)
+      ? { x, y }
+      : scene.spawnDefault;
+
+    state.currentSceneId = scene.id;
+    state.timeIndex = whole(saved.timeIndex, 0, TIME_MODES.length - 1, state.timeIndex);
+    state.weather = saved.weather === 'rain' ? 'rain' : 'clear';
+
+    const c = state.char;
+    c.x = position.x;
+    c.y = position.y;
+    c.level = whole(saved.char.level, 1, 99, c.level);
+    c.maxHp = whole(saved.char.maxHp, 1, 9999, c.maxHp);
+    c.hp = bounded(saved.char.hp, 0, c.maxHp, c.hp);
+    c.maxExp = whole(saved.char.maxExp, 1, 999999, c.maxExp);
+    c.exp = bounded(saved.char.exp, 0, c.maxExp, c.exp);
+    c.stamina = bounded(saved.char.stamina, 0, 100, c.stamina);
+    c.potions = whole(saved.char.potions, 0, 99, c.potions);
+    c.hpTrail = c.hp;
+    c.hpTrailDelay = 0;
+    c.vx = 0;
+    c.vy = 0;
+    c.z = 0;
+    c.vz = 0;
+    c.path = [];
+    c.hasTarget = false;
+    c.pendingInteract = null;
+    c.nearInteract = null;
+    c.targetX = c.x;
+    c.targetY = c.y;
+    c.dashTimer = 0;
+    c.attackTimer = 0;
+    c.actionTimer = 0;
+    c.actionName = null;
+    c.skillCooldown = 0;
+    c.levelUpTimer = 0;
+
+    state.cam.x = c.x;
+    state.cam.y = c.y;
+    state.cam.lookX = 0;
+    state.cam.lookY = 0;
+    state.cam.trauma = 0;
+    state.iris.active = false;
+
+    const journal = saved.journal || {};
+    state.journal = {
+      metLina: Boolean(journal.metLina),
+      metHorn: Boolean(journal.metHorn),
+      favorStatus: ['none', 'offered', 'helped'].includes(journal.favorStatus) ? journal.favorStatus : 'none',
+      flowersCollected: whole(journal.flowersCollected, 0, 999, 0),
+      slimesDefeated: whole(journal.slimesDefeated, 0, 999, 0),
+      notes: Array.isArray(journal.notes)
+        ? journal.notes.filter(note => typeof note === 'string').slice(-50).map(note => note.slice(0, 240))
+        : []
+    };
+
+    const flowerStates = new Map((Array.isArray(saved.flowers) ? saved.flowers : []).map(item => [item.id, item]));
+    for (const flower of state.flowers) {
+      const item = flowerStates.get(flower.id);
+      if (item) flower.collected = item.collected === true;
+    }
+
+    const slimeStates = new Map((Array.isArray(saved.slimes) ? saved.slimes : []).map(item => [item.id, item]));
+    for (const slime of state.slimes) {
+      const item = slimeStates.get(slime.id);
+      if (!item) continue;
+      const sx = Number(item.x);
+      const sy = Number(item.y);
+      if (Number.isFinite(sx) && Number.isFinite(sy) && isWalkablePoint(sx, sy, SCENES.coast)) {
+        slime.x = sx;
+        slime.y = sy;
+      }
+      slime.hp = bounded(item.hp, 0, slime.maxHp, slime.hp);
+      slime.alive = item.alive === true && slime.hp > 0;
+      if (!slime.alive) slime.hp = 0;
+    }
+
+    const residentStates = new Map(
+      (Array.isArray(saved.residents) ? saved.residents : [])
+        .filter(item => item && typeof item.id === 'string')
+        .map(item => [item.id, item])
+    );
+    for (const resident of state.residents) {
+      const item = residentStates.get(resident.id);
+      if (!item) continue;
+
+      const residentScene = SCENES[item.sceneId] || SCENES[resident.sceneId];
+      const fallbackPoi = residentScene.pois?.[item.currentPoiId] || residentScene.spawnDefault;
+      const rx = Number(item.x);
+      const ry = Number(item.y);
+      const residentPosition = Number.isFinite(rx) && Number.isFinite(ry) && isWalkablePoint(rx, ry, residentScene)
+        ? { x: rx, y: ry }
+        : fallbackPoi;
+
+      resident.sceneId = residentScene.id;
+      resident.x = residentPosition.x;
+      resident.y = residentPosition.y;
+      resident.currentPoiId = residentScene.pois?.[item.currentPoiId] ? item.currentPoiId : null;
+      resident.targetSceneId = SCENES[item.targetSceneId] ? item.targetSceneId : resident.sceneId;
+      resident.targetPoiId = SCENES[resident.targetSceneId].pois?.[item.targetPoiId] ? item.targetPoiId : null;
+      resident.activity = typeof item.activity === 'string' ? item.activity.slice(0, 80) : resident.activity;
+      resident.memory = Array.isArray(item.memory)
+        ? item.memory.slice(-20)
+          .filter(entry => entry && typeof entry.text === 'string')
+          .map(entry => ({
+            time: typeof entry.time === 'string' ? entry.time.slice(0, 32) : '',
+            text: entry.text.slice(0, 240)
+          }))
+        : [];
+      resident.path = [];
+      resident.pathFailedTargetKey = null;
+      resident.isMoving = false;
+      resident.crossTravelTimer = 0;
+      resident.speechBubble = null;
+      resident.decisionTimer = 0;
+      resident.decisionToken += 1;
+      resident.decisionInFlight = false;
+      resident.decisionInFlightToken = 0;
+    }
+
+    state.expOrbs = [];
+    state.floatingTexts = [];
+    state.ripples = [];
+    state.particles = [];
+    state.afterimages = [];
+    state.skillWaves = [];
+    state.slashArcs = [];
+    state.landingRings = [];
+    return true;
+  } catch (error) {
+    console.warn('[Save] unable to read local save:', error);
+    return false;
+  }
+}

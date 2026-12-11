@@ -11,6 +11,7 @@ import {
   renderDialogueLine,
   startSceneTransition,
   talkToResident,
+  gainExperience,
   updateHpUI
 } from './dialogue.js';
 import { getResidentsInScene, updateResidents } from './residents.js';
@@ -289,8 +290,7 @@ export function update(dt) {
       orb.vx += (dx / d) * 1.4 * dt; orb.vy += (dy / d) * 1.4 * dt;
       if (d < 0.025) {
         state.expOrbs.splice(i, 1);
-        c.exp = Math.min(c.maxExp, c.exp + 10);
-        dom.hudExpFill.style.width = `${Math.min(100, (c.exp / c.maxExp) * 100)}%`;
+        gainExperience(10);
         continue;
       }
     }

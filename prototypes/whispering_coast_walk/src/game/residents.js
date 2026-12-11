@@ -196,6 +196,11 @@ export function initResidents() {
       facingLeft: false,
       walkBobPhase: Math.random() * Math.PI * 2,
       decisionTimer: 0.5 + Math.random() * 1.2,
+      decisionInterval: 1.5,
+      decisionInFlight: false,
+      decisionInFlightToken: 0,
+      decisionToken: 0,
+      pathFailedTargetKey: null,
       strollCooldown: 10 + Math.random() * 6,
       barkCooldown: 6 + Math.random() * 6,
       crossTravelTimer: 0,
@@ -211,13 +216,20 @@ export function getResidentsInScene(sceneId = state.currentSceneId) {
 
 export function registerResidentBrain(residentId, brainImpl) {
   const res = state.residents.find(r => r.id === residentId);
-  if (!res || !brainImpl) return false;
+  if (!res || !brainImpl || typeof brainImpl !== 'object') return false;
   res.brain = {
     perceive: brainImpl.perceive || RuleScheduleBrain.perceive,
     decide: brainImpl.decide || RuleScheduleBrain.decide,
-    respondToChat: brainImpl.respondToChat || RuleScheduleBrain.respondToChat
+    respondToChat: brainImpl.respondToChat || RuleScheduleBrain.respondToChat,
+    decisionIntervalMs: Number.isFinite(brainImpl.decisionIntervalMs) ? Math.max(1000, brainImpl.decisionIntervalMs) : null,
+    decisionTimeoutMs: Number.isFinite(brainImpl.decisionTimeoutMs) ? Math.max(1000, brainImpl.decisionTimeoutMs) : 20000
   };
+  res.decisionToken += 1;
+  res.decisionInFlight = false;
+  res.decisionInFlightToken = 0;
+  res.decisionInterval = res.brain.decisionIntervalMs ? res.brain.decisionIntervalMs / 1000 : 1.5;
   res.decisionTimer = 0;
+  res.pathFailedTargetKey = null;
   return true;
 }
 
@@ -225,17 +237,68 @@ export function commandResident(residentId, { sceneId, poiId, activity, bark } =
   const res = state.residents.find(r => r.id === residentId);
   if (!res) return false;
   if (sceneId && SCENES[sceneId]) res.targetSceneId = sceneId;
-  if (poiId) res.targetPoiId = poiId;
-  if (activity) res.activity = activity;
-  if (bark) res.speechBubble = { text: bark, timer: 4.2 };
+  const targetScene = SCENES[res.targetSceneId];
+  if (poiId && targetScene.pois?.[poiId]) res.targetPoiId = poiId;
+  if (activity) res.activity = String(activity).slice(0, 80);
+  if (bark) res.speechBubble = { text: String(bark).slice(0, 120), timer: 4.2 };
   res.path = [];
+  res.pathFailedTargetKey = null;
   return true;
 }
 
 export function triggerResidentScheduleCheck() {
   for (const res of state.residents) {
+    res.decisionToken += 1;
     res.decisionTimer = 0;
   }
+}
+
+function requestResidentDecision(res) {
+  const brain = res.brain;
+  const token = ++res.decisionToken;
+  let decision;
+
+  try {
+    decision = brain.decide(res, brain.perceive(res));
+  } catch (error) {
+    res.decisionTimer = res.decisionInterval;
+    console.warn('[ResidentBrain] decision failed for ' + res.id + ':', error);
+    return;
+  }
+
+  if (decision && typeof decision.then === 'function') {
+    const intervalMs = brain.decisionIntervalMs || 30000;
+    const timeoutMs = brain.decisionTimeoutMs || 20000;
+    res.decisionInterval = Math.max(15000, intervalMs) / 1000;
+    res.decisionTimer = res.decisionInterval;
+    res.decisionInFlight = true;
+    res.decisionInFlightToken = token;
+
+    let timeoutId;
+    const timeout = new Promise((_, reject) => {
+      timeoutId = setTimeout(() => reject(new Error('decision timed out after ' + timeoutMs + 'ms')), timeoutMs);
+    });
+
+    Promise.race([Promise.resolve(decision), timeout])
+      .then(value => {
+        if (res.decisionToken === token && res.brain === brain) applyBrainDecision(res, value);
+      })
+      .catch(error => {
+        if (res.decisionToken === token) console.warn('[ResidentBrain] async decision failed for ' + res.id + ':', error);
+      })
+      .finally(() => {
+        clearTimeout(timeoutId);
+        if (res.decisionInFlightToken === token) {
+          res.decisionInFlight = false;
+          if (res.decisionToken !== token) res.decisionTimer = 0;
+        }
+      });
+    return;
+  }
+
+  res.decisionInterval = brain.decisionIntervalMs ? brain.decisionIntervalMs / 1000 : 1.5;
+  res.decisionTimer = res.decisionInterval;
+  applyBrainDecision(res, decision);
 }
 
 let lastEnvSignature = '';
@@ -270,15 +333,8 @@ export function updateResidents(dt) {
 
     // Decision tick
     res.decisionTimer -= dt;
-    if (res.decisionTimer <= 0) {
-      res.decisionTimer = 1.5;
-      const perception = (res.brain.perceive || RuleScheduleBrain.perceive)(res);
-      const decision = res.brain.decide(res, perception);
-      if (decision && typeof decision.then === 'function') {
-        decision.then(d => applyBrainDecision(res, d)).catch(() => {});
-      } else {
-        applyBrainDecision(res, decision);
-      }
+    if (res.decisionTimer <= 0 && !res.decisionInFlight) {
+      requestResidentDecision(res);
     }
 
     // Off-screen cross-scene travel
@@ -293,6 +349,7 @@ export function updateResidents(dt) {
           res.y = destPoi.y;
           res.currentPoiId = res.targetPoiId;
           res.path = [];
+          res.pathFailedTargetKey = null;
           res.crossTravelTimer = 0;
         }
       }
@@ -316,16 +373,24 @@ export function updateResidents(dt) {
             res.y = destPoi.y;
             res.currentPoiId = res.targetPoiId;
             res.path = [];
+            res.pathFailedTargetKey = null;
             res.isMoving = false;
             continue;
           } else if (res.path.length === 0) {
-            res.path = findPathAStar(res.x, res.y, portal.x, portal.y);
+            const pathKey = res.sceneId + '->' + res.targetSceneId;
+            if (res.pathFailedTargetKey !== pathKey) {
+              res.path = findPathAStar(res.x, res.y, portal.x, portal.y);
+              if (res.path.length === 0) res.pathFailedTargetKey = pathKey;
+            }
           }
         }
       } else {
         const targetPoi = curScene().pois?.[res.targetPoiId];
-        if (targetPoi && Math.hypot(targetPoi.x - res.x, targetPoi.y - res.y) > 0.024 && res.path.length === 0) {
+        const pathKey = res.sceneId + ':' + res.targetSceneId + ':' + res.targetPoiId;
+        if (targetPoi && Math.hypot(targetPoi.x - res.x, targetPoi.y - res.y) > 0.024
+          && res.path.length === 0 && res.pathFailedTargetKey !== pathKey) {
           res.path = findPathAStar(res.x, res.y, targetPoi.x, targetPoi.y);
+          if (res.path.length === 0) res.pathFailedTargetKey = pathKey;
         }
       }
 
@@ -337,6 +402,7 @@ export function updateResidents(dt) {
           res.path.shift();
           if (res.path.length === 0 && res.targetSceneId === res.sceneId) {
             res.currentPoiId = res.targetPoiId;
+            res.pathFailedTargetKey = null;
           }
         } else {
           const prevX = res.x, prevY = res.y;
@@ -394,13 +460,25 @@ export function updateResidents(dt) {
 }
 
 function applyBrainDecision(res, decision) {
-  if (!decision) return;
-  const changed = decision.sceneId !== res.targetSceneId || decision.poiId !== res.targetPoiId;
-  if (decision.sceneId && SCENES[decision.sceneId]) res.targetSceneId = decision.sceneId;
-  if (decision.poiId) res.targetPoiId = decision.poiId;
-  if (decision.activity) res.activity = decision.activity;
-  if (changed) res.path = [];
-  if (decision.bark && (!res.speechBubble || res.speechBubble.timer <= 0)) {
-    res.speechBubble = { text: decision.bark, timer: 4.2 };
+  if (!decision || typeof decision !== 'object') return;
+
+  const nextSceneId = SCENES[decision.sceneId] ? decision.sceneId : res.targetSceneId;
+  const nextScene = SCENES[nextSceneId];
+  const nextPoiId = typeof decision.poiId === 'string' && nextScene.pois?.[decision.poiId]
+    ? decision.poiId
+    : (nextSceneId === res.targetSceneId && nextScene.pois?.[res.targetPoiId] ? res.targetPoiId : null);
+  const changed = nextSceneId !== res.targetSceneId || nextPoiId !== res.targetPoiId;
+
+  res.targetSceneId = nextSceneId;
+  res.targetPoiId = nextPoiId;
+  if (typeof decision.activity === 'string') res.activity = decision.activity.trim().slice(0, 80);
+  if (changed) {
+    res.path = [];
+    res.pathFailedTargetKey = null;
+  }
+
+  const bark = typeof decision.bark === 'string' ? decision.bark.trim().slice(0, 120) : '';
+  if (bark && (!res.speechBubble || res.speechBubble.timer <= 0)) {
+    res.speechBubble = { text: bark, timer: 4.2 };
   }
 }
