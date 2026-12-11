@@ -37,7 +37,7 @@ export const GREYBOX_SCENES = {
       { x: 0.48, y: 0.74, r: 0.04, color: '255,220,150' }
     ],
     pois: {
-      inn_front: { id: 'inn_front', label: '海风旅馆门前', x: 0.29, y: 0.77, tags: ['rest', 'trade', 'social'] },
+      inn_front: { id: 'inn_front', label: '海风旅馆门前', x: 0.22, y: 0.67, tags: ['rest', 'trade', 'social'] },
       tavern_common: { id: 'tavern_common', label: '酒馆外摆区', x: 0.47, y: 0.78, tags: ['food', 'social'] },
       blacksmith_front: { id: 'blacksmith_front', label: '铁匠铺门前', x: 0.70, y: 0.78, tags: ['craft', 'repair'] },
       carpenter_workbench: { id: 'carpenter_workbench', label: '木工坊门前', x: 0.82, y: 0.85, tags: ['craft', 'work'] },
@@ -47,6 +47,16 @@ export const GREYBOX_SCENES = {
       {
         id: 'to_town', x: 0.50, y: 0.96, targetScene: 'town',
         targetSpawn: { x: 0.50, y: 0.93 }, prompt: '返回风车广场', radius: 0.075
+      },
+      {
+        id: 'enter_inn',
+        kind: 'door',
+        x: 0.22,
+        y: 0.67,
+        targetScene: 'inn_interior',
+        targetSpawn: { x: 0.50, y: 0.84 },
+        prompt: '进入海风旅馆',
+        radius: 0.075
       },
       {
         id: 'to_windmill_hill', x: 0.92, y: 0.76, targetScene: 'windmill_hill',
