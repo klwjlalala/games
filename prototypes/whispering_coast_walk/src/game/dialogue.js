@@ -4,6 +4,7 @@ import { audio } from '../engine/audio.js';
 import { buildNavGrid, updateSceneRect } from '../engine/nav.js';
 import { curScene, dom, showToast, state } from '../state.js';
 import { addItem, canAddItems, getItemCount, removeItem } from '../world/entities/inventory.js';
+import { createResourceNode, harvestResourceNode } from '../world/entities/resource-nodes.js';
 import { ITEMS } from '../world/definitions/items.js';
 import { recordResidentMemory, RuleScheduleBrain } from './residents.js';
 
@@ -200,7 +201,7 @@ export function updateQuestUI() {
   }
 
   if (j.favorStatus === 'offered' || j.flowersCollected > 0 || j.slimesDefeated > 0) {
-    const fCount = state.flowers.filter(f => f.collected).length;
+    const fCount = j.flowersCollected;
     const sCount = state.slimes.filter(s => !s.alive).length;
     addRow('海岸风铃草', fCount + '/3', fCount >= 3);
     addRow('调皮史莱姆', sCount + '/3', sCount >= 3);
@@ -208,7 +209,7 @@ export function updateQuestUI() {
 }
 
 export function resetQuestAndEntities() {
-  state.flowers = FLOWER_SPAWNS.map(f => ({ ...f, collected: false, phase: Math.random() * Math.PI * 2 }));
+  state.flowers = FLOWER_SPAWNS.map(f => createResourceNode('windflower_patch', f));
   state.slimes = SLIME_SPAWNS.map(s => ({
     ...s, hp: 60, maxHp: 60, alive: true,
     vx: 0, vy: 0, hopTimer: Math.random() * 1.4, hopPhase: 0,
@@ -490,16 +491,16 @@ export function usePotion() {
 
 export function collectFlower(fl) {
   if (fl.collected) return;
-  if (addItem(state.inventory, 'windflower', 1) !== 1) {
+  const gained = harvestResourceNode(fl, state.inventory);
+  if (gained === 0) {
     showToast('背包已满，无法采集风铃草。', 1800);
     return;
   }
-  fl.collected = true;
   state.char.actionName = 'gather';
   state.char.actionDuration = 0.55;
   state.char.actionTimer = 0.55;
-  state.journal.flowersCollected++;
+  state.journal.flowersCollected += gained;
   updateQuestUI();
   audio.playChime();
-  state.floatingTexts.push({ x: fl.x, y: fl.y - 0.06, text: '+1 风铃草', color: '#7dd3fc', size: 15, age: 0, maxAge: 1.3 });
+  state.floatingTexts.push({ x: fl.x, y: fl.y - 0.06, text: `+${gained} 风铃草`, color: '#7dd3fc', size: 15, age: 0, maxAge: 1.3 });
 }
