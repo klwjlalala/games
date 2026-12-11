@@ -49,8 +49,10 @@ export function getAiRuntimeStatus() {
 export async function refreshAiProvider() {
   try {
     const response = await fetch('/api/status', { cache: 'no-store' });
-    const data = await response.json();
-    if (!response.ok) throw new Error(data.error || '本地 AI 服务不可用');
+    const data = await response.json().catch(() => null);
+    if (!response.ok || !data) {
+      throw new Error(data?.error || '本地 AI 服务未启动，请通过 npm run start 启动小镇服务器。');
+    }
     runtime.checked = true;
     runtime.configured = data.configured === true;
     runtime.model = typeof data.model === 'string' ? data.model : '';
