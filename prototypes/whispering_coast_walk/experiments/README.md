@@ -18,6 +18,28 @@ npm run start
 
 也可以只用静态服务器查看 A、B、部分 C、D、E 实验；但真实模型实验必须使用本目录的 server.mjs。
 
+## 启动正式小镇页面
+
+从小镇原型目录启动页面服务器（与实验室服务器使用同一个默认端口，二者不要同时启动）：
+
+```powershell
+cd prototypes/whispering_coast_walk
+npm run start
+```
+
+浏览器打开 http://127.0.0.1:4177/ 即可进入现有小镇页面；功能实验室仍可通过 http://127.0.0.1:4177/experiments/ 访问。
+
+在启动服务器前设置模型环境变量，页面右上角点击「AI居民：关闭」即可启用真实模型驱动的 NPC 自主决策。未启用 AI 时，居民继续使用原有规则日程。
+
+```powershell
+$env:OPENAI_API_KEY="你的 API Key"
+$env:OPENAI_BASE_URL="https://api.openai.com/v1"
+$env:OPENAI_MODEL="你的模型名称"
+npm run start
+```
+
+AI API Key 只保存在本地 Node 服务进程环境中，不会发送到浏览器或写入存档。页面部署在 GitHub Pages 时没有本地模型代理，AI 按钮会显示未连接；请通过本地服务器运行真实模型模式。
+
 ## 配置真实模型
 
 本地服务使用 OpenAI Chat Completions 兼容接口代理请求，不在浏览器中暴露 API Key，也不会把 Key 写入 localStorage。
