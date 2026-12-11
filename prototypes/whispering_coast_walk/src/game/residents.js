@@ -199,6 +199,7 @@ export function initResidents() {
       decisionInterval: 1.5,
       decisionInFlight: false,
       decisionInFlightToken: 0,
+      decisionController: null,
       decisionToken: 0,
       pathFailedTargetKey: null,
       strollCooldown: 10 + Math.random() * 6,
@@ -225,8 +226,8 @@ export function registerResidentBrain(residentId, brainImpl) {
     decisionTimeoutMs: Number.isFinite(brainImpl.decisionTimeoutMs) ? Math.max(1000, brainImpl.decisionTimeoutMs) : 20000
   };
   res.decisionToken += 1;
-  res.decisionInFlight = false;
-  res.decisionInFlightToken = 0;
+  res.decisionController?.abort();
+  if (!res.decisionInFlight) res.decisionInFlightToken = 0;
   res.decisionInterval = res.brain.decisionIntervalMs ? res.brain.decisionIntervalMs / 1000 : 1.5;
   res.decisionTimer = 0;
   res.pathFailedTargetKey = null;
@@ -250,16 +251,18 @@ export function triggerResidentScheduleCheck() {
   for (const res of state.residents) {
     res.decisionToken += 1;
     res.decisionTimer = 0;
+    res.decisionController?.abort();
   }
 }
 
 function requestResidentDecision(res) {
   const brain = res.brain;
   const token = ++res.decisionToken;
+  const controller = new AbortController();
   let decision;
 
   try {
-    decision = brain.decide(res, brain.perceive(res));
+    decision = brain.decide(res, brain.perceive(res), controller.signal);
   } catch (error) {
     res.decisionTimer = res.decisionInterval;
     console.warn('[ResidentBrain] decision failed for ' + res.id + ':', error);
@@ -273,23 +276,29 @@ function requestResidentDecision(res) {
     res.decisionTimer = res.decisionInterval;
     res.decisionInFlight = true;
     res.decisionInFlightToken = token;
+    res.decisionController = controller;
 
-    let timeoutId;
-    const timeout = new Promise((_, reject) => {
-      timeoutId = setTimeout(() => reject(new Error('decision timed out after ' + timeoutMs + 'ms')), timeoutMs);
-    });
+    let timedOut = false;
+    const timeoutId = setTimeout(() => {
+      timedOut = true;
+      controller.abort();
+      console.warn('[ResidentBrain] decision timed out for ' + res.id + ' after ' + timeoutMs + 'ms');
+    }, timeoutMs);
 
-    Promise.race([Promise.resolve(decision), timeout])
+    Promise.resolve(decision)
       .then(value => {
-        if (res.decisionToken === token && res.brain === brain) applyBrainDecision(res, value);
+        if (!timedOut && res.decisionToken === token && res.brain === brain) applyBrainDecision(res, value);
       })
       .catch(error => {
-        if (res.decisionToken === token) console.warn('[ResidentBrain] async decision failed for ' + res.id + ':', error);
+        if (!controller.signal.aborted && res.decisionToken === token) {
+          console.warn('[ResidentBrain] async decision failed for ' + res.id + ':', error);
+        }
       })
       .finally(() => {
         clearTimeout(timeoutId);
         if (res.decisionInFlightToken === token) {
           res.decisionInFlight = false;
+          res.decisionController = null;
           if (res.decisionToken !== token) res.decisionTimer = 0;
         }
       });

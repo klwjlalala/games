@@ -265,6 +265,7 @@ function init() {
   updateTimeHeaderUI();
   dom.btnWeather.textContent = state.weather === 'rain' ? '🌧️ 海岸骤雨' : '🌤️ 晴朗';
   dom.btnWeather.classList.toggle('active', state.weather === 'rain');
+  audio.setRainVolume(state.weather === 'rain');
   dom.btnQuickWarp.textContent = state.currentSceneId === 'coast' ? '🗺️ 前往风车广场' : '🗺️ 返回风吟海岸';
   if (restored) showToast('已恢复上次冒险进度', 1800);
   updateQuestUI();

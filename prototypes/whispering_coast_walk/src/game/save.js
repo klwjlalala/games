@@ -199,6 +199,7 @@ export function loadGame() {
       resident.decisionToken += 1;
       resident.decisionInFlight = false;
       resident.decisionInFlightToken = 0;
+      resident.decisionController = null;
     }
 
     state.expOrbs = [];
