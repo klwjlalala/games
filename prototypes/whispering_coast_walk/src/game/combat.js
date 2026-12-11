@@ -3,7 +3,7 @@ import { audio } from '../engine/audio.js';
 import { getDepthScale, pointInPolygon } from '../engine/nav.js';
 import { curScene, showToast, state } from '../state.js';
 import { TIME_MODES } from '../config/scenes.js';
-import { getBuildingForPortal, getWorkstationForHotspot, isBuildingOpen } from '../world/queries/buildings.js';
+import { getBuildingForHotspot, getBuildingForPortal, getWorkstationForHotspot, isBuildingOpen } from '../world/queries/buildings.js';
 import {
   advanceDialogue,
   collectFlower,
@@ -245,11 +245,12 @@ export function triggerInteract() {
   else if (target.kind === 'flower') collectFlower(target.ref);
   else if (target.kind === 'lore') {
     const workstation = getWorkstationForHotspot(curScene().id, target.ref);
+    const building = getBuildingForHotspot(curScene().id, target.ref) || workstation?.building;
+    if (building && !isBuildingOpen(building, TIME_MODES[state.timeIndex].id)) {
+      showToast(building.opening.closedMessage, 2200);
+      return;
+    }
     if (workstation) {
-      if (!isBuildingOpen(workstation.building, TIME_MODES[state.timeIndex].id)) {
-        showToast(workstation.building.opening.closedMessage, 2200);
-        return;
-      }
       openDialogue([{
         speaker: `${workstation.building.name} · ${workstation.workstation.name}`,
         side: 'left',
