@@ -1,9 +1,10 @@
 import { SCENES, TIME_MODES } from '../config/scenes.js';
 import { isWalkablePoint } from '../engine/nav.js';
 import { state } from '../state.js';
+import { addItem, restoreInventory, serializeInventory } from '../world/entities/inventory.js';
 
 const SAVE_KEY = 'whispering-coast-walk.save';
-const SAVE_VERSION = 1;
+const SAVE_VERSION = 2;
 let saveWriteFailed = false;
 
 function bounded(value, min, max, fallback) {
@@ -30,9 +31,9 @@ export function saveGame() {
       maxHp: c.maxHp,
       exp: c.exp,
       maxExp: c.maxExp,
-      stamina: c.stamina,
-      potions: c.potions
+      stamina: c.stamina
     },
+    inventory: serializeInventory(state.inventory),
     journal: {
       metLina: state.journal.metLina,
       metHorn: state.journal.metHorn,
@@ -79,7 +80,7 @@ export function loadGame() {
     if (!raw) return false;
 
     const saved = JSON.parse(raw);
-    if (!saved || saved.version !== SAVE_VERSION || !SCENES[saved.sceneId] || !saved.char) return false;
+    if (!saved || ![1, SAVE_VERSION].includes(saved.version) || !SCENES[saved.sceneId] || !saved.char) return false;
 
     const scene = SCENES[saved.sceneId];
     const x = Number(saved.char.x);
@@ -101,7 +102,12 @@ export function loadGame() {
     c.maxExp = whole(saved.char.maxExp, 1, 999999, c.maxExp);
     c.exp = bounded(saved.char.exp, 0, c.maxExp, c.exp);
     c.stamina = bounded(saved.char.stamina, 0, 100, c.stamina);
-    c.potions = whole(saved.char.potions, 0, 99, c.potions);
+    if (saved.version === 1) {
+      state.inventory.items = [];
+      addItem(state.inventory, 'windflower_potion', whole(saved.char.potions, 0, 99, 0));
+    } else {
+      restoreInventory(state.inventory, saved.inventory || []);
+    }
     c.hpTrail = c.hp;
     c.hpTrailDelay = 0;
     c.vx = 0;
