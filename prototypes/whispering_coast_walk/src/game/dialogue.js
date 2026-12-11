@@ -538,7 +538,8 @@ export async function handleFreeChatSubmit(rawText) {
     reply = await res.brain.respondToChat(res, text, perception);
   } catch (err) {
     console.warn('[Dialogue] respondToChat failed:', err);
-    reply = '抱歉，海风太大我刚才走神了，能再说一遍吗？';
+    reply = '（我暂时没能组织好语言，请稍后再和我聊。）';
+    showToast('NPC 对话请求失败：' + (err.message || '模型服务不可用'), 2800);
   }
 
   if (!state.dialogue.open || state.dialogue.residentId !== res.id) return;
