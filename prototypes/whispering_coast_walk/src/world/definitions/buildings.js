@@ -5,6 +5,7 @@ export const BUILDINGS = {
     type: 'inn',
     exteriorSceneId: 'inn_street',
     entrancePortalId: 'enter_inn',
+    exteriorPoiId: 'inn_front',
     interiorSceneId: 'inn_interior',
     operator: { residentId: null, name: '玛拉' },
     opening: {
@@ -25,12 +26,13 @@ export const BUILDINGS = {
       }
     ]
   },
-  blacksmith: {
-    id: 'blacksmith',
+  blacksmith_shop: {
+    id: 'blacksmith_shop',
     name: '铁匠铺',
     type: 'workshop',
     exteriorSceneId: 'inn_street',
     entrancePortalId: 'enter_blacksmith',
+    exteriorPoiId: 'blacksmith_front',
     interiorSceneId: 'blacksmith_interior',
     operator: { residentId: null, name: '铁匠师傅' },
     opening: {
