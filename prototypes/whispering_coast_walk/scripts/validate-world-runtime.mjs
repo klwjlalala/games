@@ -45,6 +45,12 @@ for (const space of OUTDOOR_SPACES) {
   if (!isWalkable(scene.spawnDefault, scene)) {
     errors.push(`Spawn point is blocked or outside walkable ground: ${space.id}`);
   }
+  if (!isWalkable(space.spawn, scene)) {
+    errors.push(`World registry spawn is blocked or outside walkable ground: ${space.id}`);
+  }
+  if (space.spawn.x !== scene.spawnDefault.x || space.spawn.y !== scene.spawnDefault.y) {
+    errors.push(`World registry spawn differs from runtime scene spawn: ${space.id}`);
+  }
 
   const poiIds = Object.keys(scene.pois || {});
   const portalIds = (scene.portals || []).map(portal => portal.id);
