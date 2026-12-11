@@ -4,6 +4,7 @@ import { audio } from '../engine/audio.js';
 import { buildNavGrid, updateSceneRect } from '../engine/nav.js';
 import { curScene, dom, showToast, state } from '../state.js';
 import { addItem, canAddItems, getItemCount, removeItem } from '../world/entities/inventory.js';
+import { ITEMS } from '../world/definitions/items.js';
 import { recordResidentMemory, RuleScheduleBrain } from './residents.js';
 
 export function startSceneTransition(targetSceneId, customSpawn = null) {
@@ -474,8 +475,9 @@ export function usePotion() {
   c.actionName = 'drink';
   c.actionDuration = 0.58;
   c.actionTimer = 0.58;
-  const heal = Math.min(45, c.maxHp - c.hp);
-  c.hp = Math.min(c.maxHp, c.hp + 45);
+  const healAmount = ITEMS.windflower_potion.effect.amount;
+  const heal = Math.min(healAmount, c.maxHp - c.hp);
+  c.hp = Math.min(c.maxHp, c.hp + healAmount);
   c.hpTrail = Math.max(c.hpTrail, c.hp);
   updateHpUI();
   audio.playChime([659.25, 880, 1318.5]);
