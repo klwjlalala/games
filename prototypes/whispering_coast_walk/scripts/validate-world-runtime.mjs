@@ -12,6 +12,7 @@ import { advanceWeather, createWeatherState, getResourceGrowthRate, getResourceY
 import { advanceResidentNeeds, chooseResidentNeedAction } from '../src/world/simulation/resident-needs.js';
 import { advanceRelationship, applyRelationshipEvent, createRelationshipState } from '../src/world/simulation/resident-relationships.js';
 import { advanceProductionJobs, startProductionJob } from '../src/world/simulation/production.js';
+import { createEconomyState, executeTrade, getWalletBalance, restoreEconomy, serializeEconomy } from '../src/world/simulation/economy.js';
 import { INTERIOR_SCENES } from '../src/world/definitions/interior-scenes.js';
 import { OUTDOOR_SPACES } from '../src/world/definitions/spaces.js';
 import { SPACE_CONNECTIONS } from '../src/world/definitions/connections.js';
@@ -345,6 +346,44 @@ if (!productionJob || getItemCount(productionInventory, 'wheat_grain') !== 0) {
 const completedProduction = advanceProductionJobs(productionJobs, { windmill_mill: productionInventory }, 30);
 if (completedProduction.length !== 1 || getItemCount(productionInventory, 'flour') !== 1 || productionJobs.length !== 0) {
   errors.push('Mill production did not produce and store flour after its game-time duration.');
+}
+
+const economy = createEconomyState();
+const buyerInventory = createInventory('player');
+const sellerInventory = createInventory('building:fish_market');
+addItem(sellerInventory, 'fish_raw', 2);
+const trade = executeTrade(economy, {
+  buyerWalletId: 'player',
+  sellerWalletId: 'building:fish_market',
+  buyerInventory,
+  sellerInventory,
+  itemId: 'fish_raw',
+  quantity: 1,
+  unitPrice: 12,
+  context: { dayIndex: 0, minuteOfDay: 540 }
+});
+if (!trade || getItemCount(buyerInventory, 'fish_raw') !== 1 || getItemCount(sellerInventory, 'fish_raw') !== 1
+  || getWalletBalance(economy, 'player') !== 68 || getWalletBalance(economy, 'building:fish_market') !== 142) {
+  errors.push('Atomic fish market trade did not update both inventories and wallets.');
+}
+const failedTrade = executeTrade(economy, {
+  buyerWalletId: 'player',
+  sellerWalletId: 'building:fish_market',
+  buyerInventory,
+  sellerInventory,
+  itemId: 'fish_raw',
+  quantity: 1,
+  unitPrice: 100,
+  context: { dayIndex: 0, minuteOfDay: 541 }
+});
+if (failedTrade || getItemCount(buyerInventory, 'fish_raw') !== 1 || getItemCount(sellerInventory, 'fish_raw') !== 1
+  || getWalletBalance(economy, 'player') !== 68) {
+  errors.push('Failed trade changed inventory or wallet state.');
+}
+const restoredEconomy = createEconomyState();
+restoreEconomy(restoredEconomy, serializeEconomy(economy));
+if (restoredEconomy.ledger.length !== 1 || getWalletBalance(restoredEconomy, 'player') !== 68) {
+  errors.push('Economy ledger or wallets did not survive serialization.');
 }
 
 const entityStore = createWorldEntityStore();
