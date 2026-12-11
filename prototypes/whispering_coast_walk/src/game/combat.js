@@ -6,9 +6,12 @@ import { TIME_MODES } from '../config/scenes.js';
 import { getBuildingForHotspot, getBuildingForPortal, getWorkstationForHotspot, isBuildingOpen } from '../world/queries/buildings.js';
 import { getItemCount } from '../world/entities/inventory.js';
 import { hasActiveProductionJob, startProductionJob } from '../world/simulation/production.js';
+import { executeTrade, getWalletBalance } from '../world/simulation/economy.js';
+import { ITEMS } from '../world/definitions/items.js';
 import {
   advanceDialogue,
   collectResourceNode,
+  closeDialogue,
   openBuildingStorage,
   openDialogue,
   startSceneTransition,
@@ -232,6 +235,55 @@ export function triggerWindSkill() {
   }
 }
 
+function openTradeMenu(building, workstation, offers) {
+  const buildingWalletId = 'building:' + building.id;
+  const buildingInventory = state.inventories.buildings[building.id];
+  const playerBalance = getWalletBalance(state.economy, 'player');
+  const buildingBalance = getWalletBalance(state.economy, buildingWalletId);
+  const choices = offers.map(offer => ({
+    label: (offer.side === 'buy' ? '购买 ' : '出售 ') + ITEMS[offer.itemId].name + ' ×1 · ' + offer.unitPrice + ' 风贝',
+    action: () => {
+      const buying = offer.side === 'buy';
+      const transaction = executeTrade(state.economy, {
+        buyerWalletId: buying ? 'player' : buildingWalletId,
+        sellerWalletId: buying ? buildingWalletId : 'player',
+        buyerInventory: buying ? state.inventory : buildingInventory,
+        sellerInventory: buying ? buildingInventory : state.inventory,
+        itemId: offer.itemId,
+        quantity: 1,
+        unitPrice: offer.unitPrice,
+        context: {
+          dayIndex: state.worldClock.dayIndex,
+          minuteOfDay: state.worldClock.minuteOfDay
+        }
+      });
+      closeDialogue();
+      if (!transaction) {
+        showToast('交易未完成：检查双方资金、商品库存和背包空间。', 2400);
+        return;
+      }
+      showToast((buying ? '购买' : '出售') + ITEMS[offer.itemId].name + '成功，结算 ' + transaction.total + ' 风贝。', 2200);
+    }
+  }));
+  if (building.storageWorkstationId === workstation.workstation.id) {
+    choices.push({ label: '打开建筑库存', action: () => openBuildingStorage(building, workstation) });
+  }
+  choices.push({ label: '离开', action: closeDialogue);
+  const stockSummary = offers.map(offer =>
+    ITEMS[offer.itemId].name + ' ×' + getItemCount(buildingInventory, offer.itemId)
+  ).join('；');
+  openDialogue([{
+    speaker: building.name + ' · ' + workstation.workstation.name,
+    side: 'left',
+    showLeft: true,
+    showRight: false,
+    text: workstation.workstation.description
+      + '\n\n玩家钱包：' + playerBalance + ' 风贝'
+      + '\n店铺资金：' + buildingBalance + ' 风贝'
+      + '\n当前库存：' + stockSummary
+  }], choices);
+}
+
 export function triggerInteract() {
   audio.unlock();
   if (state.dialogue.open) { advanceDialogue(); return; }
@@ -254,7 +306,17 @@ export function triggerInteract() {
       return;
     }
     if (workstation) {
-      if (workstation.workstation.id === 'millstone') {
+      if (building.id === 'fish_market' && workstation.workstation.id === 'fish_counter') {
+        openTradeMenu(building, workstation, [
+          { side: 'buy', itemId: 'fish_raw', unitPrice: 12 },
+          { side: 'sell', itemId: 'fish_raw', unitPrice: 8 }
+        ]);
+      } else if (building.id === 'seabreeze_inn' && workstation.workstation.id === 'front_desk') {
+        openTradeMenu(building, workstation, [
+          { side: 'buy', itemId: 'prepared_meal', unitPrice: 18 },
+          { side: 'sell', itemId: 'flour', unitPrice: 7 }
+        ]);
+      } else if (workstation.workstation.id === 'millstone') {
         const inventory = state.inventories.buildings.windmill_mill;
         const activeJob = state.productionJobs.find(job => job.recipeId === 'windmill_flour');
         if (activeJob) {
