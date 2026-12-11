@@ -27,6 +27,9 @@ assert.equal(harvestWorld.resources.fish_spot.stock, 5);
 advanceWorld(harvestWorld, 60);
 assert.equal(harvestWorld.resources.fish_spot.stock, 8);
 
+const unsupportedActivity = startActivity(createWorld(), 'fisher', 'teleport', 'harbor');
+assert.equal(unsupportedActivity.reason, 'unsupported-activity-type');
+
 const activityWorld = createWorld();
 const activity = startActivity(activityWorld, 'fisher', 'fishing', 'harbor', { duration: 10, quantity: 2 });
 assert.equal(activity.ok, true);
