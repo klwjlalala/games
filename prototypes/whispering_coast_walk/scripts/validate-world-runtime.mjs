@@ -54,7 +54,6 @@ function findReachableTargets(scene, targets) {
           }
         }
       }
-      if (best && radius > maxRadius * 0.5) break;
     }
     return best;
   };
