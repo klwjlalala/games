@@ -51,6 +51,7 @@ export const GREYBOX_SCENES = {
       {
         id: 'enter_inn',
         kind: 'door',
+        buildingId: 'seabreeze_inn',
         x: 0.22,
         y: 0.67,
         targetScene: 'inn_interior',
@@ -61,6 +62,17 @@ export const GREYBOX_SCENES = {
       {
         id: 'to_windmill_hill', x: 0.92, y: 0.76, targetScene: 'windmill_hill',
         targetSpawn: { x: 0.14, y: 0.88 }, prompt: '前往风车高地', radius: 0.075
+      },
+      {
+        id: 'enter_blacksmith',
+        kind: 'door',
+        buildingId: 'blacksmith',
+        x: 0.80,
+        y: 0.78,
+        targetScene: 'blacksmith_interior',
+        targetSpawn: { x: 0.50, y: 0.86 },
+        prompt: '进入铁匠铺',
+        radius: 0.075
       }
     ],
     hotspots: [
