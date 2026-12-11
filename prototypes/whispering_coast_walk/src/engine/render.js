@@ -765,10 +765,34 @@ export function render() {
     }
   }
 
+  // Weather overlays remain scoped to outdoor harbor scenes.
+  if (!indoors && state.weather === 'fog') {
+    const alpha = 0.06 + state.weatherState.intensity * 0.13;
+    ctx.fillStyle = 'rgba(205,216,225,' + alpha.toFixed(3) + ')';
+    ctx.fillRect(sx, sy, sw, sh);
+  } else if (!indoors && state.weather === 'cloudy') {
+    const alpha = 0.035 + state.weatherState.intensity * 0.07;
+    ctx.fillStyle = 'rgba(35,48,66,' + alpha.toFixed(3) + ')';
+    ctx.fillRect(sx, sy, sw, sh);
+  } else if (!indoors && state.weather === 'windy') {
+    const alpha = 0.035 + state.weatherState.intensity * 0.08;
+    ctx.strokeStyle = 'rgba(220,235,245,' + alpha.toFixed(3) + ')';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    for (let i = 0; i < 8; i++) {
+      const x = sx + ((i * 137 + t * 38) % (sw + 70)) - 35;
+      const y = sy + ((i * 79 + t * 17) % sh);
+      ctx.moveTo(x, y);
+      ctx.lineTo(x + 24 + state.weatherState.intensity * 22, y - 2);
+    }
+    ctx.stroke();
+  }
+
   // Rain Weather Overlay & Puddle Splashes
   if (state.weather === 'rain' && !indoors) {
-    ctx.fillStyle = 'rgba(28, 54, 88, 0.22)'; ctx.fillRect(sx, sy, sw, sh);
-    ctx.strokeStyle = 'rgba(205, 232, 255, 0.46)'; ctx.lineWidth = 1.25;
+    const rainIntensity = state.weatherState.intensity;
+    ctx.fillStyle = 'rgba(28, 54, 88,' + (0.10 + rainIntensity * 0.16).toFixed(3) + ')'; ctx.fillRect(sx, sy, sw, sh);
+    ctx.strokeStyle = 'rgba(205, 232, 255,' + (0.2 + rainIntensity * 0.34).toFixed(3) + ')'; ctx.lineWidth = 1.25;
     ctx.beginPath();
     for (const rd of state.rainDrops) {
       const p0 = sceneToScreen(rd.x, rd.y, camRect);

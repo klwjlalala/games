@@ -1,6 +1,7 @@
 import { RESIDENT_DEFS } from '../config/residents.js';
 import { SCENES, TIME_MODES } from '../config/scenes.js';
 import { formatWorldTime } from '../world/simulation/world-clock.js';
+import { getWeatherLabel, isAdverseWeather } from '../world/simulation/weather.js';
 import { advanceStridePhase, updateEntityDirection, vectorTo8Dir } from '../engine/animator.js';
 import { audio } from '../engine/audio.js';
 import { findPathAStar, getCameraDrawRect, getDepthScale, pointInPolygon } from '../engine/nav.js';
@@ -17,6 +18,9 @@ export function buildWorldSnapshot(res = null) {
     season: state.worldClock.season,
     timeLabel: mode.label,
     weather: state.weather,
+    weatherIntensity: state.weatherState.intensity,
+    weatherRemainingMinutes: state.weatherState.remainingMinutes,
+    weatherRegion: state.weatherState.region,
     playerSceneId: state.currentSceneId,
     playerPos: { x: Number(state.char.x.toFixed(3)), y: Number(state.char.y.toFixed(3)) },
     playerDistance: res && res.sceneId === state.currentSceneId
@@ -64,8 +68,8 @@ export const RuleScheduleBrain = {
 
   decide(res, perception) {
     const def = res.def;
-    const sched = perception.weather === 'rain'
-      ? def.schedule.rain
+    const sched = isAdverseWeather(perception.weather)
+      ? (def.schedule.rain || def.schedule[perception.timeId] || def.schedule.morning)
       : (def.schedule[perception.timeId] || def.schedule.morning);
 
     const targetSceneId = sched.sceneId;
@@ -100,6 +104,8 @@ export const RuleScheduleBrain = {
     const isLina = res.id === 'lina';
     const other = perception.otherResidents[0];
     const isRain = perception.weather === 'rain';
+    const isBadWeather = isAdverseWeather(perception.weather);
+    const weatherLabel = getWeatherLabel(perception.weather);
     const timeLabel = perception.timeLabel;
 
     if (!q) {
@@ -131,6 +137,11 @@ export const RuleScheduleBrain = {
         return isLina
           ? '海岸骤雨说来就来，我赶紧把风铃草收进干布袋，躲到广场雨棚底下了。你也别淋着太久哦。'
           : '嘿，海边下雨就是这么痛快！摊子挪进屋檐下照样能闲聊，雨停后空气可清新了。';
+      }
+      if (isBadWeather) {
+        return isLina
+          ? weatherLabel + '让户外采集不太方便，我先整理药材，等天气缓和再出去。'
+          : weatherLabel + '时我会把摊子收好，等海风平稳些再忙活。';
       }
       return isLina
         ? `${timeLabel}的海风吹在身上很舒服呢。风车港一年四季都很温和，很适合慢慢散步。`
@@ -507,9 +518,9 @@ export function updateResidents(dt) {
         res.actionTime += dt;
         const poi = curScene().pois?.[res.currentPoiId];
         const tags = poi?.tags || [];
-        if (res.id === 'lina' && tags.includes('gather') && state.weather !== 'rain') {
+        if (res.id === 'lina' && tags.includes('gather') && !isAdverseWeather(state.weather)) {
           res.animState = 'gather';
-        } else if (res.id === 'horn' && tags.includes('trade') && state.weather !== 'rain') {
+        } else if (res.id === 'horn' && tags.includes('trade') && !isAdverseWeather(state.weather)) {
           res.animState = 'tend';
         } else {
           res.animState = 'idle';

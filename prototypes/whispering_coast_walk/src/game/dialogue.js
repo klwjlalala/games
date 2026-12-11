@@ -7,6 +7,7 @@ import { addItem, canAddItems, getItemCount, removeItem, transferItems } from '.
 import { RESOURCE_SPAWNS } from '../world/definitions/resource-spawns.js';
 import { RESOURCE_DEFS } from '../world/definitions/resources.js';
 import { formatWorldTime } from '../world/simulation/world-clock.js';
+import { getWeatherIcon, getWeatherLabel, isAdverseWeather } from '../world/simulation/weather.js';
 import { createResourceNode, harvestResourceNode } from '../world/entities/resource-nodes.js';
 import { ITEMS } from '../world/definitions/items.js';
 import { recordResidentMemory, RuleScheduleBrain } from './residents.js';
@@ -113,9 +114,11 @@ export function updateTimeHeaderUI() {
   const m = TIME_MODES[state.timeIndex];
   dom.timeClock.textContent = formatWorldTime(state.worldClock);
   dom.timeLoc.textContent = `${curScene().name} · 第${state.worldClock.dayIndex}日 · ${m.label}`;
-  dom.timeIcon.textContent = state.weather === 'rain' ? '🌧️' : m.icon;
+  dom.timeIcon.textContent = state.weather === 'clear' ? m.icon : getWeatherIcon(state.weather);
   dom.btnTimeCycle.textContent = '⏱️ ×' + state.worldClock.timeScale;
   dom.btnTimeCycle.title = '切换世界时间流速（游戏分钟/现实秒）';
+  dom.btnWeather.textContent = getWeatherIcon(state.weather) + ' ' + getWeatherLabel(state.weather);
+  dom.btnWeather.classList.toggle('active', isAdverseWeather(state.weather));
 }
 
 export function updateHpUI() {
@@ -550,7 +553,7 @@ export function usePotion() {
 export function collectResourceNode(node) {
   if (node.collected) return;
   const definition = RESOURCE_DEFS[node.resourceId];
-  const gained = harvestResourceNode(node, state.inventory);
+  const gained = harvestResourceNode(node, state.inventory, state.weatherState);
   if (gained === 0) {
     showToast('背包已满，无法' + definition.actionLabel + '。', 1800);
     return;

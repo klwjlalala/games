@@ -2,6 +2,7 @@ import { TIME_MODES } from '../config/scenes.js';
 import { getBuildingForHotspot, getBuildingForPortal, getWorkstationForHotspot, isBuildingOpen } from '../world/queries/buildings.js';
 import { updateResourceNodes } from '../world/entities/resource-nodes.js';
 import { advanceWorldClock } from '../world/simulation/world-clock.js';
+import { advanceWeather } from '../world/simulation/weather.js';
 import { advanceStridePhase } from '../engine/animator.js';
 import { audio } from '../engine/audio.js';
 import { getCameraDrawRect, getDepthScale, isWalkablePoint, pointInPolygon } from '../engine/nav.js';
@@ -56,12 +57,17 @@ export function initLivingEnvironment() {
 export function update(dt) {
   state.elapsed += dt;
   advanceWorldClock(state.worldClock, dt);
+  const weatherChanged = advanceWeather(state.weatherState, dt * state.worldClock.timeScale);
+  if (weatherChanged) {
+    updateTimeHeaderUI();
+    audio.setRainVolume(state.weather === 'rain');
+  }
   const clockDisplayKey = state.worldClock.dayIndex + ':' + Math.floor(state.worldClock.minuteOfDay);
   if (clockDisplayKey !== lastClockDisplayKey) {
     lastClockDisplayKey = clockDisplayKey;
     updateTimeHeaderUI();
   }
-  updateResourceNodes(state.resourceNodes, dt * state.worldClock.timeScale * 60);
+  updateResourceNodes(state.resourceNodes, dt * state.worldClock.timeScale * 60, state.weatherState);
 
   // Smooth Time-of-Day Lighting Interpolation
   const targetLight = TIME_MODES[state.timeIndex];

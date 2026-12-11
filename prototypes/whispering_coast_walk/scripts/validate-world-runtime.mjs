@@ -8,6 +8,7 @@ import { addItem, createInventory, getItemCount, transferItems } from '../src/wo
 import { createResourceNode, harvestResourceNode, updateResourceNodes } from '../src/world/entities/resource-nodes.js';
 import { createWorldEntityStore } from '../src/world/entities/world-entity-store.js';
 import { advanceWorldClock, createWorldClock, formatWorldTime, getTimeModeIndex } from '../src/world/simulation/world-clock.js';
+import { advanceWeather, createWeatherState, getResourceGrowthRate, getResourceYield, isAdverseWeather } from '../src/world/simulation/weather.js';
 import { INTERIOR_SCENES } from '../src/world/definitions/interior-scenes.js';
 import { OUTDOOR_SPACES } from '../src/world/definitions/spaces.js';
 import { SPACE_CONNECTIONS } from '../src/world/definitions/connections.js';
@@ -286,6 +287,16 @@ const clock = createWorldClock({ dayIndex: 3, minuteOfDay: 1430, timeScale: 1, s
 advanceWorldClock(clock, 20);
 if (clock.dayIndex !== 4 || Math.abs(clock.minuteOfDay - 10) > 1e-6 || getTimeModeIndex(clock) !== 2 || formatWorldTime(clock) !== '00:10') {
   errors.push('World clock did not advance across midnight consistently.');
+}
+
+const weather = createWeatherState({ type: 'clear', intensity: 0, remainingMinutes: 1 });
+if (!advanceWeather(weather, 1, () => 0.01) || weather.type !== 'cloudy' || weather.remainingMinutes <= 0) {
+  errors.push('Weather did not transition after its configured duration.');
+}
+if (getResourceYield('fish_trap', 2, { type: 'windy', intensity: 1 }) !== 1
+  || getResourceGrowthRate('wheat_plot', { type: 'rain', intensity: 1 }) <= 1
+  || !isAdverseWeather('fog')) {
+  errors.push('Weather did not affect resource yield, growth or outdoor behavior.');
 }
 
 const entityStore = createWorldEntityStore();

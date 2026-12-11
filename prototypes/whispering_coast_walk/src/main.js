@@ -6,6 +6,7 @@ import { initProceduralFallbacks, loadDefaultAssets, refreshPortraitsUI } from '
 import { audio } from './engine/audio.js';
 import { buildNavGrid, findPathAStar, screenToScene, updateSceneRect } from './engine/nav.js';
 import { render } from './engine/render.js';
+import { getWeatherIcon, getWeatherLabel } from './world/simulation/weather.js';
 import { triggerAttack, triggerDash, triggerInteract, triggerJump, triggerWindSkill } from './game/combat.js';
 import {
   advanceDialogue,
@@ -252,12 +253,13 @@ function bindEvents() {
   });
   dom.btnWeather.addEventListener('click', () => {
     audio.unlock();
-    state.weather = state.weather === 'clear' ? 'rain' : 'clear';
-    dom.btnWeather.textContent = state.weather === 'rain' ? '🌧️ 海岸骤雨' : '🌤️ 晴朗';
-    dom.btnWeather.classList.toggle('active', state.weather === 'rain');
-    audio.setRainVolume(state.weather === 'rain');
-    updateTimeHeaderUI();
-    updateQuestUI();
+    const weather = state.weatherState;
+    showToast(
+      getWeatherIcon(weather.type) + ' ' + getWeatherLabel(weather.type)
+      + ' · 强度 ' + Math.round(weather.intensity * 100) + '%'
+      + ' · 预计 ' + Math.ceil(weather.remainingMinutes) + ' 游戏分钟后变化',
+      2400
+    );
   });
   dom.btnMusic.addEventListener('click', toggleMusic);
   dom.btnSound.addEventListener('click', () => {
@@ -356,8 +358,6 @@ function init() {
   updateHpUI();
   updateExpUI();
   updateTimeHeaderUI();
-  dom.btnWeather.textContent = state.weather === 'rain' ? '🌧️ 海岸骤雨' : '🌤️ 晴朗';
-  dom.btnWeather.classList.toggle('active', state.weather === 'rain');
   audio.setRainVolume(state.weather === 'rain');
   updateQuickWarpUI();
   if (restored) showToast('已恢复上次冒险进度', 1800);

@@ -5,6 +5,7 @@ import { BUILDINGS } from './world/definitions/buildings.js';
 import { addItem, createInventoryRegistry } from './world/entities/inventory.js';
 import { createWorldEntityStore } from './world/entities/world-entity-store.js';
 import { createWorldClock, getTimeModeIndex, setTimeMode } from './world/simulation/world-clock.js';
+import { createWeatherState, setWeatherType } from './world/simulation/weather.js';
 
 export const dom = {};
 
@@ -56,6 +57,7 @@ const hornAnimSet = makeCharAnimSet();
 const inventories = createInventoryRegistry({ residentIds: RESIDENT_DEFS.map(resident => resident.id), buildingIds: Object.keys(BUILDINGS) });
 const worldEntityStore = createWorldEntityStore();
 const worldClock = createWorldClock();
+const weatherState = createWeatherState();
 const playerInventory = inventories.player;
 addItem(playerInventory, 'windflower_potion', 1);
 
@@ -98,7 +100,13 @@ export const state = {
     shadowStretchX: initMode.shadowStretchX, shadowAlpha: initMode.shadowAlpha,
     nightFactor: initMode.nightFactor, sunFactor: initMode.sunFactor, sunsetFactor: initMode.sunsetFactor
   },
-  weather: 'clear', // 'clear' | 'rain'
+  weatherState,
+  get weather() {
+    return weatherState.type;
+  },
+  set weather(type) {
+    setWeatherType(weatherState, type, () => 0.5);
+  },
   soundMuted: false,
   musicMuted: false,
   touchControls: false,

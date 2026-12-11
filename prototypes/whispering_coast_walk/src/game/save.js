@@ -3,9 +3,10 @@ import { isWalkablePoint } from '../engine/nav.js';
 import { state } from '../state.js';
 import { addItem, restoreInventory, serializeInventory } from '../world/entities/inventory.js';
 import { RESOURCE_DEFS } from '../world/definitions/resources.js';
+import { restoreWeatherState } from '../world/simulation/weather.js';
 
 const SAVE_KEY = 'whispering-coast-walk.save';
-const SAVE_VERSION = 4;
+const SAVE_VERSION = 5;
 let saveWriteFailed = false;
 
 function bounded(value, min, max, fallback) {
@@ -34,7 +35,12 @@ export function saveGame() {
       timeScale: state.worldClock.timeScale,
       season: state.worldClock.season
     },
-    weather: state.weather,
+    weatherState: {
+      type: state.weatherState.type,
+      intensity: state.weatherState.intensity,
+      remainingMinutes: state.weatherState.remainingMinutes,
+      region: state.weatherState.region
+    },
     char: {
       x: c.x,
       y: c.y,
@@ -101,7 +107,7 @@ export function loadGame() {
     if (!raw) return false;
 
     const saved = JSON.parse(raw);
-    if (!saved || ![1, 2, 3, SAVE_VERSION].includes(saved.version) || !SCENES[saved.sceneId] || !saved.char) return false;
+    if (!saved || ![1, 2, 3, 4, SAVE_VERSION].includes(saved.version) || !SCENES[saved.sceneId] || !saved.char) return false;
 
     const scene = SCENES[saved.sceneId];
     const x = Number(saved.char.x);
@@ -120,7 +126,8 @@ export function loadGame() {
     } else {
       state.timeIndex = whole(saved.timeIndex, 0, TIME_MODES.length - 1, state.timeIndex);
     }
-    state.weather = saved.weather === 'rain' ? 'rain' : 'clear';
+    if (saved.version >= 5) restoreWeatherState(state.weatherState, saved.weatherState);
+    else state.weather = saved.weather === 'rain' ? 'rain' : 'clear';
 
     const c = state.char;
     c.x = position.x;
