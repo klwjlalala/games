@@ -14,7 +14,7 @@ export function validateWorldDefinition(spaces, connections) {
     if (!['outdoor', 'interior'].includes(space.type)) {
       errors.push(`Space ${space.id} has an unsupported type.`);
     }
-    if (!['playable', 'planned'].includes(space.status)) {
+    if (!['playable', 'greybox', 'planned'].includes(space.status)) {
       errors.push(`Space ${space.id} has an unsupported status.`);
     }
     if (!Array.isArray(space.poiIds)) errors.push(`Space ${space.id} must define poiIds.`);
