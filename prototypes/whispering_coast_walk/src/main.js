@@ -1,4 +1,7 @@
-import { TIME_MODES } from './config/scenes.js';
+import { SCENES, TIME_MODES } from './config/scenes.js';
+import { OUTDOOR_SPACES } from './world/definitions/spaces.js';
+import { SPACE_CONNECTIONS } from './world/definitions/connections.js';
+import { findSpaceRoute } from './world/queries/space-graph.js';
 import { initProceduralFallbacks, loadDefaultAssets, refreshPortraitsUI } from './engine/assetLoader.js';
 import { audio } from './engine/audio.js';
 import { buildNavGrid, findPathAStar, screenToScene, updateSceneRect } from './engine/nav.js';
@@ -48,7 +51,7 @@ function updateJoystick(clientX, clientY) {
 
 function commandMoveTo(clientX, clientY, withRipple) {
   audio.unlock();
-  if (state.dialogue.open || state.iris.active) return;
+  if (state.dialogue.open || state.iris.active || state.worldMapOpen) return;
   const { nx, ny } = screenToScene(clientX, clientY), sc = curScene();
   state.char.path = [];
   state.char.hasTarget = false;
@@ -94,6 +97,56 @@ function commandMoveTo(clientX, clientY, withRipple) {
   }
 
   assignPath(findPathAStar(state.char.x, state.char.y, nx, ny));
+}
+
+function renderWorldMap() {
+  const currentSpaceId = state.currentSceneId;
+  const targetSpaceId = state.worldMapSelectedSpaceId || currentSpaceId;
+  const targetSpace = OUTDOOR_SPACES.find(space => space.id === targetSpaceId);
+  const currentSpace = OUTDOOR_SPACES.find(space => space.id === currentSpaceId);
+  const route = findSpaceRoute(OUTDOOR_SPACES, SPACE_CONNECTIONS, currentSpaceId, targetSpaceId);
+
+  dom.worldMapOverlay.querySelectorAll('.world-map-node').forEach(node => {
+    const isCurrent = node.dataset.spaceId === currentSpaceId;
+    const isSelected = node.dataset.spaceId === targetSpaceId;
+    node.classList.toggle('current', isCurrent);
+    node.classList.toggle('selected', isSelected);
+    node.setAttribute('aria-pressed', String(isSelected));
+  });
+
+  if (!targetSpace || !currentSpace || !route) {
+    dom.worldMapStatus.textContent = '当前区域与目标区域之间没有可用道路。';
+    return;
+  }
+
+  if (route.length === 0) {
+    dom.worldMapStatus.textContent = `当前位置：${currentSpace.name}。请选择其他区域查看步行路线。`;
+    return;
+  }
+
+  const routeNames = [currentSpace.name, ...route.map(step =>
+    OUTDOOR_SPACES.find(space => space.id === step.toSpaceId)?.name || step.toSpaceId
+  )];
+  const firstStep = route[0];
+  const exitPortal = SCENES[currentSpaceId].portals.find(portal => portal.id === firstStep.exitPortalId);
+  dom.worldMapStatus.textContent = `目标：${targetSpace.name}。路线：${routeNames.join(' → ')}。下一步：${exitPortal?.prompt || '沿道路前往相邻区域'}。`;
+}
+
+function setWorldMapOpen(open) {
+  state.worldMapOpen = open;
+  state.keys.clear();
+  state.pointerDown = false;
+  dom.worldMapOverlay.classList.toggle('visible', open);
+  dom.worldMapOverlay.setAttribute('aria-hidden', String(!open));
+  dom.btnWorldMap.classList.toggle('active', open);
+
+  if (open) {
+    if (state.dialogue.open) closeDialogue();
+    state.worldMapSelectedSpaceId = state.currentSceneId;
+    renderWorldMap();
+  } else {
+    dom.btnWorldMap.focus();
+  }
 }
 
 function toggleMusic() {
@@ -148,8 +201,12 @@ function bindEvents() {
 
   window.addEventListener('keydown', e => {
     const inChatInput = document.activeElement === dom.dialogueChatInput;
-    if (e.code === 'Escape') { closeDialogue(); return; }
-    if (inChatInput) return;
+    if (e.code === 'Escape') {
+      if (state.worldMapOpen) setWorldMapOpen(false);
+      else closeDialogue();
+      return;
+    }
+    if (state.worldMapOpen || inChatInput) return;
 
     if (['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) {
       audio.unlock();
@@ -203,6 +260,18 @@ function bindEvents() {
     if (state.dialogue.open) closeDialogue();
     startSceneTransition(state.currentSceneId === 'coast' ? 'town' : 'coast');
   });
+  dom.btnWorldMap.addEventListener('click', () => setWorldMapOpen(!state.worldMapOpen));
+  dom.btnWorldMapClose.addEventListener('click', () => setWorldMapOpen(false));
+  dom.worldMapOverlay.addEventListener('click', e => {
+    if (e.target === dom.worldMapOverlay) setWorldMapOpen(false);
+  });
+  dom.worldMapOverlay.querySelectorAll('.world-map-node').forEach(node => {
+    node.addEventListener('click', () => {
+      state.worldMapSelectedSpaceId = node.dataset.spaceId;
+      renderWorldMap();
+    });
+  });
+
   dom.btnResetQuest.addEventListener('click', () => {
     audio.unlock();
     resetQuestAndEntities();
