@@ -457,8 +457,8 @@ function drawDebugOverlay(ctx, camRect, sc) {
 export function renderMinimap() {
   const mctx = dom.mctx, w = dom.minimap.width, h = dom.minimap.height, sc = curScene();
   mctx.clearRect(0, 0, w, h);
-  mctx.fillStyle = '#255e80'; mctx.fillRect(0, 0, w, h);
-  const mapY = (ny) => ((ny - 0.45) / 0.55) * h;
+  mctx.fillStyle = sc.type === 'interior' ? '#59412f' : '#255e80'; mctx.fillRect(0, 0, w, h);
+  const mapY = (ny) => sc.type === 'interior' ? ((ny - 0.35) / 0.65) * h : ((ny - 0.45) / 0.55) * h;
 
   mctx.beginPath(); sc.walkablePoly.forEach((p, i) => i ? mctx.lineTo(p.x * w, mapY(p.y)) : mctx.moveTo(p.x * w, mapY(p.y))); mctx.closePath();
   mctx.fillStyle = sc.minimapColor || (sc.id === 'town' ? '#cbb286' : (sc.surfaceDefault === 'wood' ? '#b58a61' : '#5c9449')); mctx.fill();
