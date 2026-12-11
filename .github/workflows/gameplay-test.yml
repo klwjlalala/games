@@ -22,7 +22,9 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - name: Validate Whispering Coast world runtime
+      - name: Parse Whispering Coast validator
+        run: node --check prototypes/whispering_coast_walk/scripts/validate-world-runtime.mjs
+      - name: Validate Whispering Coast world runtime and resource graph
         run: node prototypes/whispering_coast_walk/scripts/validate-world-runtime.mjs
       - name: Run deterministic adversarial gameplay tests
         run: node prototypes/adversarial-tests.cjs
