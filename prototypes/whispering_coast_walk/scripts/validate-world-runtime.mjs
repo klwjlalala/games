@@ -1,5 +1,6 @@
 import { SCENES } from '../src/config/scenes.js';
 import { RESIDENT_DEFS } from '../src/config/residents.js';
+import { BUILDINGS } from '../src/world/definitions/buildings.js';
 import { INTERIOR_SCENES } from '../src/world/definitions/interior-scenes.js';
 import { OUTDOOR_SPACES } from '../src/world/definitions/spaces.js';
 import { SPACE_CONNECTIONS } from '../src/world/definitions/connections.js';
@@ -236,6 +237,58 @@ for (const startSceneId of Object.keys(SCENES)) {
   }
 }
 
+for (const building of Object.values(BUILDINGS)) {
+  const exterior = SCENES[building.exteriorSceneId];
+  const interior = SCENES[building.interiorSceneId];
+  const entrance = exterior?.portals.find(portal => portal.id === building.entrancePortalId);
+  const exit = interior?.portals.find(portal =>
+    portal.kind === 'exit' && portal.targetScene === building.exteriorSceneId
+  );
+
+  if (!exterior) errors.push(`Building exterior scene does not exist: ${building.id}/${building.exteriorSceneId}`);
+  if (!interior) errors.push(`Building interior scene does not exist: ${building.id}/${building.interiorSceneId}`);
+  if (!entrance || entrance.targetScene !== building.interiorSceneId || entrance.buildingId !== building.id) {
+    errors.push(`Building entrance does not match its definition: ${building.id}/${building.entrancePortalId}`);
+  }
+  if (interior && (interior.buildingId !== building.id || interior.exteriorSceneId !== building.exteriorSceneId)) {
+    errors.push(`Building interior ownership does not match: ${building.id}/${building.interiorSceneId}`);
+  }
+  if (!exit) errors.push(`Building interior has no return exit: ${building.id}/${building.interiorSceneId}`);
+
+  for (const modeId of building.opening.openModes) {
+    if (!TIME_MODES.some(mode => mode.id === modeId)) {
+      errors.push(`Building uses an unknown opening mode: ${building.id}/${modeId}`);
+    }
+  }
+
+  for (const service of building.services) {
+    if (!['available', 'planned'].includes(service.status)) {
+      errors.push(`Building service has an invalid status: ${building.id}/${service.id}`);
+    }
+  }
+
+  for (const workstation of building.workstations) {
+    const hotspot = interior?.hotspots.find(item => item.id === workstation.hotspotId);
+    if (!hotspot || hotspot.workstationId !== workstation.id) {
+      errors.push(`Building workstation hotspot does not match: ${building.id}/${workstation.id}`);
+    }
+    if (workstation.status !== 'inspectable') {
+      errors.push(`Building workstation has an unsupported runtime status: ${building.id}/${workstation.id}`);
+    }
+  }
+}
+
+for (const scene of Object.values(SCENES)) {
+  for (const hotspot of scene.hotspots || []) {
+    if (!hotspot.workstationId) continue;
+    const building = Object.values(BUILDINGS).find(item => item.interiorSceneId === scene.id);
+    const workstation = building?.workstations.find(item =>
+      item.id === hotspot.workstationId && item.hotspotId === hotspot.id
+    );
+    if (!workstation) errors.push(`Unregistered workstation hotspot: ${scene.id}/${hotspot.id}`);
+  }
+}
+
 for (const resident of RESIDENT_DEFS) {
   const homeScene = SCENES[resident.homeScene];
   if (!homeScene) {
@@ -271,6 +324,6 @@ if (errors.length) {
   process.exitCode = 1;
 } else {
   console.log(
-    `World runtime valid: ${OUTDOOR_SPACES.length} outdoor scenes, ${Object.keys(INTERIOR_SCENES).length} interiors, ${SPACE_CONNECTIONS.length} outdoor connections; all POIs and resident routes reachable.`
+    `World runtime valid: ${OUTDOOR_SPACES.length} outdoor scenes, ${Object.keys(INTERIOR_SCENES).length} interiors, ${Object.keys(BUILDINGS).length} buildings, ${SPACE_CONNECTIONS.length} outdoor connections; all POIs, building links and resident routes reachable.`
   );
 }
