@@ -10,6 +10,7 @@ import { createWorldEntityStore } from '../src/world/entities/world-entity-store
 import { advanceWorldClock, createWorldClock, formatWorldTime, getTimeModeIndex } from '../src/world/simulation/world-clock.js';
 import { advanceWeather, createWeatherState, getResourceGrowthRate, getResourceYield, isAdverseWeather } from '../src/world/simulation/weather.js';
 import { advanceResidentNeeds, chooseResidentNeedAction } from '../src/world/simulation/resident-needs.js';
+import { advanceRelationship, applyRelationshipEvent, createRelationshipState } from '../src/world/simulation/resident-relationships.js';
 import { INTERIOR_SCENES } from '../src/world/definitions/interior-scenes.js';
 import { OUTDOOR_SPACES } from '../src/world/definitions/spaces.js';
 import { SPACE_CONNECTIONS } from '../src/world/definitions/connections.js';
@@ -317,6 +318,17 @@ if (needState.energy <= 35 || needState.social >= 60 || needState.comfort <= 50 
   errors.push('Resident needs did not respond to rest, shelter and social contact.');
 }
 if (!ITEMS.prepared_meal || ITEMS.prepared_meal.category !== 'food') errors.push('Prepared meal is missing from the item catalog.');
+
+const relationship = createRelationshipState();
+advanceRelationship(relationship, 60, { socializing: true });
+applyRelationshipEvent(relationship, 'trade_completed');
+if (relationship.familiarity <= 0 || relationship.affinity <= 0 || relationship.trust <= 0 || relationship.commercialCredit <= 0) {
+  errors.push('Resident relationship dimensions did not respond to real interaction events.');
+}
+applyRelationshipEvent(relationship, 'trade_failed', 10);
+if (Object.values(relationship).some(value => value < 0 || value > 100)) {
+  errors.push('Resident relationship values escaped their normalized range.');
+}
 
 const entityStore = createWorldEntityStore();
 const validationSlime = { id: 'validation:slime', entityType: 'creature', speciesId: 'slime', sceneId: 'coast' };
