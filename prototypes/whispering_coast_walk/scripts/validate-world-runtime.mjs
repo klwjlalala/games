@@ -9,6 +9,7 @@ import { createResourceNode, harvestResourceNode, updateResourceNodes } from '..
 import { createWorldEntityStore } from '../src/world/entities/world-entity-store.js';
 import { advanceWorldClock, createWorldClock, formatWorldTime, getTimeModeIndex } from '../src/world/simulation/world-clock.js';
 import { advanceWeather, createWeatherState, getResourceGrowthRate, getResourceYield, isAdverseWeather } from '../src/world/simulation/weather.js';
+import { advanceResidentNeeds, chooseResidentNeedAction } from '../src/world/simulation/resident-needs.js';
 import { INTERIOR_SCENES } from '../src/world/definitions/interior-scenes.js';
 import { OUTDOOR_SPACES } from '../src/world/definitions/spaces.js';
 import { SPACE_CONNECTIONS } from '../src/world/definitions/connections.js';
@@ -298,6 +299,24 @@ if (getResourceYield('fish_trap', 2, { type: 'windy', intensity: 1 }) !== 1
   || !isAdverseWeather('fog')) {
   errors.push('Weather did not affect resource yield, growth or outdoor behavior.');
 }
+
+const needProfile = { hunger: 1, energy: 1, social: 1, comfort: 1, safety: 1 };
+if (chooseResidentNeedAction(
+  { hunger: 85, energy: 80, social: 20, comfort: 80, safety: 90 },
+  needProfile,
+  { foodStock: 1 }
+) !== 'eat') errors.push('Resident Utility AI did not choose an available meal for high hunger.');
+if (chooseResidentNeedAction(
+  { hunger: 95, energy: 10, social: 90, comfort: 20, safety: 20 },
+  needProfile,
+  { foodStock: 1, adverseWeather: true }
+) !== 'shelter') errors.push('Resident Utility AI did not prioritize shelter in unsafe weather.');
+const needState = { hunger: 20, energy: 35, social: 60, comfort: 50, safety: 50 };
+advanceResidentNeeds(needState, needProfile, { gameMinutes: 60, resting: true, indoor: true, socializing: true });
+if (needState.energy <= 35 || needState.social >= 60 || needState.comfort <= 50 || needState.safety <= 50) {
+  errors.push('Resident needs did not respond to rest, shelter and social contact.');
+}
+if (!ITEMS.prepared_meal || ITEMS.prepared_meal.category !== 'food') errors.push('Prepared meal is missing from the item catalog.');
 
 const entityStore = createWorldEntityStore();
 const validationSlime = { id: 'validation:slime', entityType: 'creature', speciesId: 'slime', sceneId: 'coast' };
