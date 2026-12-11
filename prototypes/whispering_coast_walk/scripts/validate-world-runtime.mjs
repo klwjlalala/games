@@ -1,8 +1,10 @@
 import { SCENES } from '../src/config/scenes.js';
+import { RESIDENT_DEFS } from '../src/config/residents.js';
 import { INTERIOR_SCENES } from '../src/world/definitions/interior-scenes.js';
 import { OUTDOOR_SPACES } from '../src/world/definitions/spaces.js';
 import { SPACE_CONNECTIONS } from '../src/world/definitions/connections.js';
 import { findSpaceRoute } from '../src/world/queries/space-graph.js';
+import { findSceneRoute } from '../src/world/queries/scene-graph.js';
 import { validateWorldDefinition } from '../src/world/validation/validate-world.js';
 
 function pointInPolygon(point, polygon) {
@@ -216,6 +218,51 @@ for (const start of OUTDOOR_SPACES) {
   }
 }
 
+for (const startSceneId of Object.keys(SCENES)) {
+  for (const targetSceneId of Object.keys(SCENES)) {
+    if (startSceneId === targetSceneId) continue;
+    const route = findSceneRoute(SCENES, startSceneId, targetSceneId);
+    if (!route) {
+      errors.push(`No resident route from ${startSceneId} to ${targetSceneId}`);
+      continue;
+    }
+    for (const step of route) {
+      const source = SCENES[step.fromSceneId];
+      const portal = source.portals.find(item => item.id === step.portalId);
+      if (!portal || portal.targetScene !== step.toSceneId) {
+        errors.push(`Resident route contains invalid portal: ${step.fromSceneId}/${step.portalId}`);
+      }
+    }
+  }
+}
+
+for (const resident of RESIDENT_DEFS) {
+  const homeScene = SCENES[resident.homeScene];
+  if (!homeScene) {
+    errors.push(`Resident home scene does not exist: ${resident.id}/${resident.homeScene}`);
+    continue;
+  }
+  if (!homeScene.pois?.[resident.homePoi]) {
+    errors.push(`Resident home POI does not exist: ${resident.id}/${resident.homePoi}`);
+  }
+  for (const [scheduleId, schedule] of Object.entries(resident.schedule)) {
+    const targetScene = SCENES[schedule.sceneId];
+    if (!targetScene) {
+      errors.push(`Resident schedule scene does not exist: ${resident.id}/${scheduleId}/${schedule.sceneId}`);
+      continue;
+    }
+    const poiIds = schedule.poiIds || (schedule.poiId ? [schedule.poiId] : []);
+    for (const poiId of poiIds) {
+      if (!targetScene.pois?.[poiId]) {
+        errors.push(`Resident schedule POI does not exist: ${resident.id}/${scheduleId}/${poiId}`);
+      }
+    }
+    if (!findSceneRoute(SCENES, resident.homeScene, schedule.sceneId)) {
+      errors.push(`Resident cannot route from home to schedule: ${resident.id}/${scheduleId}`);
+    }
+  }
+}
+
 for (const warning of warnings) console.warn(`[world warning] ${warning}`);
 for (const error of errors) console.error(`[world error] ${error}`);
 
@@ -224,6 +271,6 @@ if (errors.length) {
   process.exitCode = 1;
 } else {
   console.log(
-    `World runtime valid: ${OUTDOOR_SPACES.length} outdoor scenes, ${Object.keys(INTERIOR_SCENES).length} interiors, ${SPACE_CONNECTIONS.length} outdoor connections; all points reachable.`
+    `World runtime valid: ${OUTDOOR_SPACES.length} outdoor scenes, ${Object.keys(INTERIOR_SCENES).length} interiors, ${SPACE_CONNECTIONS.length} outdoor connections; all POIs and resident routes reachable.`
   );
 }
