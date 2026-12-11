@@ -2,7 +2,7 @@ name: Deploy static arcade to GitHub Pages
 
 on:
   push:
-    branches: [main, fix/whispering-coast-core-systems]
+    branches: [main]
   workflow_dispatch:
 
 permissions:
