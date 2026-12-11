@@ -106,6 +106,18 @@ function renderWorldMap() {
   const currentSpace = OUTDOOR_SPACES.find(space => space.id === currentSpaceId);
   const route = findSpaceRoute(OUTDOOR_SPACES, SPACE_CONNECTIONS, currentSpaceId, targetSpaceId);
 
+  dom.worldMapLines.replaceChildren();
+  for (const connection of SPACE_CONNECTIONS) {
+    const from = OUTDOOR_SPACES.find(space => space.id === connection.from.spaceId);
+    const to = OUTDOOR_SPACES.find(space => space.id === connection.to.spaceId);
+    const line = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    line.setAttribute(
+      'd',
+      `M ${from.mapPosition.x * 1000} ${from.mapPosition.y * 620} L ${to.mapPosition.x * 1000} ${to.mapPosition.y * 620}`
+    );
+    dom.worldMapLines.append(line);
+  }
+
   dom.worldMapOverlay.querySelectorAll('.world-map-node').forEach(node => {
     const space = OUTDOOR_SPACES.find(item => item.id === node.dataset.spaceId);
     const isCurrent = node.dataset.spaceId === currentSpaceId;
