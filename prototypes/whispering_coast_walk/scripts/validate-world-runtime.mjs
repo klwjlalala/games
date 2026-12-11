@@ -1,4 +1,5 @@
 import { SCENES } from '../src/config/scenes.js';
+import { INTERIOR_SCENES } from '../src/world/definitions/interior-scenes.js';
 import { OUTDOOR_SPACES } from '../src/world/definitions/spaces.js';
 import { SPACE_CONNECTIONS } from '../src/world/definitions/connections.js';
 import { findSpaceRoute } from '../src/world/queries/space-graph.js';
@@ -20,6 +21,58 @@ function isWalkable(point, scene) {
   if (point.x < 0.01 || point.x > 0.99 || point.y < 0.01 || point.y > 0.99) return false;
   if (!pointInPolygon(point, scene.walkablePoly)) return false;
   return !(scene.obstacles || []).some(obstacle => pointInPolygon(point, obstacle));
+}
+
+function findReachableTargets(scene, targets) {
+  const columns = 64, rows = 36;
+  const grid = Array.from({ length: rows }, (_, row) =>
+    Array.from({ length: columns }, (_, column) =>
+      isWalkable({ x: (column + 0.5) / columns, y: (row + 0.5) / rows }, scene)
+    )
+  );
+  const toCell = point => ({
+    column: Math.max(0, Math.min(columns - 1, Math.floor(point.x * columns))),
+    row: Math.max(0, Math.min(rows - 1, Math.floor(point.y * rows)))
+  });
+  const nearestWalkable = point => {
+    const origin = toCell(point);
+    if (grid[origin.row][origin.column]) return origin;
+    for (let radius = 1; radius <= 3; radius++) {
+      for (let dy = -radius; dy <= radius; dy++) {
+        for (let dx = -radius; dx <= radius; dx++) {
+          if (Math.abs(dx) !== radius && Math.abs(dy) !== radius) continue;
+          const column = origin.column + dx, row = origin.row + dy;
+          if (column >= 0 && column < columns && row >= 0 && row < rows && grid[row][column]) {
+            return { column, row };
+          }
+        }
+      }
+    }
+    return null;
+  };
+
+  const start = nearestWalkable(scene.spawnDefault);
+  if (!start) return targets.map(target => target.id);
+  const queue = [start];
+  const visited = new Set([start.row * columns + start.column]);
+  const directions = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]];
+  for (let index = 0; index < queue.length; index++) {
+    const current = queue[index];
+    for (const [dx, dy] of directions) {
+      const column = current.column + dx, row = current.row + dy;
+      if (column < 0 || column >= columns || row < 0 || row >= rows || !grid[row][column]) continue;
+      if (dx && dy && (!grid[current.row][column] || !grid[row][current.column])) continue;
+      const key = row * columns + column;
+      if (visited.has(key)) continue;
+      visited.add(key);
+      queue.push({ column, row });
+    }
+  }
+
+  return targets.filter(target => {
+    const cell = nearestWalkable(target);
+    return !cell || !visited.has(cell.row * columns + cell.column);
+  }).map(target => target.id);
 }
 
 function sameIds(actual, expected) {
@@ -65,6 +118,13 @@ for (const space of OUTDOOR_SPACES) {
     if (!isWalkable(poi, scene)) errors.push(`POI is not walkable: ${space.id}/${poi.id}`);
   }
 
+  const unreachable = findReachableTargets(scene, [
+    ...Object.values(scene.pois || {}),
+    ...(scene.portals || []),
+    ...(scene.hotspots || [])
+  ]);
+  for (const id of unreachable) errors.push(`POI or portal is unreachable from spawn: ${space.id}/${id}`);
+
   for (const portal of scene.portals || []) {
     if (!isWalkable(portal, scene)) {
       errors.push(`Portal is not walkable: ${space.id}/${portal.id}`);
@@ -77,6 +137,52 @@ for (const space of OUTDOOR_SPACES) {
     if (!isWalkable(portal.targetSpawn, target)) {
       errors.push(`Portal arrival point is not walkable: ${space.id}/${portal.id} -> ${portal.targetScene}`);
     }
+  }
+}
+
+for (const [sceneId, scene] of Object.entries(INTERIOR_SCENES)) {
+  if (SCENES[sceneId] !== scene) errors.push(`Interior scene is not registered in SCENES: ${sceneId}`);
+  if (scene.type !== 'interior') errors.push(`Interior scene has wrong type: ${sceneId}`);
+  if (!SCENES[scene.exteriorSceneId]) {
+    errors.push(`Interior scene references missing exterior: ${sceneId}`);
+    continue;
+  }
+  if (!isWalkable(scene.spawnDefault, scene)) {
+    errors.push(`Interior spawn is blocked or outside walkable ground: ${sceneId}`);
+  }
+
+  for (const poi of Object.values(scene.pois || {})) {
+    if (!isWalkable(poi, scene)) errors.push(`Interior POI is not walkable: ${sceneId}/${poi.id}`);
+  }
+  for (const hotspot of scene.hotspots || []) {
+    if (!isWalkable(hotspot, scene)) errors.push(`Interior hotspot is not walkable: ${sceneId}/${hotspot.id}`);
+  }
+
+  const unreachable = findReachableTargets(scene, [
+    ...Object.values(scene.pois || {}),
+    ...(scene.portals || []),
+    ...(scene.hotspots || [])
+  ]);
+  for (const id of unreachable) errors.push(`Interior point is unreachable from spawn: ${sceneId}/${id}`);
+
+  const exits = (scene.portals || []).filter(portal => portal.kind === 'exit');
+  if (exits.length !== 1) errors.push(`Interior must define exactly one exit portal: ${sceneId}`);
+  for (const portal of exits) {
+    if (portal.targetScene !== scene.exteriorSceneId) {
+      errors.push(`Interior exit targets the wrong exterior: ${sceneId}/${portal.id}`);
+    }
+    const exterior = SCENES[portal.targetScene];
+    if (!exterior || !isWalkable(portal.targetSpawn, exterior)) {
+      errors.push(`Interior exit arrival is not walkable: ${sceneId}/${portal.id}`);
+    }
+  }
+
+  const exterior = SCENES[scene.exteriorSceneId];
+  const entrance = exterior.portals.find(portal => portal.targetScene === sceneId && portal.kind === 'door');
+  if (!entrance) {
+    errors.push(`Exterior scene has no matching building entrance: ${sceneId}`);
+  } else if (!isWalkable(entrance.targetSpawn, scene)) {
+    errors.push(`Building entrance arrival is not walkable: ${sceneId}`);
   }
 }
 
@@ -111,6 +217,6 @@ if (errors.length) {
   process.exitCode = 1;
 } else {
   console.log(
-    `World runtime valid: ${OUTDOOR_SPACES.length} scenes, ${SPACE_CONNECTIONS.length} connections, all POIs and portal arrivals walkable.`
+    `World runtime valid: ${OUTDOOR_SPACES.length} outdoor scenes, ${Object.keys(INTERIOR_SCENES).length} interiors, ${SPACE_CONNECTIONS.length} outdoor connections; all points reachable.`
   );
 }
