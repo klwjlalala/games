@@ -1,4 +1,4 @@
-import { SCENES } from '../src/config/scenes.js';
+import { SCENES, TIME_MODES } from '../src/config/scenes.js';
 import { RESIDENT_DEFS } from '../src/config/residents.js';
 import { BUILDINGS } from '../src/world/definitions/buildings.js';
 import { INTERIOR_SCENES } from '../src/world/definitions/interior-scenes.js';
