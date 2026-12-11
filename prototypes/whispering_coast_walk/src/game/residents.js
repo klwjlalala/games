@@ -404,7 +404,16 @@ export function updateResidents(dt) {
 
     // Off-screen residents still traverse the same portal graph, one adjacent scene at a time.
     if (res.sceneId !== state.currentSceneId) {
-      if (res.sceneId !== res.targetSceneId && !res.routeUnavailable) {
+      if (res.sceneId === res.targetSceneId) {
+        const targetPoi = SCENES[res.sceneId].pois?.[res.targetPoiId];
+        if (targetPoi && res.currentPoiId !== res.targetPoiId) {
+          res.x = targetPoi.x;
+          res.y = targetPoi.y;
+          res.currentPoiId = res.targetPoiId;
+          res.path = [];
+        }
+        res.crossTravelTimer = 0;
+      } else if (!res.routeUnavailable) {
         const step = res.route[0];
         if (!step) throw new Error(`Resident route ended before destination: ${res.id} ${res.sceneId} -> ${res.targetSceneId}`);
         res.crossTravelTimer += dt;
