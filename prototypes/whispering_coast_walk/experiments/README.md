@@ -8,10 +8,11 @@
 
 在仓库根目录执行：
 
-\`\`\`bash
+```bash
 cd prototypes/whispering_coast_walk/experiments
+npm run check
 npm run start
-\`\`\`
+```
 
 浏览器打开 http://127.0.0.1:4177。
 
@@ -23,16 +24,20 @@ npm run start
 
 Windows PowerShell 示例：
 
-\`\`\`powershell
+```powershell
 $env:OPENAI_API_KEY="你的 API Key"
 $env:OPENAI_BASE_URL="https://api.openai.com/v1"
 $env:OPENAI_MODEL="你的模型名称"
 npm run start
-\`\`\`
+```
 
 兼容服务可以替换 OPENAI_BASE_URL，例如使用支持 OpenAI 兼容 Chat Completions 的模型服务。服务默认只监听 127.0.0.1。
 
-真实模型实验：C03、C04、C05、D02、D03。没有配置模型时，这些实验会明确显示 needs-model，不会使用预写回复伪装成模型结果。
+真实模型实验：C03、C04、C05、D02、D03。没有配置模型时，这些实验会明确显示 needs-model，不会使用预写回复伪装成模型结果。认证错误、超时和模型输出未通过规则校验会分别显示具体原因。
+
+- C04 成功启动捕鱼后会保留活动回执。模型汇报失败时，可在原结果上选择「重试模型汇报」。
+- D02 记录交易讨论，结果里的交易状态显示「未结算」。已经付款或交货的断言会要求模型更正。
+- D03 可设置两条鱼的采购总预算。采购单在收到报价及结算时检查总价，成交后提供包含报价 ID、世界事件 ID 和总价的回执。
 
 ## 实验清单
 

@@ -2,7 +2,8 @@ import {
   ITEM_DEFS, createWorld, createEventBus, advanceClock, formatClock, findSpacePath,
   moveResident, observeWorld, harvestResource, startActivity, cancelActivity,
   advanceWorld, produceRecipe, executeTrade, saveWorld, loadWorld, advanceOffline,
-  applyRelationshipEvent, publishEvent, inventoryCount, validateWorld, transferItems
+  publishEvent, inventoryCount, validateWorld, transferItems, checkTradeQuote, createPurchaseOrder,
+  startConversation, endConversation, sendMessage
 } from './core.js';
 
 export const DEMOS = [
@@ -18,7 +19,7 @@ export const DEMOS = [
   ['B','B02','局部环境感知','验证 NPC 只观察所在地点的公开信息。'],
   ['B','B03','跨区域路径规划','验证世界区域图的可达性与路径选择。'],
   ['B','B04','世界行为工具执行','验证工具调用能够创建真实世界活动。'],
-  ['B','B05','NPC 消息与对话通道','验证消息发送、投递、接收和结束会话。'],
+  ['B','B05','NPC 消息与对话通道','验证消息发送、有效内容和收件箱投递。'],
   ['B','B06','交易工具与权限','验证交易工具只提交意图，结算仍由世界规则执行。'],
   ['C','C01','NPC 上下文组装','验证固定设定、当前状态、观察和记忆的分层注入。'],
   ['C','C02','个人记忆检索','验证记忆写入、相关性排序、重要性和遗忘边界。'],
@@ -41,6 +42,7 @@ export const DEMOS = [
 
 const copy = value => JSON.parse(JSON.stringify(value));
 const clamp = (n, min, max) => Math.max(min, Math.min(max, n));
+const isRecord = value => value !== null && typeof value === 'object' && !Array.isArray(value);
 const residentView = actor => ({
   id: actor.id, name: actor.profile.name, role: actor.profile.role,
   location: actor.state.location, money: actor.state.money,
@@ -57,7 +59,7 @@ const snapshot = world => ({
 const result = (summary, details, world, extra = {}) => ({
   status: 'ok', summary, details,
   state: world ? snapshot(world) : null,
-  events: world ? copy(world.events.slice(-24)) : [],
+  events: world ? copy(world.events) : [],
   ...extra
 });
 
@@ -76,8 +78,10 @@ function createMemoryStore(initial = []) {
         const hits = terms.filter(term => haystack.includes(term)).length;
         const ageHours = Math.max(0, (now - entry.createdAt) / 3600000);
         const recency = 1 / (1 + ageHours / 24);
-        return { ...copy(entry), score: hits * 3 + entry.importance * 0.7 + recency };
-      }).filter(entry => entry.score > 0.8).sort((a, b) => b.score - a.score).slice(0, limit);
+        return { ...copy(entry), hits, score: hits * 3 + entry.importance * 0.7 + recency };
+      }).filter(entry => entry.hits > 0)
+        .sort((a, b) => b.hits - a.hits || b.score - a.score)
+        .slice(0, limit);
     },
     list: () => copy(entries)
   };
@@ -101,23 +105,26 @@ function buildNpcContext(world, residentId, memories = [], knownFacts = []) {
 }
 
 function schemaCheck(args, schema) {
-  if (!args || typeof args !== 'object' || Array.isArray(args)) return 'arguments-must-be-object';
-  for (const key of schema.required || []) if (!(key in args)) return 'missing-required:' + key;
+  if (!isRecord(args)) return 'arguments-must-be-object';
+  for (const key of schema.required || []) if (!Object.hasOwn(args, key)) return 'missing-required:' + key;
   for (const [key, value] of Object.entries(args)) {
-    const rule = schema.properties?.[key];
+    const rule = Object.hasOwn(schema.properties, key) ? schema.properties[key] : null;
     if (!rule) {
       if (schema.additionalProperties === false) return 'unknown-argument:' + key;
       continue;
     }
     if (rule.type === 'string' && typeof value !== 'string') return 'invalid-type:' + key;
     if (rule.type === 'number' && (typeof value !== 'number' || !Number.isFinite(value))) return 'invalid-type:' + key;
-    if (rule.type === 'integer' && !Number.isInteger(value)) return 'invalid-type:' + key;
+    if (rule.type === 'integer' && !Number.isSafeInteger(value)) return 'invalid-type:' + key;
     if (rule.enum && !rule.enum.includes(value)) return 'invalid-value:' + key;
+    if ((rule.minimum !== undefined && value < rule.minimum) || (rule.maximum !== undefined && value > rule.maximum)) {
+      return 'out-of-range:' + key;
+    }
   }
   return null;
 }
 
-function createToolRegistry(world, actorId) {
+function createToolRegistry(world, actorId, purchaseOrderId) {
   const specs = {
     observe_environment: {
       description: '观察当前地点的公开环境信息。',
@@ -125,17 +132,17 @@ function createToolRegistry(world, actorId) {
       execute: () => observeWorld(world, actorId)
     },
     move_to: {
-      description: '前往一个可达地点。长距离路径由世界地图计算。',
-      parameters: { type: 'object', properties: { location: { type: 'string' } }, required: ['location'], additionalProperties: false },
+      description: '前往一个可达地点。location 必须是空间 ID，不是资源 ID。',
+      parameters: { type: 'object', properties: { location: { type: 'string', enum: Object.keys(world.spaces) } }, required: ['location'], additionalProperties: false },
       execute: args => moveResident(world, actorId, args.location)
     },
     start_activity: {
-      description: '在当前地点开始一项异步工作。',
+      description: '在当前地点开始异步工作。捕鱼参数示例：{"type":"fishing","location":"harbor"}。成功会创建活动。',
       parameters: {
         type: 'object',
         properties: {
           type: { type: 'string', enum: ['fishing', 'rest', 'foraging'] },
-          location: { type: 'string' }, duration: { type: 'number' }, quantity: { type: 'integer' },
+          location: { type: 'string', enum: Object.keys(world.spaces) }, duration: { type: 'number', minimum: 1 }, quantity: { type: 'integer', minimum: 1 },
           resourceId: { type: 'string' }, itemId: { type: 'string' }
         },
         required: ['type', 'location'], additionalProperties: false
@@ -150,13 +157,7 @@ function createToolRegistry(world, actorId) {
     send_message: {
       description: '向另一位居民发送一条消息。',
       parameters: { type: 'object', properties: { recipientId: { type: 'string' }, text: { type: 'string' } }, required: ['recipientId', 'text'], additionalProperties: false },
-      execute: args => {
-        if (!world.residents[args.recipientId]) return { ok: false, reason: 'unknown-recipient' };
-        const message = { id: 'message-' + (world.messages.length + 1), from: actorId, to: args.recipientId, text: args.text, day: world.clock.day, minute: world.clock.minute };
-        world.messages.push(message);
-        publishEvent(world, 'message-sent', { messageId: message.id, from: actorId, to: args.recipientId });
-        return { ok: true, message };
-      }
+      execute: args => sendMessage(world, actorId, args.recipientId, args.text)
     },
     propose_trade: {
       description: '向同地点的另一位居民提出交易，交易不会在提出时自动结算。',
@@ -164,25 +165,33 @@ function createToolRegistry(world, actorId) {
         type: 'object',
         properties: {
           counterpartyId: { type: 'string' }, side: { type: 'string', enum: ['sell', 'buy'] },
-          itemId: { type: 'string' }, quantity: { type: 'integer' }, pricePerUnit: { type: 'number' }
+          itemId: { type: 'string' }, quantity: { type: 'integer', minimum: 1 }, pricePerUnit: { type: 'integer', minimum: 0 }
         },
         required: ['counterpartyId', 'side', 'itemId', 'quantity', 'pricePerUnit'], additionalProperties: false
       },
       execute: args => {
-        const counterparty = world.residents[args.counterpartyId];
+        const counterparty = Object.hasOwn(world.residents, args.counterpartyId) ? world.residents[args.counterpartyId] : null;
         if (!counterparty || args.counterpartyId === actorId) return { ok: false, reason: 'invalid-counterparty' };
-        if (counterparty.state.location !== world.residents[actorId].state.location) return { ok: false, reason: 'participants-not-co-located' };
-        world.tradeOffers ||= {};
-        const offerId = 'trade-offer-' + (Object.keys(world.tradeOffers).length + 1);
         const sellerId = args.side === 'sell' ? actorId : args.counterpartyId;
         const buyerId = args.side === 'sell' ? args.counterpartyId : actorId;
+        const quote = checkTradeQuote(world, sellerId, buyerId, args.itemId, args.quantity, args.pricePerUnit, purchaseOrderId);
+        if (!quote.ok) {
+          if (quote.reason === 'purchase-budget-exceeded') {
+            publishEvent(world, 'trade-offer-blocked', {
+              purchaseOrderId, from: actorId, to: args.counterpartyId, pricePerUnit: args.pricePerUnit, ...quote
+            });
+          }
+          return quote;
+        }
+        const offerId = 'trade-offer-' + (Object.keys(world.tradeOffers).length + 1);
         const offer = {
           id: offerId, from: actorId, to: args.counterpartyId, sellerId, buyerId,
-          itemId: args.itemId, quantity: args.quantity, pricePerUnit: args.pricePerUnit,
+          itemId: args.itemId, quantity: args.quantity, pricePerUnit: args.pricePerUnit, total: quote.total,
           status: 'pending'
         };
+        if (purchaseOrderId !== undefined) offer.purchaseOrderId = purchaseOrderId;
         world.tradeOffers[offerId] = offer;
-        publishEvent(world, 'trade-offer-created', { offerId, from: actorId, to: args.counterpartyId });
+        publishEvent(world, 'trade-offer-created', { offerId, purchaseOrderId, from: actorId, to: args.counterpartyId, total: quote.total });
         return { ok: true, offer: copy(offer) };
       }
     },
@@ -197,15 +206,20 @@ function createToolRegistry(world, actorId) {
         const offer = world.tradeOffers?.[args.offerId];
         if (!offer || offer.status !== 'pending') return { ok: false, reason: 'trade-offer-not-pending' };
         if (offer.to !== actorId) return { ok: false, reason: 'not-trade-offer-recipient' };
+        if (offer.purchaseOrderId !== purchaseOrderId) return { ok: false, reason: 'purchase-order-terms-mismatch' };
         if (args.decision === 'reject') {
           offer.status = 'rejected';
           publishEvent(world, 'trade-offer-rejected', { offerId: offer.id, by: actorId });
           return { ok: true, status: offer.status };
         }
-        const settlement = executeTrade(world, offer.sellerId, offer.buyerId, offer.itemId, offer.quantity, offer.pricePerUnit);
+        const settlement = executeTrade(world, offer.sellerId, offer.buyerId, offer.itemId, offer.quantity, offer.pricePerUnit, {
+          purchaseOrderId: offer.purchaseOrderId, offerId: offer.id
+        });
         offer.status = settlement.ok ? 'completed' : 'failed';
         offer.settlement = copy(settlement);
-        publishEvent(world, 'trade-offer-responded', { offerId: offer.id, by: actorId, status: offer.status });
+        publishEvent(world, 'trade-offer-responded', {
+          offerId: offer.id, by: actorId, status: offer.status, reason: settlement.reason
+        });
         return { ok: settlement.ok, status: offer.status, settlement };
       }
     }
@@ -217,31 +231,217 @@ function createToolRegistry(world, actorId) {
     names: () => Object.keys(specs),
     execute(name, args, principal = actorId) {
       if (principal !== actorId) return { ok: false, reason: 'principal-not-authorized' };
-      const spec = specs[name];
+      const spec = Object.hasOwn(specs, name) ? specs[name] : null;
       if (!spec) return { ok: false, reason: 'unknown-tool' };
-      const invalid = schemaCheck(args || {}, spec.parameters);
+      const invalid = schemaCheck(args === undefined ? {} : args, spec.parameters);
       if (invalid) return { ok: false, reason: invalid };
-      return spec.execute(args || {});
+      return spec.execute(args === undefined ? {} : args);
     }
   };
 }
 
-function parseJson(text) {
-  const source = String(text || '');
-  const start = source.indexOf('{');
-  const end = source.lastIndexOf('}');
-  if (start < 0 || end <= start) throw new Error('model-response-does-not-contain-json-object');
-  return JSON.parse(source.slice(start, end + 1));
+function assistantMessage(response) {
+  const message = response?.choices?.[0]?.message;
+  if (!isRecord(message) || (typeof message.content !== 'string' && !Array.isArray(message.tool_calls))) {
+    throw new Error('模型没有返回有效的 assistant message');
+  }
+  return message;
 }
+
+function modelText(response) {
+  const content = assistantMessage(response).content;
+  if (typeof content !== 'string' || !content.trim()) throw new Error('模型没有返回有效文本');
+  return content.trim();
+}
+
+function parseJson(text) {
+  const fenced = typeof text === 'string' && text.trim().match(/^```(?:json)?\s*([\s\S]+?)\s*```$/i);
+  const value = JSON.parse(fenced ? fenced[1] : text);
+  if (!isRecord(value)) throw new Error('模型输出必须是 JSON 对象');
+  return value;
+}
+
 function requireModel(callModel) {
-  if (typeof callModel !== 'function') throw new Error('模型服务不可用。请配置 OPENAI_API_KEY、OPENAI_MODEL 后启动本地服务。');
+  if (typeof callModel !== 'function') {
+    const error = new Error('请配置 OPENAI_API_KEY、OPENAI_MODEL 后启动本地服务。');
+    error.code = 'provider-not-configured';
+    throw error;
+  }
   return callModel;
 }
+
+function modelFailure(error, summary, world, details = {}) {
+  return result(summary, { ...details, reason: error.message, httpStatus: error.httpStatus }, world, {
+    status: error.code === 'provider-not-configured' ? 'needs-model' : 'error'
+  });
+}
+
+function activityReportText(reply) {
+  const text = modelText(reply);
+  if (assistantMessage(reply).tool_calls?.length || text.includes('<tool_call>')) {
+    throw new Error('模型未返回纯文本活动汇报');
+  }
+  return text;
+}
+
+// Reuse the committed receipt and its world snapshot when only the provider report failed.
+export async function retryActivityReport(previous, callModel) {
+  const receipt = previous?.details?.activityReceipt;
+  if (previous?.status !== 'partial' || !receipt) throw new Error('没有待汇报的活动回执');
+  const details = { ...previous.details };
+  try {
+    const model = requireModel(callModel);
+    const reply = await model({
+      messages: [
+        { role: 'system', content: '依据世界已经提交的活动回执，用一句中文汇报当前状态。仅汇报，不发起新行动。' },
+        { role: 'user', content: JSON.stringify(receipt) }
+      ],
+      temperature: 0.1,
+      max_tokens: 100
+    });
+    details.report = { status: 'completed', text: activityReportText(reply) };
+    return { ...previous, status: 'ok', summary: '沿用原活动回执，模型汇报完成', details };
+  } catch (error) {
+    details.report = { status: 'pending', reason: error.message, httpStatus: error.httpStatus };
+    return { ...previous, details };
+  }
+}
+
+const jsonResponse = { type: 'json_object' };
+export const DEFAULT_PURCHASE_BUDGET = 10;
+const tradeItem = { counterpartyId: 'merchant', side: 'sell', itemId: 'fish_raw', quantity: 2, pricePerUnit: 4 };
+
+function planResponseFormat(world, readOnlyRepair) {
+  const locations = { type: 'string', enum: Object.keys(world.spaces) };
+  const argumentShapes = {
+    inspect_inventory: {},
+    move_to: { location: locations },
+    start_activity: { type: { type: 'string', enum: ['fishing'] }, location: locations }
+  };
+  const tools = readOnlyRepair ? [['inspect_inventory', argumentShapes.inspect_inventory]] : Object.entries(argumentShapes);
+  const branches = tools.map(([name, properties]) => ({
+    type: 'object', additionalProperties: false, required: ['tool', 'arguments'],
+    properties: {
+      tool: { type: 'string', enum: [name] },
+      arguments: { type: 'object', properties, required: Object.keys(properties), additionalProperties: false }
+    }
+  }));
+  return {
+    type: 'json_schema',
+    json_schema: {
+      name: 'npc_plan', strict: true,
+      schema: {
+        type: 'object', additionalProperties: false, required: ['goal', 'steps'],
+        properties: {
+          goal: { type: 'string' },
+          steps: {
+            type: 'array', minItems: readOnlyRepair ? readOnlyRepair.minSteps : 2,
+            maxItems: readOnlyRepair ? 1 : 6, items: { anyOf: branches }
+          }
+        }
+      }
+    }
+  };
+}
+
+function completeCheckpoint(world, cursor) {
+  const fisher = world.residents.fisher;
+  const merchant = world.residents.merchant;
+  if (cursor === 0) {
+    const move = moveResident(world, fisher.id, 'market');
+    if (!move.ok) throw new Error(move.reason);
+  } else if (cursor === 1) {
+    const offer = createToolRegistry(world, fisher.id).execute('propose_trade', tradeItem);
+    if (!offer.ok) throw new Error(offer.reason);
+    const trade = createToolRegistry(world, merchant.id).execute('respond_to_trade', { offerId: offer.offer.id, decision: 'accept' });
+    if (!trade.ok) throw new Error(trade.settlement?.reason ?? trade.reason);
+  } else {
+    if (fisher.state.money !== 40 || merchant.state.money !== 92 ||
+        inventoryCount(fisher.state.inventory, 'fish_raw') !== 2 || inventoryCount(merchant.state.inventory, 'fish_raw') !== 2) {
+      throw new Error('checkpoint-settlement-does-not-match-world');
+    }
+    publishEvent(world, 'task-result-reviewed', { residentId: fisher.id, taskId: 'task-fisher-income' });
+  }
+}
+
+function readCheckpoint(storage, key) {
+  const raw = storage.getItem(key);
+  if (raw === null) return { cursor: 0, world: createWorld() };
+  try {
+    const data = parseJson(raw);
+    if (data.version !== 2 || !Number.isInteger(data.cursor) || data.cursor < 0 || data.cursor > 3 ||
+        data.revision !== data.cursor + 1) throw new Error('checkpoint-version-or-cursor-invalid');
+    const world = loadWorld(data.world);
+    const moved = data.cursor >= 1;
+    const traded = data.cursor >= 2;
+    const reviewed = data.cursor >= 3;
+    const fisher = world.residents.fisher;
+    const merchant = world.residents.merchant;
+    const [movement] = world.events.filter(event => event.type === 'resident-moved');
+    const trades = world.events.filter(event => event.type === 'trade-completed');
+    const [trade] = trades;
+    if (fisher?.state.location !== (moved ? 'market' : 'harbor') ||
+        (moved && (movement?.payload.residentId !== 'fisher' || movement.payload.to !== 'market')) ||
+        fisher.state.money !== (traded ? 40 : 32) ||
+        inventoryCount(fisher.state.inventory, 'fish_raw') !== (traded ? 2 : 4) ||
+        merchant?.state.money !== (traded ? 92 : 100) ||
+        inventoryCount(merchant.state.inventory, 'fish_raw') !== (traded ? 2 : 0) ||
+        trades.length !== Number(traded) ||
+        (traded && (trade.payload.total !== 8 || trade.payload.sellerId !== 'fisher' || trade.payload.buyerId !== 'merchant')) ||
+        world.events.filter(event => event.type === 'task-result-reviewed').length !== Number(reviewed)) {
+      throw new Error('checkpoint-world-does-not-match-cursor');
+    }
+    return { cursor: data.cursor, world };
+  } catch (error) {
+    storage.setItem(key + ':rejected', raw);
+    return { cursor: 0, world: createWorld(), recovery: error.message };
+  }
+}
+
+function checkpointView(cursor) {
+  return {
+    id: 'task-fisher-income', goal: '获得鱼市收入', cursor, revision: cursor + 1,
+    status: cursor === 3 ? 'completed' : 'running',
+    steps: ['move-to-market', 'sell-fish', 'review-result'].map((action, index) => ({
+      action, status: index < cursor ? 'completed' : 'pending'
+    }))
+  };
+}
+
 function visualActors(world, ids) {
   return ids.map((id, index) => {
     const actor = world.residents[id];
     return { id, name: actor.profile.name, x: 110 + index * 190, y: 135, color: ['#70c6b0', '#83b9e8', '#e5bc72', '#d79bdb'][index % 4], state: actor.state.currentActivityId ? 'working' : 'idle' };
   });
+}
+
+function dialogueIssue(text, transcript, agentId) {
+  const completionClaim = /钱货两清|银货两讫|交易(?:已|已经)完成|(?:已|已经)(?:收款|收到钱|付钱|付款|付清|支付|交货|交付|取走)|(?:付款|支付|付)了|(?:付清|付过|付好|收下|收讫|交付|交货|拿到了鱼)(?:了|[，。！？；])|(?:我现在|我这就)(?:付|支付|交货)|这是[零一二两三四五六七八九十百\d]+(?:枚|块)?(?:金币|铜钱|钱)/;
+  const conditional = /^(?:如果|若|等|待|假如)|(?:确认|结算|成交|取货)后|(?:可以|愿意|将|会|打算|还没|尚未|没有|没)\s*(?:现在)?\s*(?:付清|支付|付钱|付款|交货)/;
+  if (text.split(/[，。！？；]/).some(clause =>
+    !conditional.test(clause.trim()) && completionClaim.test(clause.trim() + '。'))) {
+    return '会话尚未结算，台词不能确认付款或交货';
+  }
+  const normalize = line => line.normalize().replace(/[\p{P}\p{Z}]/gu, '');
+  const candidate = normalize(text);
+  const substantialClauses = text.split(/[，。！？；]/).map(normalize).filter(clause => clause.length >= 12);
+  const phrases = line => new Set(Array.from({ length: Math.max(0, line.length - 2) },
+    (_, index) => line.slice(index, index + 3)));
+  const candidatePhrases = phrases(candidate);
+  for (const entry of transcript) {
+    const previous = normalize(entry.text);
+    if (previous === candidate) return '答复复述了已有台词';
+    if (substantialClauses.some(clause => previous.includes(clause))) return '答复复述了已有完整子句';
+    const previousPhrases = phrases(previous);
+    const shared = [...candidatePhrases].filter(phrase => previousPhrases.has(phrase)).length;
+    if (shared >= 6 && shared / Math.min(candidatePhrases.size, previousPhrases.size) >= 0.8) {
+      return '答复与已有台词过于相似';
+    }
+  }
+  const sellerPays = /我(?:(?:可以|只能|愿意|会|先|再|来|就|得|负责)){0,3}(?:付(?:钱|款)|给你(?:钱|金币)|给(?:你)?[零一二两三四五六七八九十百\d]+枚?(?:金币|硬币|钱)?[，。！？；]|买(?:你的|鱼))/;
+  const buyerSells = /我(?:(?:这边|可以|会|来|先|再)){0,3}(?:给[你您]鱼|把鱼(?:拿|交|卖)?给[你您]|卖给[你您])|[你您](?:先|来|需要)?(?:付(?:钱|款)|给我(?:钱|金币))/;
+  const reversesRoles = agentId === 'fisher' ? sellerPays.test(text + '。') : buyerSells.test(text);
+  return reversesRoles ? '答复把买卖双方的付款或交付立场颠倒了' : null;
 }
 
 export async function runDemo(id, context = {}) {
@@ -290,11 +490,20 @@ export async function runDemo(id, context = {}) {
   }
   if (id === 'A05') {
     const moved = moveResident(world, 'farmer', 'mill');
-    const produced = produceRecipe(world, 'farmer', 'windmill', 'mill_flour');
+    const start = produceRecipe(world, 'farmer', 'windmill', 'mill_flour');
+    if (!start.ok) throw new Error(start.reason);
+    const beforeCompletion = { wheat: inventoryCount(world.buildings.windmill.inventory, 'wheat'), status: start.status };
+    advanceWorld(world, start.duration);
+    const completed = world.activities[start.activityId];
+    const wrongBuilding = produceRecipe(world, 'farmer', 'inn', 'mill_flour');
+    const rejected = createWorld();
+    moveResident(rejected, 'farmer', 'mill');
+    rejected.buildings.windmill.inventory.items.wheat = 2;
+    const missingInput = produceRecipe(rejected, 'farmer', 'windmill', 'mill_flour');
     return result('磨坊生产配方执行完成', {
-      moved, produced, remainingWheat: inventoryCount(world.buildings.windmill.inventory, 'wheat'),
-      flour: inventoryCount(world.buildings.windmill.inventory, 'flour'),
-      eventTypes: world.events.map(event => event.type)
+      moved, start, beforeCompletion, completed, wrongBuilding, missingInput,
+      remainingWheat: inventoryCount(world.buildings.windmill.inventory, 'wheat'),
+      flour: inventoryCount(world.buildings.windmill.inventory, 'flour')
     }, world);
   }
   if (id === 'A06') {
@@ -314,12 +523,13 @@ export async function runDemo(id, context = {}) {
   if (id === 'A07') {
     const bus = createEventBus();
     const received = [];
-    bus.on('activity-completed', event => received.push({ listener: 'activity', event }));
+    const unsubscribe = bus.on('activity-completed', event => received.push({ listener: 'activity', event }));
     bus.on('*', event => received.push({ listener: 'wildcard', eventType: event.type }));
     bus.emit('activity-completed', { residentId: 'fisher', result: { fish: 3 } });
     bus.emit('weather-changed', { from: 'clear', to: 'rain' });
-    const unsubscribe = bus.on('test', () => {});
-    return result('事件总线订阅与发布完成', { received, history: bus.history(), unsubscribeSupported: typeof unsubscribe === 'function' }, world);
+    unsubscribe();
+    bus.emit('activity-completed', { residentId: 'fisher', result: { fish: 2 } });
+    return result('事件总线订阅与发布完成', { received, history: bus.history(), listenerFailures: bus.failures() }, world);
   }
   if (id === 'A08') {
     const started = startActivity(world, 'fisher', 'fishing', 'harbor', { duration: 30, quantity: 2 });
@@ -372,22 +582,26 @@ export async function runDemo(id, context = {}) {
   }
   if (id === 'B05') {
     const tools = createToolRegistry(world, 'fisher');
+    const rejected = tools.execute('send_message', { recipientId: 'merchant', text: '   ' });
     const sent = tools.execute('send_message', { recipientId: 'merchant', text: '今天港口的鱼获不错，你需要补货吗？' });
     const inbox = world.messages.filter(message => message.to === 'merchant');
-    const ended = { conversationId: 'conversation-fisher-merchant-1', status: 'closed', reason: 'participants-finished' };
-    return result('NPC 消息投递与会话关闭验证完成', { sent, inbox, ended }, world);
+    return result('NPC 消息投递验证完成', { sent, inbox, rejected }, world);
   }
   if (id === 'B06') {
     moveResident(world, 'fisher', 'market');
     const fisherTools = createToolRegistry(world, 'fisher');
     const terms = { counterpartyId: 'merchant', side: 'sell', itemId: 'fish_raw', quantity: 2, pricePerUnit: 4 };
     const unauthorized = fisherTools.execute('propose_trade', terms, 'merchant');
+    const invalidOffer = fisherTools.execute('propose_trade', { ...terms, quantity: -1 });
     const offer = fisherTools.execute('propose_trade', terms);
     const merchantTools = createToolRegistry(world, 'merchant');
     const wrongResponder = merchantTools.execute('respond_to_trade', { offerId: offer.offer.id, decision: 'accept' }, 'fisher');
     const response = merchantTools.execute('respond_to_trade', { offerId: offer.offer.id, decision: 'accept' });
+    const next = fisherTools.execute('propose_trade', { ...terms, quantity: 1 });
+    const rejection = merchantTools.execute('respond_to_trade', { offerId: next.offer.id, decision: 'reject' });
+    const replay = merchantTools.execute('respond_to_trade', { offerId: next.offer.id, decision: 'accept' });
     return result('双方同意后才由世界系统结算交易', {
-      unauthorized, offer, wrongResponder, response,
+      unauthorized, invalidOffer, offer, wrongResponder, response, rejection, replay,
       finalOffer: world.tradeOffers[offer.offer.id],
       fisher: residentView(world.residents.fisher), merchant: residentView(world.residents.merchant)
     }, world);
@@ -407,7 +621,7 @@ export async function runDemo(id, context = {}) {
   if (id === 'C02') {
     const memory = createMemoryStore();
     memory.add('昨天我在旧港捕到八条鱼。', ['harbor', 'fishing'], 4, Date.now() - 3600000);
-    memory.add('玛拉上周买走了十条鱼，付款很及时。', ['merchant', 'trade'], 5, Date.now() - 86400000);
+    memory.add('玛拉上周买走了十条鱼，付款很及时。', ['merchant', 'trade', '交易', '买鱼'], 5, Date.now() - 86400000);
     memory.add('今天风车高地的天气很晴朗。', ['weather', 'farm'], 1, Date.now() - 172800000);
     return result('个人记忆检索完成', {
       query: '玛拉 买鱼 交易', retrieved: memory.retrieve('玛拉 买鱼 交易', 3), allMemories: memory.list()
@@ -421,103 +635,206 @@ export async function runDemo(id, context = {}) {
           { role: 'system', content: '你是一个模型连通性测试端点。' },
           { role: 'user', content: '只回复 JSON：{"connected":true,"message":"模型响应正常"}' }
         ],
+        response_format: jsonResponse,
         temperature: 0
       });
+      const text = modelText(response);
+      if (parseJson(text).connected !== true) throw new Error('模型未返回连通性确认');
       return result('真实模型请求成功', {
-        modelResponse: response.choices?.[0]?.message?.content || '',
-        usage: response.usage || null, model: response.model || 'provider-default'
+        modelResponse: text, usage: response.usage ?? null, model: response.model ?? 'provider-default'
       }, world);
     } catch (error) {
-      return { status: 'needs-model', summary: '真实模型连接尚未验证', details: {
-        reason: error.message, setup: '设置 OPENAI_API_KEY、OPENAI_MODEL，可用 OPENAI_BASE_URL 指向 OpenAI 兼容服务。'
-      }, state: snapshot(world), events: [] };
+      return modelFailure(error, '真实模型连接尚未验证', world);
     }
   }
   if (id === 'C04') {
+    const trace = [];
+    let observed = false;
+    let activityReceipt;
     try {
       const model = requireModel(callModel);
       const tools = createToolRegistry(world, 'fisher');
+      const availableTools = tools.definitions.filter(({ function: tool }) =>
+        ['observe_environment', 'inspect_inventory', 'start_activity'].includes(tool.name));
       const messages = [
-        { role: 'system', content: '你是老约翰，一名渔民。根据观察结果决定下一步，只能通过提供的工具行动。若当前位置有鱼且你不忙，就开始捕鱼。' },
-        { role: 'user', content: '查看你所在地点的情况，并采取合理行动。' }
+        { role: 'system', content: '你是老约翰。先用工具观察。根据观察用工具行动。如果所在地点有鱼且你空闲，可用 start_activity 开始捕鱼。type 是活动类型，location 是空间 ID。说要行动不能代替工具。只有行动完成才用文本总结。' },
+        { role: 'user', content: '查看你所在地点的情况。如果适合捕鱼，请开始捕鱼。' }
       ];
-      const trace = [];
-      for (let turn = 0; turn < 4; turn += 1) {
-        const response = await model({ messages, tools: tools.definitions, tool_choice: 'auto', temperature: 0.2 });
-        const message = response.choices?.[0]?.message;
-        if (!message) throw new Error('模型没有返回 assistant message');
-        messages.push(message);
+      for (let turn = 0; turn < 5; turn += 1) {
+        const toolChoice = !observed
+          ? { type: 'function', function: { name: 'observe_environment' } }
+          : activityReceipt ? 'none' : 'required';
+        const reply = await model({ messages, tools: availableTools, tool_choice: toolChoice, temperature: 0.1, max_tokens: 100 });
+        const message = assistantMessage(reply);
+        messages.push({ role: 'assistant', content: message.content ?? null, ...(message.tool_calls?.length && { tool_calls: message.tool_calls }) });
         if (!message.tool_calls?.length) {
-          trace.push({ turn, assistant: message.content || '' });
-          break;
+          trace.push({ turn, assistant: message.content ?? '' });
+          if (activityReceipt && message.content?.trim() && !message.content.includes('<tool_call>')) {
+            return result('模型已根据观察启动捕鱼并收到行动回执', {
+              trace, activityId: activityReceipt.activityId, activityReceipt,
+              report: { status: 'completed', text: activityReportText(reply) },
+              activeActivities: Object.values(world.activities),
+              finalInventory: world.residents.fisher.state.inventory.items
+            }, world);
+          }
+          messages.push({ role: 'user', content: activityReceipt ? '只用一句话汇报工具回执，不再调用工具。' : '世界尚未开始捕鱼，请根据观察使用工具。' });
+          continue;
         }
         for (const call of message.tool_calls) {
-          const args = JSON.parse(call.function.arguments || '{}');
-          const output = tools.execute(call.function.name, args);
-          trace.push({ turn, tool: call.function.name, args, output });
+          if (!call?.id || typeof call.function?.name !== 'string') throw new Error('模型工具调用没有有效 ID 或名称');
+          const tool = call.function.name;
+          let args;
+          let output;
+          try {
+            args = parseJson(call.function.arguments || '{}');
+            output = !availableTools.some(candidate => candidate.function.name === tool) ? { ok: false, reason: 'tool-not-available' }
+              : !observed && tool !== 'observe_environment' ? { ok: false, reason: 'observe-first' }
+              : activityReceipt ? { ok: false, reason: 'action-already-completed' }
+              : tool === 'start_activity' && args.type !== 'fishing' ? { ok: false, reason: 'activity-not-relevant-to-goal' }
+              : tools.execute(tool, args);
+          } catch (error) {
+            output = { ok: false, reason: error.message };
+          }
+          if (tool === 'observe_environment' && output.observer) {
+            observed = true;
+            if (!output.localResources.some(node => node.itemId === 'fish_raw' && node.available > 0)) {
+              trace.push({ turn, tool, args, output });
+              throw new Error('当前地点没有可捕鱼资源');
+            }
+          }
+          if (tool === 'start_activity' && output.ok) {
+            const event = world.events.findLast(item => item.type === 'activity-started' && item.payload.activityId === output.activityId);
+            activityReceipt = { ...event.payload, eventId: event.id, status: output.status };
+          }
+          trace.push({ turn, tool, args, output });
           messages.push({ role: 'tool', tool_call_id: call.id, content: JSON.stringify(output) });
         }
+        if (activityReceipt) messages.push({ role: 'user', content: '已收到活动回执。请只用一句话汇报结果，不再调用工具。' });
       }
-      return result('LLM 工具调用循环完成', {
-        trace, activeActivities: Object.values(world.activities),
-        finalInventory: world.residents.fisher.state.inventory.items
-      }, world);
+      throw new Error(activityReceipt ? '模型未在轮次上限内确认回执' : '轮次上限内未执行有效捕鱼工具');
     } catch (error) {
-      return { status: 'needs-model', summary: '连续工具调用尚未执行', details: {
-        reason: error.message, requirement: '需要支持 OpenAI Chat Completions tools/function calling 的模型服务。'
-      }, state: snapshot(world), events: [] };
+      if (activityReceipt) {
+        return result('捕鱼已开始，模型汇报待重试', {
+          trace, activityId: activityReceipt.activityId, activityReceipt,
+          report: { status: 'pending', reason: error.message, httpStatus: error.httpStatus },
+          activeActivities: Object.values(world.activities), finalInventory: world.residents.fisher.state.inventory.items
+        }, world, { status: 'partial' });
+      }
+      return modelFailure(error, '连续工具调用未完成', world, {
+        trace, activeActivities: Object.values(world.activities)
+      });
     }
   }
   if (id === 'C05') {
+    let details;
     try {
       const model = requireModel(callModel);
-      const contextData = buildNpcContext(world, 'fisher', [], []);
-      const response = await model({
-        messages: [
-          { role: 'system', content: '你是一个 NPC 计划器。只能规划 move_to、start_activity、inspect_inventory。输出 JSON 对象：{"goal":"...","steps":[{"tool":"...","arguments":{}}]}。不要输出 Markdown。' },
-          { role: 'user', content: '根据以下上下文，制定一个安全且可执行的短期计划，让渔民获得更多收入。上下文：' + JSON.stringify(contextData) }
-        ],
-        temperature: 0.2
-      });
-      const plan = parseJson(response.choices?.[0]?.message?.content || '');
-      const allowed = new Set(['move_to', 'start_activity', 'inspect_inventory']);
-      const checks = (plan.steps || []).map((step, index) => ({
-        index, tool: step.tool, valid: allowed.has(step.tool) && step.arguments && typeof step.arguments === 'object'
-      }));
-      return result('LLM 自主计划生成完成', { plan, checks, allStepsValid: checks.length > 0 && checks.every(item => item.valid) }, world);
+      const initial = buildNpcContext(world, 'fisher');
+      const allowed = ['move_to', 'start_activity', 'inspect_inventory'];
+      let supportsSchema = true;
+      let repair;
+      const messages = [
+        { role: 'system', content: '为渔民设计一个计划，为之后卖鱼准备一批鱼。只输出 JSON，必须包含 goal 和 steps。' +
+          'steps 必须有 2 至 6 项，至少一项是 start_activity，使用 arguments.type="fishing" 和 arguments.location="harbor"。' +
+          '你可以自行选择步骤与顺序。合法工具：inspect_inventory 的 arguments 是 {}；' +
+          'start_activity 的 arguments 必须有 type 和 location；move_to 的 arguments 必须有 location，已经在港口不用再移动到港口。' +
+          '计划范围到成功开始捕鱼为止。只启动一次活动，不要等待、收鱼或卖鱼。' },
+        { role: 'user', content: '目前位置 ' + initial.currentState.location + '，有鲜鱼 ' +
+          initial.currentState.inventory.fish_raw + ' 条，当前空闲，港口还有 ' +
+          initial.observation.localResources.find(resource => resource.itemId === 'fish_raw').available +
+          ' 条鱼。每项步骤都写成 {"tool":"工具名","arguments":{}}，并填写对应参数。' }
+      ];
+      for (let attempt = 0; attempt < 3; attempt += 1) {
+        const responseFormat = supportsSchema ? planResponseFormat(world, repair) : undefined;
+        const input = repair ? [
+          { role: 'system', content: '你在修订一个捕鱼计划。返回 JSON {"goal":"目标", "steps":[后续步骤]}。' +
+            '固定的前序步骤已启动捕鱼，渔民正在忙。后续步骤最多一项，只能调用 inspect_inventory，参数为 {}。不要重复前序步骤。' },
+          { role: 'user', content: JSON.stringify({ goal: repair.goal, fixedPrefix: repair.prefix, minimumAdditionalSteps: repair.minSteps }) }
+        ] : messages;
+        let reply;
+        try {
+          reply = await model({ messages: input, response_format: responseFormat, temperature: 0, max_tokens: 180 });
+        } catch (error) {
+          if (!responseFormat || ![400, 422].includes(error.httpStatus) || !/schema|response.format|unsupported/i.test(error.message)) throw error;
+          supportsSchema = false;
+          reply = await model({ messages: input, temperature: 0, max_tokens: 180 });
+        }
+        const text = modelText(reply);
+        let plan;
+        try {
+          plan = parseJson(text);
+        } catch (error) {
+          details = { allStepsValid: false, reason: error.message };
+          messages.push({ role: 'assistant', content: text }, { role: 'user', content: '返回合法 JSON 对象，包含 goal 字符串和 steps 数组。' });
+          continue;
+        }
+        if (repair) {
+          if (!Array.isArray(plan.steps) || plan.steps.length < repair.minSteps || plan.steps.length > 1 ||
+              plan.steps.some(step => step?.tool !== 'inspect_inventory')) {
+            details = { plan, problems: ['修订步骤必须满足只读 Schema'], allStepsValid: false };
+            continue;
+          }
+          plan = { goal: repair.goal, steps: [...repair.prefix, ...plan.steps] };
+        }
+        const preview = copy(world);
+        const registry = createToolRegistry(preview, 'fisher');
+        const steps = Array.isArray(plan.steps) ? plan.steps : [];
+        let fishingPlanned = false;
+        const checks = steps.slice(0, 6).map((step, index) => {
+          const tool = step?.tool;
+          let reason;
+          if (!allowed.includes(tool)) reason = 'tool-not-allowed';
+          else if (!isRecord(step.arguments)) reason = 'arguments-must-be-object';
+          else if (tool === 'move_to' && step.arguments.location === preview.residents.fisher.state.location) {
+            reason = 'already-at-location';
+          } else {
+            const output = registry.execute(tool, step.arguments);
+            if (output.ok === false) reason = output.reason;
+            if (!reason && tool === 'start_activity' && step.arguments.type === 'fishing') fishingPlanned = true;
+          }
+          return { index, tool, valid: reason === undefined, reason };
+        });
+        const problems = checks.filter(check => !check.valid).map(check => '步骤 ' + (check.index + 1) + ' · ' + check.reason);
+        if (steps.length < 2 || steps.length > 6) problems.push('计划必须有 2 至 6 步');
+        if (typeof plan.goal !== 'string' || !plan.goal.trim()) problems.push('goal 必须是非空文本');
+        if (!fishingPlanned) problems.push('需要 start_activity，参数为 {"type":"fishing","location":"harbor"}');
+        details = { plan, checks, problems, allStepsValid: problems.length === 0, fishingPlanned };
+        if (repair) details.repairedPrefixLength = repair.prefix.length;
+        if (details.allStepsValid) return result('已生成并预检计划，尚未执行', details, world);
+        const firstInvalid = checks.findIndex(check => !check.valid);
+        const prefix = steps.slice(0, firstInvalid < 0 ? steps.length : firstInvalid);
+        if (!repair && prefix.length <= 6 && prefix.some(step => step.tool === 'start_activity' && step.arguments.type === 'fishing') &&
+            typeof plan.goal === 'string' && plan.goal.trim()) {
+          repair = { goal: plan.goal, prefix, minSteps: Math.max(0, 2 - prefix.length) };
+          continue;
+        }
+        messages.push({ role: 'assistant', content: text }, {
+          role: 'user', content: '请更正下列问题并只返回完整的新 JSON：' + problems.join('；')
+        });
+      }
+      return result('模型计划未通过世界规则预检', details, world, { status: 'error' });
     } catch (error) {
-      return { status: 'needs-model', summary: '自主计划实验尚未执行', details: {
-        reason: error.message, requirement: '需要配置真实模型服务；模型输出必须是可解析 JSON。'
-      }, state: snapshot(world), events: [] };
+      return modelFailure(error, '自主计划未生成', world, details);
     }
   }
   if (id === 'C06') {
     const key = 'openworld-lab:C06:task';
-    let task = JSON.parse(storage.getItem(key) || 'null');
-    if (!task) task = {
-      id: 'task-fisher-income', goal: '获得鱼市收入',
-      steps: [
-        { action: 'move-to-market', status: 'pending' },
-        { action: 'sell-fish', status: 'pending' },
-        { action: 'review-result', status: 'pending' }
-      ],
-      cursor: 0, status: 'running', revision: 1
-    };
-    if (task.cursor < task.steps.length) {
-      task.steps[task.cursor].status = 'completed';
-      task.cursor += 1;
+    const restored = readCheckpoint(storage, key);
+    const { world: taskWorld, recovery } = restored;
+    let { cursor } = restored;
+    let firstCheckpoint = checkpointView(cursor);
+    const limit = Math.min(cursor + 2, 3);
+    while (cursor < limit) {
+      completeCheckpoint(taskWorld, cursor);
+      cursor += 1;
+      const view = checkpointView(cursor);
+      storage.setItem(key, JSON.stringify({ version: 2, cursor, revision: view.revision, world: saveWorld(taskWorld) }));
+      if (cursor === restored.cursor + 1) firstCheckpoint = view;
     }
-    task.revision += 1;
-    storage.setItem(key, JSON.stringify(task));
-    const reloaded = JSON.parse(storage.getItem(key));
-    if (reloaded.cursor < reloaded.steps.length) {
-      reloaded.steps[reloaded.cursor].status = 'completed';
-      reloaded.cursor += 1;
-    }
-    reloaded.status = reloaded.cursor === reloaded.steps.length ? 'completed' : 'running';
-    reloaded.revision += 1;
-    storage.setItem(key, JSON.stringify(reloaded));
-    return result('长期任务检查点保存与恢复完成', { firstCheckpoint: task, resumedTask: reloaded, storageKey: key }, world);
+    return result('已执行任务并保存世界检查点', {
+      firstCheckpoint, resumedTask: checkpointView(cursor), storageKey: key, restoredCursor: restored.cursor,
+      recovery: recovery ? { reason: recovery, backupKey: key + ':rejected' } : undefined
+    }, taskWorld);
   }
   if (id === 'D01') {
     const inboxes = { fisher: [], merchant: [], farmer: [] };
@@ -541,92 +858,176 @@ export async function runDemo(id, context = {}) {
     }, world);
   }
   if (id === 'D02') {
-    try {
-      const model = requireModel(callModel);
-      const transcript = [];
-      const agents = [
-        { id: 'fisher', name: '老约翰', personality: '勤劳、谨慎、不善言辞', goal: '出售今天的鱼获' },
-        { id: 'merchant', name: '玛拉', personality: '精明、健谈、重视信用', goal: '为鱼市补货并控制成本' }
-      ];
-      for (let turn = 0; turn < 4; turn += 1) {
-        const agent = agents[turn % 2];
-        const history = transcript.map(item => item.name + '：' + item.text).join('\n') || '（刚刚在鱼市碰面）';
-        const response = await model({
-          messages: [
-            { role: 'system', content: '你扮演' + agent.name + '。性格：' + agent.personality + '。当前目标：' + agent.goal + '。只根据自己知道的信息交流，不要替对方决定。用自然中文简短回应。' },
-            { role: 'user', content: '当前对话：\n' + history + '\n轮到你发言。' }
-          ],
-          temperature: 0.7
-        });
-        const text = response.choices?.[0]?.message?.content;
-        if (!text) throw new Error(agent.name + '没有返回文本');
-        transcript.push({ agentId: agent.id, name: agent.name, text });
-      }
-      return result('双 NPC 自由对话完成', {
-        transcript, turns: transcript.length, distinctPersonas: agents.map(agent => agent.personality)
-      }, world);
-    } catch (error) {
-      return { status: 'needs-model', summary: '双 NPC 自由对话尚未执行', details: {
-        reason: error.message, requirement: '需要真实模型服务；此实验不使用预写对话冒充 AI。'
-      }, state: snapshot(world), events: [] };
-    }
-  }
-  if (id === 'D03') {
+    const transcript = [];
+    let conversation;
     try {
       const model = requireModel(callModel);
       moveResident(world, 'fisher', 'market');
-      let price = 5;
-      let agreed = false;
-      const negotiation = [];
-      for (let round = 0; round < 3 && !agreed; round += 1) {
-        const buyerResponse = await model({
-          messages: [
-            { role: 'system', content: '你扮演商人玛拉，精明且重视信用。你正在向渔民购买鲜鱼。输出 JSON：{"decision":"accept|counter|reject","price":数字,"reason":"简短理由"}。' },
-            { role: 'user', content: '老约翰提出每条鱼 ' + price + ' 金币，库存和资金允许。请决定。' }
-          ],
-          temperature: 0.2
-        });
-        const buyerDecision = parseJson(buyerResponse.choices?.[0]?.message?.content || '');
-        negotiation.push({ speaker: 'merchant', offer: price, decision: buyerDecision });
-        if (!['accept', 'counter', 'reject'].includes(buyerDecision.decision)) throw new Error('buyer-returned-invalid-decision');
-        if (buyerDecision.decision === 'accept') {
-          agreed = true;
-          break;
+      conversation = startConversation(world, 'fisher', 'merchant');
+      if (!conversation.ok) throw new Error(conversation.reason);
+      const ids = ['fisher', 'merchant'];
+      for (let turn = 0; turn < 4; turn += 1) {
+        const agentId = ids[turn % 2];
+        const otherId = ids[(turn + 1) % 2];
+        const npc = buildNpcContext(world, agentId);
+        const goal = agentId === 'fisher'
+          ? 'You sell your own fish to Mara. You caught the fish this morning and have two large ones. Receive payment and arrange collection before noon.'
+          : 'You buy from John for the inn. You need two large fish and have set aside at most nine coins. Pay John and arrange the quantity, price or pickup time.';
+        const system = {
+          role: 'system',
+          content: 'Roleplay as ' + npc.identity.name + ' at the fish market. Personality: ' + npc.identity.personality +
+            '. Your bag has ' + (npc.currentState.inventory.fish_raw ?? 0) + ' fish and ' + npc.currentState.money +
+            ' coins. ' + goal + ' The market reference is ' + ITEM_DEFS.fish_raw.baseValue +
+            ' coins per fish. This is a pre-trade discussion. You may offer or agree to terms for a future trade. No payment or delivery has occurred. ' +
+            'Write one short line of natural Chinese dialogue in the first person, moving the discussion forward with quantity, quality, price or pickup.'
+        };
+        const history = transcript.map(entry => ({
+          role: entry.agentId === agentId ? 'assistant' : 'user', content: entry.text
+        }));
+        if (agentId === 'fisher') history.unshift({ role: 'user', content: '玛拉来到鱼摊前，问你今天有什么鱼。' });
+        const messages = [system, ...history];
+        const generateLine = async (conversation, temperature) => {
+          const reply = await model({ messages: conversation, temperature, max_tokens: 70 });
+          const text = modelText(reply);
+          const issue = reply.choices[0].finish_reason === 'length'
+            ? '答复超出长度限制，请写成一句完整台词'
+            : dialogueIssue(text, transcript, agentId);
+          return { text, issue };
+        };
+        let proposal = await generateLine(messages, 0.5);
+        for (let retry = 0; proposal.issue && retry < 2; retry += 1) {
+          const previous = messages.at(-1).content;
+          const correction = '对方刚说：“' + previous + '”。前一稿的问题：' + proposal.issue +
+            (agentId === 'fisher' ? '。你出售自己的鱼并收钱。' : '。你向渔民付钱买鱼。') +
+            '当前没有付款或交付。请用一句台词回应，可以讨论未来的付款、取货时间或鱼的大小。';
+          proposal = await generateLine([...messages.slice(0, -1), { role: 'user', content: correction }], 0.7);
         }
-        if (buyerDecision.decision === 'reject') break;
-        const counterValue = Number(buyerDecision.price);
-        if (!Number.isFinite(counterValue)) throw new Error('buyer-counter-price-is-invalid');
-        const counter = clamp(counterValue, 0, 20);
-        const sellerResponse = await model({
-          messages: [
-            { role: 'system', content: '你扮演渔民老约翰，勤劳谨慎，不愿低价卖鱼。输出 JSON：{"decision":"accept|counter|reject","price":数字,"reason":"简短理由"}。' },
-            { role: 'user', content: '玛拉还价为每条 ' + counter + ' 金币，你最初报价 5 金币。请决定。' }
-          ],
-          temperature: 0.2
-        });
-        const sellerDecision = parseJson(sellerResponse.choices?.[0]?.message?.content || '');
-        negotiation.push({ speaker: 'fisher', counter, decision: sellerDecision });
-        if (!['accept', 'counter', 'reject'].includes(sellerDecision.decision)) throw new Error('seller-returned-invalid-decision');
-        if (sellerDecision.decision === 'accept') {
-          agreed = true;
-          price = counter;
-        } else if (sellerDecision.decision === 'counter') {
-          const sellerCounter = Number(sellerDecision.price);
-          if (!Number.isFinite(sellerCounter)) throw new Error('seller-counter-price-is-invalid');
-          price = clamp(sellerCounter, 0, 20);
-        } else {
-          break;
-        }
+        if (proposal.issue) throw new Error(proposal.issue);
+        const { text } = proposal;
+        const sent = sendMessage(world, agentId, otherId, text, conversation.conversationId);
+        if (!sent.ok) throw new Error(sent.reason);
+        transcript.push({ agentId, name: npc.identity.name, text });
       }
-      const settlement = agreed ? executeTrade(world, 'fisher', 'merchant', 'fish_raw', 2, price) : { ok: false, reason: 'no-agreement' };
-      return result('自主谈判与真实交易结算完成', {
-        negotiation, agreed, finalPrice: price, settlement,
-        finalBalances: { fisher: world.residents.fisher.state.money, merchant: world.residents.merchant.state.money }
+      endConversation(world, conversation.conversationId, 'turn-limit-completed');
+      return result('双 NPC 自由对话完成', {
+        transcript, turns: transcript.length, transaction: { status: 'not-settled' },
+        distinctPersonas: ids.map(id => world.residents[id].profile.personality)
       }, world);
     } catch (error) {
-      return { status: 'needs-model', summary: '自主谈判尚未执行', details: {
-        reason: error.message, requirement: '需要支持 JSON 输出的真实模型服务。'
-      }, state: snapshot(world), events: [] };
+      if (conversation?.ok) endConversation(world, conversation.conversationId, 'model-failed', false);
+      return modelFailure(error, '双 NPC 自由对话未完成', world, {
+        transcript, transaction: { status: 'not-settled' }
+      });
+    }
+  }
+  if (id === 'D03') {
+    const negotiation = [];
+    const blockedOffers = [];
+    let offer;
+    let order;
+    let settlement = { ok: false, reason: 'no-agreement' };
+    const balances = () => ({ fisher: world.residents.fisher.state.money, merchant: world.residents.merchant.state.money });
+    const cancelPending = reason => {
+      const pending = offer && world.tradeOffers[offer.id];
+      if (pending?.status !== 'pending') return;
+      pending.status = 'cancelled';
+      publishEvent(world, 'trade-offer-cancelled', { offerId: offer.id, purchaseOrderId: order.id, reason });
+    };
+    try {
+      const model = requireModel(callModel);
+      const created = createPurchaseOrder(world, {
+        buyerId: 'merchant', itemId: 'fish_raw', quantity: 2, maxTotal: context.purchaseBudget ?? DEFAULT_PURCHASE_BUDGET
+      });
+      if (!created.ok) throw new Error(created.reason);
+      order = created.order;
+      moveResident(world, 'fisher', 'market');
+      const makeOffer = (from, pricePerUnit) => {
+        const sell = from === 'fisher';
+        const attempt = createToolRegistry(world, from, order.id).execute('propose_trade', {
+          counterpartyId: sell ? 'merchant' : 'fisher',
+          side: sell ? 'sell' : 'buy', itemId: order.itemId, quantity: order.quantity, pricePerUnit
+        });
+        if (!attempt.ok) blockedOffers.push({ from, pricePerUnit, ...attempt });
+        return attempt;
+      };
+      const respond = (open, decision) => createToolRegistry(world, open.to, order.id)
+        .execute('respond_to_trade', { offerId: open.id, decision });
+      const opening = makeOffer('fisher', 5);
+      offer = opening.offer;
+      let issue = opening.ok ? '' : '渔民最初要价每条 5 金币，因超过采购上限，未形成可接受报价。';
+      let previousBlocked;
+      for (let turn = 0; turn < 6; turn += 1) {
+        const speaker = offer?.to ?? 'merchant';
+        const npc = buildNpcContext(world, speaker);
+        const isBuyer = speaker === 'merchant';
+        const goal = isBuyer ? '为鱼市补货并控制成本' : '出售鲜鱼且避免低价';
+        const quoteText = offer
+          ? '当前报价每条 ' + offer.pricePerUnit + ' 金币，共 ' + offer.quantity + ' 条，总价 ' + offer.total + ' 金币。'
+          : '当前没有可接受的报价。你可以还价或拒绝。';
+        const response = await model({
+          messages: [
+            { role: 'system', content: '只扮演' + npc.identity.name + '。性格' + npc.identity.personality + '。目标是' + goal +
+              '。只输出 JSON {"decision":"accept|counter|reject","price":数字,"reason":"理由"}。price 始终是每条鱼的单价。' +
+              '同意时可省略 price，或填当前单价。还价必须是 1 到 20 的整数；拒绝时可省略 price。' +
+              '若没有可接受的报价，也无法在允许的价位还价，请拒绝。' },
+            { role: 'user', content: quoteText + issue + ' 参考市价每条 ' + ITEM_DEFS.fish_raw.baseValue +
+              ' 金币。你的金币 ' + npc.currentState.money + '，鲜鱼 ' +
+              (npc.currentState.inventory.fish_raw ?? 0) + '。' + (isBuyer
+                ? '采购总预算 ' + order.maxTotal + ' 金币，购买 ' + order.quantity + ' 条，每条最多 ' +
+                  Math.floor(order.maxTotal / order.quantity) + ' 金币。' : '') + '你的决定是什么？' }
+          ],
+          temperature: 0.2,
+          max_tokens: 110
+        });
+        const decision = parseJson(modelText(response));
+        const turnRecord = { speaker, offer: offer ? copy(offer) : null, decision };
+        negotiation.push(turnRecord);
+        if (!['accept', 'counter', 'reject'].includes(decision.decision)) throw new Error('invalid-decision');
+        if (decision.decision === 'accept') {
+          if (!offer) throw new Error('no-active-offer-to-accept');
+          if (Object.hasOwn(decision, 'price') && decision.price !== offer.pricePerUnit) throw new Error('accept-price-mismatch');
+          const response = respond(offer, 'accept');
+          settlement = response.settlement ?? { ok: false, reason: response.reason };
+          break;
+        }
+        if (decision.decision === 'reject') {
+          if (offer) respond(offer, 'reject');
+          break;
+        }
+        if (!Number.isSafeInteger(decision.price) || decision.price < 1 || decision.price > 20) throw new Error('invalid-counter-price');
+        if (turn === 5) break;
+        if (previousBlocked?.speaker === speaker && previousBlocked.price === decision.price && previousBlocked.offerId === offer?.id) {
+          turnRecord.rejected = 'repeated-budget-blocked-counter';
+          settlement = { ok: false, reason: turnRecord.rejected };
+          break;
+        }
+        const counter = makeOffer(speaker, decision.price);
+        if (!counter.ok) {
+          turnRecord.rejected = counter.reason;
+          if (counter.reason !== 'purchase-budget-exceeded') throw new Error(counter.reason);
+          previousBlocked = { speaker, price: decision.price, offerId: offer?.id };
+          issue = '你上次的还价总价为 ' + counter.total + ' 金币，未提交。采购上限允许的最高单价为 ' +
+            Math.floor(counter.maxTotal / order.quantity) + ' 金币。请调整单价、接受仍有效的报价，或拒绝。';
+          continue;
+        }
+        if (offer) respond(offer, 'reject');
+        offer = counter.offer;
+        previousBlocked = undefined;
+        issue = '';
+      }
+      cancelPending(settlement.reason ?? 'negotiation-ended');
+      return result(settlement.ok ? '双方确认报价并完成真实结算' : '本轮谈判未成交', {
+        negotiation, blockedOffers, order: copy(world.purchaseOrders[order.id]), agreed: settlement.ok,
+        finalPrice: settlement.ok ? settlement.pricePerUnit : null, settlement, finalBalances: balances(),
+        confirmation: settlement.ok ? { status: 'settled', eventId: settlement.eventId, offerId: settlement.offerId,
+          purchaseOrderId: settlement.purchaseOrderId, quantity: settlement.quantity, total: settlement.total } : null
+      }, world);
+    } catch (error) {
+      cancelPending(error.message);
+      return modelFailure(error, '自主谈判未完成', world, {
+        negotiation, blockedOffers, order: order ? copy(world.purchaseOrders[order.id]) : null, agreed: false,
+        finalPrice: null, confirmation: null, settlement: { ok: false, reason: error.message }, finalBalances: balances()
+      });
     }
   }
   if (id === 'D04') {
@@ -659,13 +1060,20 @@ export async function runDemo(id, context = {}) {
   }
   if (id === 'D05') {
     const before = copy(world.relationships);
-    applyRelationshipEvent(world, 'fisher', 'merchant', 'met');
-    applyRelationshipEvent(world, 'fisher', 'merchant', 'conversation', 3);
-    applyRelationshipEvent(world, 'fisher', 'merchant', 'trade_completed');
+    moveResident(world, 'fisher', 'market');
+    const conversations = [];
+    for (let turn = 0; turn < 3; turn += 1) {
+      const conversation = startConversation(world, 'fisher', 'merchant');
+      if (!conversation.ok) throw new Error(conversation.reason);
+      sendMessage(world, 'fisher', 'merchant', '我有鲜鱼，可以供货。', conversation.conversationId);
+      conversations.push(endConversation(world, conversation.conversationId, '双方已经交流'));
+    }
+    const trade = executeTrade(world, 'fisher', 'merchant', 'fish_raw', 2, 5);
     const afterTrade = copy(world.relationships);
-    applyRelationshipEvent(world, 'fisher', 'merchant', 'trade_failed');
-    const afterFailure = copy(world.relationships);
-    return result('关系由真实事件驱动更新完成', { before, afterTrade, afterFailure, textOnlyWouldChangeRelationship: false }, world);
+    const failure = executeTrade(world, 'fisher', 'merchant', 'fish_raw', 99, 5);
+    return result('由实际会话和交易事件更新关系', {
+      before, conversations, trade, failure, afterTrade, afterFailure: copy(world.relationships)
+    }, world);
   }
   if (id === 'D06') {
     const board = {
@@ -706,7 +1114,10 @@ export async function runDemo(id, context = {}) {
     const gatherCompleted = board.complete('gather-wheat', 'farmer', gatherEvidence);
 
     const millClaim = board.claim('mill-flour', 'farmer');
-    const production = millClaim.ok ? produceRecipe(world, 'farmer', 'windmill', 'mill_flour') : { ok: false, reason: 'task-not-claimed' };
+    const millStart = millClaim.ok ? produceRecipe(world, 'farmer', 'windmill', 'mill_flour') : { ok: false, reason: 'task-not-claimed' };
+    if (millStart.ok) advanceWorld(world, millStart.duration);
+    const job = world.activities[millStart.activityId];
+    const production = job?.status === 'completed' ? { ok: true, ...job.result } : { ok: false, reason: job?.failure ?? millStart.reason };
     const millCompleted = board.complete('mill-flour', 'farmer', production);
 
     const deliveryClaim = board.claim('deliver-flour', 'merchant');
@@ -740,56 +1151,88 @@ export async function runDemo(id, context = {}) {
       'resident-moved': 'walk', 'activity-started': 'work-start',
       'activity-completed': 'work-finish', 'message-sent': 'notify', 'trade-completed': 'trade-confirm'
     };
-    const event = publishEvent(world, 'activity-started', { residentId: 'fisher', type: 'fishing', activityId: 'activity-demo' });
+    const activity = startActivity(world, 'fisher', 'fishing', 'harbor');
+    const event = world.events.find(item => item.type === 'activity-started' && item.payload.activityId === activity.activityId);
     const mapped = {
-      eventId: event.id, domainEvent: event.type, action: eventToAction[event.type] || 'idle',
+      eventId: event.id, domainEvent: event.type, action: eventToAction[event.type],
       actorId: event.payload.residentId, payload: event.payload
     };
-    return result('领域事件到表现动作映射完成', { mapped, mappingTable: eventToAction }, world, {
-      visual: { type: 'action', actors: visualActors(world, ['fisher']), action: mapped.action, label: '捕鱼开始' }
+    return result('已将真实活动事件映射成表现动作', { mapped, mappingTable: eventToAction }, world, {
+      visual: { type: 'action', actors: visualActors(world, [mapped.actorId]), action: mapped.action, label: '捕鱼开始' }
     });
   }
   if (id === 'E02') {
-    const path = findSpacePath(world.spaces, 'harbor', 'mill');
-    const from = { x: 80, y: 150 };
-    const to = { x: 520, y: 90 };
-    const samples = [0, 0.25, 0.5, 0.75, 1].map(t => ({
-      t, x: from.x + (to.x - from.x) * t, y: from.y + (to.y - from.y) * t
-    }));
-    moveResident(world, 'fisher', 'mill');
-    return result('模拟移动与画面插值同步完成', {
-      route: path, simulationLocation: world.residents.fisher.state.location,
-      samples, endpointMatches: samples.at(-1).x === to.x && samples.at(-1).y === to.y
+    const moved = moveResident(world, 'fisher', 'mill');
+    if (!moved.ok) throw new Error(moved.reason);
+    const movement = world.events.find(event => event.type === 'resident-moved');
+    const nodes = movement.payload.path.map(location => ({ location, ...world.spaces[location].position }));
+    const samples = Array.from({ length: 5 }, (_, index) => {
+      const t = index / 4;
+      const scaled = t * (nodes.length - 1);
+      const segment = Math.min(Math.floor(scaled), nodes.length - 2);
+      const interpolation = scaled - segment;
+      const from = nodes[segment];
+      const to = nodes[segment + 1];
+      return {
+        t, x: from.x + (to.x - from.x) * interpolation, y: from.y + (to.y - from.y) * interpolation
+      };
+    });
+    const simulationLocation = world.residents.fisher.state.location;
+    const endpoint = world.spaces[simulationLocation].position;
+    const finalSample = samples.at(-1);
+    return result('模拟移动和预览使用同一份路径坐标', {
+      route: movement.payload.path, nodes, simulationLocation, samples,
+      endpointMatches: finalSample.x === endpoint.x && finalSample.y === endpoint.y
     }, world, {
-      visual: { type: 'movement', actors: [{ id: 'fisher', name: '老约翰', x: from.x, y: from.y, toX: to.x, toY: to.y, color: '#70c6b0' }] }
+      visual: { type: 'movement', nodes, actors: visualActors(world, [movement.payload.residentId]), label: '港口到磨坊 · 移动回放' }
     });
   }
   if (id === 'E03') {
     const started = startActivity(world, 'fisher', 'fishing', 'harbor', { duration: 20, quantity: 3 });
     const activity = world.activities[started.activityId];
-    const animationMap = { fishing: 'cast-and-reel', rest: 'sit-and-rest', foraging: 'gather' };
-    const startedView = { activityId: activity.id, status: activity.status, animation: animationMap[activity.type] };
-    advanceWorld(world, 20);
-    const completed = world.activities[started.activityId];
-    return result('工作活动状态到表现状态映射完成', {
-      startedView, completedStatus: completed.status, result: completed.result, completionAnimation: 'work-success'
+    const startEvent = world.events.find(event => event.type === 'activity-started' && event.payload.activityId === activity.id);
+    const startedView = { activityId: activity.id, status: activity.status, animation: 'cast-and-reel', eventId: startEvent.id };
+    const workingActors = visualActors(world, [startEvent.payload.residentId]);
+    advanceWorld(world, 10);
+    const execution = { activityId: activity.id, status: activity.status, remainingMinutes: activity.remainingMinutes };
+    advanceWorld(world, 10);
+    const endEvent = world.events.find(event => ['activity-completed', 'activity-failed'].includes(event.type) && event.payload.activityId === activity.id);
+    const succeeded = endEvent.type === 'activity-completed';
+    const completionAnimation = succeeded ? 'work-success' : 'work-failed';
+    const label = succeeded ? '收网完成 · 鲜鱼 +' + endEvent.payload.result.quantity : '捕鱼失败 · ' + endEvent.payload.reason;
+    return result('工作活动驱动开始、执行与结算表现', {
+      startedView, execution, completedStatus: activity.status, result: activity.result,
+      completionAnimation, completionEventId: endEvent.id
     }, world, {
-      visual: { type: 'activity', actors: visualActors(world, ['fisher']), action: 'fishing', label: '收网完成' }
+      visual: { type: 'timeline', stages: [
+        { actors: workingActors, action: 'work-start', label: '开始捕鱼', duration: 400 },
+        { actors: workingActors, action: 'cast-and-reel', label: '捕鱼中 · 剩余 ' + execution.remainingMinutes + ' 分钟', duration: 650 },
+        { actors: visualActors(world, [endEvent.payload.residentId]), action: completionAnimation, label }
+      ] }
     });
   }
   if (id === 'E04') {
     moveResident(world, 'merchant', 'harbor');
-    const scene = {
-      conversationId: 'conversation-1', participants: ['fisher', 'merchant'],
-      actors: [
-        { id: 'fisher', name: '老约翰', x: 190, y: 150, facing: 'right', bubble: '今天鱼获不错。' },
-        { id: 'merchant', name: '玛拉', x: 330, y: 150, facing: 'left', bubble: '我正好需要补货。' }
-      ],
-      status: 'active'
-    };
-    scene.status = 'ended';
-    return result('社交站位、朝向与会话状态映射完成', { scene, endReason: '双方完成当前话题' }, world, {
-      visual: { type: 'social', actors: scene.actors, label: '港口交谈' }
+    const started = startConversation(world, 'fisher', 'merchant');
+    if (!started.ok) throw new Error(started.reason);
+    const dialogue = [
+      sendMessage(world, 'fisher', 'merchant', '今天鱼获不错。', started.conversationId).message,
+      sendMessage(world, 'merchant', 'fisher', '我正好需要补货。', started.conversationId).message
+    ];
+    const { conversation } = endConversation(world, started.conversationId, '双方完成当前话题');
+    const center = world.spaces[conversation.location].position.x;
+    const actors = visualActors(world, conversation.participants).map((actor, index) => ({
+      ...actor, x: center + 90 + index * 140, facing: index === 0 ? 'right' : 'left'
+    }));
+    const stages = dialogue.map(message => ({
+      actors: actors.map(actor => actor.id === message.from ? { ...actor, bubble: message.text } : actor),
+      label: '港口交谈', duration: 750
+    }));
+    stages.push({ actors, label: '交谈结束' });
+    return result('映射真实会话中的说话者、朝向和结束', {
+      scene: { ...conversation, conversationId: conversation.id, actors }, dialogue, endReason: conversation.endReason
+    }, world, {
+      visual: { type: 'timeline', actors, stages }
     });
   }
   if (id === 'E05') {
@@ -799,25 +1242,27 @@ export async function runDemo(id, context = {}) {
       innBread: inventoryCount(world.buildings.inn.inventory, 'bread')
     };
     harvestResource(world, 'fisher', 'fish_spot', 3);
+    const fishSpot = world.resources.fish_spot;
+    const fisherInventory = world.residents.fisher.state.inventory;
+    const millInventory = world.buildings.windmill.inventory;
     const after = {
-      fishStock: world.resources.fish_spot.stock,
-      fisherFish: inventoryCount(world.residents.fisher.state.inventory, 'fish_raw'),
-      millWheat: inventoryCount(world.buildings.windmill.inventory, 'wheat'),
+      fishStock: fishSpot.stock,
+      fisherFish: inventoryCount(fisherInventory, 'fish_raw'),
+      millWheat: inventoryCount(millInventory, 'wheat'),
       innBread: inventoryCount(world.buildings.inn.inventory, 'bread')
     };
     return result('资源与建筑状态变化映射完成', {
       before, after,
       rendererInputs: {
-        resourceNode: world.resources.fish_spot,
-        building: world.buildings.windmill,
-        inventory: world.residents.fisher.state.inventory
+        resourceNode: fishSpot, building: world.buildings.windmill, inventory: fisherInventory
       }
     }, world, {
       visual: {
-        type: 'world-state', actors: visualActors(world, ['fisher']),
+        type: 'world-state', label: '采集后的资源与库存',
         bars: [
-          { label: '鱼群资源', value: world.resources.fish_spot.stock, max: world.resources.fish_spot.maxStock },
-          { label: '磨坊小麦', value: inventoryCount(world.buildings.windmill.inventory, 'wheat'), max: 12 }
+          { label: '鱼群资源', value: fishSpot.stock, max: fishSpot.maxStock },
+          { label: '渔民鲜鱼', value: after.fisherFish, max: fisherInventory.capacity },
+          { label: '磨坊库存', value: Object.values(millInventory.items).reduce((a, b) => a + b, 0), max: millInventory.capacity }
         ]
       }
     });

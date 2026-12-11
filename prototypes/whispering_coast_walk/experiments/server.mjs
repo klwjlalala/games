@@ -3,7 +3,7 @@ import { readFile, stat } from 'node:fs/promises';
 import { extname, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const ROOT = fileURLToPath(new URL('.', import.meta.url));
+const ROOT = resolve(fileURLToPath(new URL('.', import.meta.url)));
 const PORT = Number(process.env.PORT || 4177);
 const HOST = '127.0.0.1';
 const MIME = {
@@ -40,16 +40,25 @@ const server = createServer(async (request, response) => {
     });
   }
   if (request.method === 'POST' && url.pathname === '/api/chat') {
-    if (!process.env.OPENAI_API_KEY) return sendJson(response, 503, { error: 'OPENAI_API_KEY is not configured on the local server.' });
+    if (!process.env.OPENAI_API_KEY) {
+      return sendJson(response, 503, {
+        code: 'provider-not-configured',
+        error: 'OPENAI_API_KEY is not configured on the local server.'
+      });
+    }
     try {
       const body = await readBody(request);
       const base = (process.env.OPENAI_BASE_URL || 'https://api.openai.com/v1').replace(/\/$/, '');
+      if (!body || typeof body !== 'object' || !Array.isArray(body.messages)) {
+        return sendJson(response, 400, { error: 'messages must be an array' });
+      }
       const model = body.model || process.env.OPENAI_MODEL;
       if (!model) return sendJson(response, 400, { error: 'Set OPENAI_MODEL or provide a model.' });
       const upstream = await fetch(base + '/chat/completions', {
         method: 'POST',
         headers: { 'content-type': 'application/json', authorization: 'Bearer ' + process.env.OPENAI_API_KEY },
-        body: JSON.stringify({ ...body, model })
+        body: JSON.stringify({ ...body, model }),
+        signal: AbortSignal.timeout(120000)
       });
       const raw = await upstream.text();
       response.writeHead(upstream.status, {
@@ -58,11 +67,18 @@ const server = createServer(async (request, response) => {
       });
       return response.end(raw);
     } catch (error) {
-      return sendJson(response, 500, { error: error.message });
+      if (error instanceof SyntaxError) return sendJson(response, 400, { error: 'invalid JSON request' });
+      if (error.name === 'TimeoutError') return sendJson(response, 504, { error: 'model request timed out' });
+      return sendJson(response, 502, { error: error.message });
     }
   }
   if (request.method !== 'GET' && request.method !== 'HEAD') return sendJson(response, 405, { error: 'method-not-allowed' });
-  const requested = decodeURIComponent(url.pathname === '/' ? '/index.html' : url.pathname);
+  let requested;
+  try {
+    requested = decodeURIComponent(url.pathname === '/' ? '/index.html' : url.pathname);
+  } catch {
+    return sendJson(response, 400, { error: 'invalid request path' });
+  }
   const filePath = resolve(ROOT, '.' + requested);
   if (filePath !== ROOT && !filePath.startsWith(ROOT + sep)) return sendJson(response, 403, { error: 'forbidden' });
   try {
