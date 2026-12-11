@@ -492,6 +492,7 @@ export function render() {
 
   const { x: sx, y: sy, w: sw, h: sh } = state.sceneRect;
   const camRect = getCameraDrawRect(), el = state.envLight, sc = curScene(), t = state.elapsed;
+  const indoors = sc.type === 'interior';
 
   ctx.save();
   ctx.beginPath();
@@ -505,7 +506,7 @@ export function render() {
   drawWaterSparkles(ctx, camRect, el, t);
 
   // Ambient Drifting Cloud Shadows (Daytime & Clear Weather)
-  if (el.sunFactor > 0.1 && state.weather !== 'rain') {
+  if (!indoors && el.sunFactor > 0.1 && state.weather !== 'rain') {
     ctx.save();
     for (const cs of state.cloudShadows) {
       const cp = sceneToScreen(cs.x, cs.y, camRect);
@@ -538,18 +539,26 @@ export function render() {
   const pulse = 0.65 + 0.35 * Math.sin(t * 3.5);
   for (const portal of sc.portals) {
     const pp = sceneToScreen(portal.x, portal.y, camRect);
+    const isDoor = portal.kind === 'door' || portal.kind === 'exit';
+    const glow = isDoor ? 'rgba(251,191,36,0.42)' : 'rgba(253,224,71,0.55)';
+    const edge = isDoor ? 'rgba(251,191,36,0.92)' : `rgba(253,224,71,${0.55 + 0.35 * pulse})`;
     ctx.save(); ctx.translate(pp.x, pp.y); ctx.scale(1, 0.38);
-    drawSoftGlow(ctx, 0, 0, camRect.h * 0.055 * pulse, 'rgba(253,224,71,0.55)', 'rgba(253,224,71,0)');
-    ctx.strokeStyle = `rgba(253,224,71,${0.55 + 0.35 * pulse})`; ctx.lineWidth = 2.5;
-    ctx.beginPath(); ctx.arc(0, 0, camRect.h * 0.032 * pulse, 0, Math.PI * 2); ctx.stroke();
+    drawSoftGlow(ctx, 0, 0, camRect.h * (isDoor ? 0.042 : 0.055) * pulse, glow, 'rgba(253,224,71,0)');
+    ctx.strokeStyle = edge; ctx.lineWidth = isDoor ? 2 : 2.5;
+    ctx.beginPath();
+    if (isDoor) ctx.ellipse(0, 0, camRect.h * 0.026 * pulse, camRect.h * 0.018 * pulse, 0, 0, Math.PI * 2);
+    else ctx.arc(0, 0, camRect.h * 0.032 * pulse, 0, Math.PI * 2);
+    ctx.stroke();
     ctx.restore();
 
-    for (const pm of state.portalMotes) {
-      const prog = pm.age / pm.maxAge;
-      const mp = sceneToScreen(portal.x + pm.offsetX, portal.y - pm.age * pm.speed, camRect);
-      const ma = Math.sin(prog * Math.PI) * 0.85;
-      ctx.fillStyle = `rgba(254, 240, 138, ${ma.toFixed(3)})`;
-      ctx.beginPath(); ctx.arc(mp.x, mp.y, 1.8, 0, Math.PI * 2); ctx.fill();
+    if (!isDoor) {
+      for (const pm of state.portalMotes) {
+        const prog = pm.age / pm.maxAge;
+        const mp = sceneToScreen(portal.x + pm.offsetX, portal.y - pm.age * pm.speed, camRect);
+        const ma = Math.sin(prog * Math.PI) * 0.85;
+        ctx.fillStyle = `rgba(254, 240, 138, ${ma.toFixed(3)})`;
+        ctx.beginPath(); ctx.arc(mp.x, mp.y, 1.8, 0, Math.PI * 2); ctx.fill();
+      }
     }
   }
 
@@ -637,7 +646,7 @@ export function render() {
   drawSlashArcs(ctx, camRect);
 
   // Ambient Drifting Wind Petals
-  if (state.weather !== 'rain') {
+  if (!indoors && state.weather !== 'rain') {
     for (const pt of state.petals) {
       const pp = sceneToScreen(pt.x, pt.y, camRect);
       ctx.save(); ctx.translate(pp.x, pp.y); ctx.rotate(pt.phase * 0.9);
@@ -668,7 +677,7 @@ export function render() {
   }
 
   // God Rays (Clear Morning/Sunset)
-  drawGodRays(ctx, sx, sy, sw, sh, el, t);
+  if (!indoors) drawGodRays(ctx, sx, sy, sw, sh, el, t);
 
   // Smooth Interpolated Time-of-Day Tint + Night Stars/Fireflies/Lanterns
   if (el.tintA > 0.005) {
@@ -700,7 +709,7 @@ export function render() {
   }
 
   // Rain Weather Overlay & Puddle Splashes
-  if (state.weather === 'rain') {
+  if (state.weather === 'rain' && !indoors) {
     ctx.fillStyle = 'rgba(28, 54, 88, 0.22)'; ctx.fillRect(sx, sy, sw, sh);
     ctx.strokeStyle = 'rgba(205, 232, 255, 0.46)'; ctx.lineWidth = 1.25;
     ctx.beginPath();
