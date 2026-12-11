@@ -4,6 +4,7 @@ import { GRID_COLS, GRID_ROWS, SCENES, TIME_MODES } from './config/scenes.js';
 import { BUILDINGS } from './world/definitions/buildings.js';
 import { addItem, createInventoryRegistry } from './world/entities/inventory.js';
 import { createWorldEntityStore } from './world/entities/world-entity-store.js';
+import { createWorldClock, getTimeModeIndex, setTimeMode } from './world/simulation/world-clock.js';
 
 export const dom = {};
 
@@ -54,6 +55,7 @@ const hornAnimSet = makeCharAnimSet();
 
 const inventories = createInventoryRegistry({ residentIds: RESIDENT_DEFS.map(resident => resident.id), buildingIds: Object.keys(BUILDINGS) });
 const worldEntityStore = createWorldEntityStore();
+const worldClock = createWorldClock();
 const playerInventory = inventories.player;
 addItem(playerInventory, 'windflower_potion', 1);
 
@@ -83,7 +85,13 @@ export const state = {
 
   cameraFollow: true,
   showDebug: false,
-  timeIndex: 0,
+  worldClock,
+  get timeIndex() {
+    return getTimeModeIndex(worldClock);
+  },
+  set timeIndex(index) {
+    setTimeMode(worldClock, index);
+  },
   envLight: {
     hazeR: initMode.hazeR, hazeG: initMode.hazeG, hazeB: initMode.hazeB, hazeBase: initMode.hazeBase,
     tintR: initMode.tintR, tintG: initMode.tintG, tintB: initMode.tintB, tintA: initMode.tintA,

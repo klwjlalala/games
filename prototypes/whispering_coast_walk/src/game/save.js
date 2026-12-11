@@ -5,7 +5,7 @@ import { addItem, restoreInventory, serializeInventory } from '../world/entities
 import { RESOURCE_DEFS } from '../world/definitions/resources.js';
 
 const SAVE_KEY = 'whispering-coast-walk.save';
-const SAVE_VERSION = 3;
+const SAVE_VERSION = 4;
 let saveWriteFailed = false;
 
 function bounded(value, min, max, fallback) {
@@ -28,7 +28,12 @@ export function saveGame() {
     version: SAVE_VERSION,
     savedAt: Date.now(),
     sceneId: state.currentSceneId,
-    timeIndex: state.timeIndex,
+    worldClock: {
+      dayIndex: state.worldClock.dayIndex,
+      minuteOfDay: state.worldClock.minuteOfDay,
+      timeScale: state.worldClock.timeScale,
+      season: state.worldClock.season
+    },
     weather: state.weather,
     char: {
       x: c.x,
@@ -96,7 +101,7 @@ export function loadGame() {
     if (!raw) return false;
 
     const saved = JSON.parse(raw);
-    if (!saved || ![1, 2, SAVE_VERSION].includes(saved.version) || !SCENES[saved.sceneId] || !saved.char) return false;
+    if (!saved || ![1, 2, 3, SAVE_VERSION].includes(saved.version) || !SCENES[saved.sceneId] || !saved.char) return false;
 
     const scene = SCENES[saved.sceneId];
     const x = Number(saved.char.x);
@@ -106,7 +111,15 @@ export function loadGame() {
       : scene.spawnDefault;
 
     state.currentSceneId = scene.id;
-    state.timeIndex = whole(saved.timeIndex, 0, TIME_MODES.length - 1, state.timeIndex);
+    if (saved.version >= 4) {
+      const clock = saved.worldClock || {};
+      state.worldClock.dayIndex = whole(clock.dayIndex, 1, 999999, state.worldClock.dayIndex);
+      state.worldClock.minuteOfDay = bounded(clock.minuteOfDay, 0, 1439.999, state.worldClock.minuteOfDay);
+      state.worldClock.timeScale = bounded(clock.timeScale, 0.1, 60, state.worldClock.timeScale);
+      state.worldClock.season = typeof clock.season === 'string' ? clock.season : state.worldClock.season;
+    } else {
+      state.timeIndex = whole(saved.timeIndex, 0, TIME_MODES.length - 1, state.timeIndex);
+    }
     state.weather = saved.weather === 'rain' ? 'rain' : 'clear';
 
     const c = state.char;

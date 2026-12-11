@@ -1,5 +1,6 @@
 import { RESIDENT_DEFS } from '../config/residents.js';
 import { SCENES, TIME_MODES } from '../config/scenes.js';
+import { formatWorldTime } from '../world/simulation/world-clock.js';
 import { advanceStridePhase, updateEntityDirection, vectorTo8Dir } from '../engine/animator.js';
 import { audio } from '../engine/audio.js';
 import { findPathAStar, getCameraDrawRect, getDepthScale, pointInPolygon } from '../engine/nav.js';
@@ -11,7 +12,9 @@ export function buildWorldSnapshot(res = null) {
   const sc = SCENES[res ? res.sceneId : state.currentSceneId];
   return {
     timeId: mode.id,
-    timeClock: mode.clock,
+    timeClock: formatWorldTime(state.worldClock),
+    dayIndex: state.worldClock.dayIndex,
+    season: state.worldClock.season,
     timeLabel: mode.label,
     weather: state.weather,
     playerSceneId: state.currentSceneId,
@@ -43,7 +46,7 @@ export function buildWorldSnapshot(res = null) {
 export function recordResidentMemory(res, text) {
   if (!res || !text) return;
   const mode = TIME_MODES[state.timeIndex];
-  res.memory.push({ time: `${mode.label} ${mode.clock}`, text });
+  res.memory.push({ time: `${mode.label} ${formatWorldTime(state.worldClock)}`, text });
   if (res.memory.length > 20) res.memory.shift();
 }
 

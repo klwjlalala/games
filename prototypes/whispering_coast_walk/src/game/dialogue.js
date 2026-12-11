@@ -6,6 +6,7 @@ import { curScene, dom, showToast, state } from '../state.js';
 import { addItem, canAddItems, getItemCount, removeItem, transferItems } from '../world/entities/inventory.js';
 import { RESOURCE_SPAWNS } from '../world/definitions/resource-spawns.js';
 import { RESOURCE_DEFS } from '../world/definitions/resources.js';
+import { formatWorldTime } from '../world/simulation/world-clock.js';
 import { createResourceNode, harvestResourceNode } from '../world/entities/resource-nodes.js';
 import { ITEMS } from '../world/definitions/items.js';
 import { recordResidentMemory, RuleScheduleBrain } from './residents.js';
@@ -110,9 +111,11 @@ export function updateQuickWarpUI() {
 
 export function updateTimeHeaderUI() {
   const m = TIME_MODES[state.timeIndex];
-  dom.timeClock.textContent = m.clock;
-  dom.timeLoc.textContent = `${curScene().name} · ${m.label}`;
+  dom.timeClock.textContent = formatWorldTime(state.worldClock);
+  dom.timeLoc.textContent = `${curScene().name} · 第${state.worldClock.dayIndex}日 · ${m.label}`;
   dom.timeIcon.textContent = state.weather === 'rain' ? '🌧️' : m.icon;
+  dom.btnTimeCycle.textContent = '⏱️ ×' + state.worldClock.timeScale;
+  dom.btnTimeCycle.title = '切换世界时间流速（游戏分钟/现实秒）';
 }
 
 export function updateHpUI() {

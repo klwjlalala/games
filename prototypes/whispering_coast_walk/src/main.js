@@ -1,4 +1,4 @@
-import { SCENES, TIME_MODES } from './config/scenes.js';
+import { SCENES } from './config/scenes.js';
 import { OUTDOOR_SPACES } from './world/definitions/spaces.js';
 import { SPACE_CONNECTIONS } from './world/definitions/connections.js';
 import { findSpaceRoute } from './world/queries/space-graph.js';
@@ -246,10 +246,9 @@ function bindEvents() {
 
   dom.btnTimeCycle.addEventListener('click', () => {
     audio.unlock();
-    state.timeIndex = (state.timeIndex + 1) % TIME_MODES.length;
+    state.worldClock.timeScale = state.worldClock.timeScale === 1 ? 4 : 1;
     updateTimeHeaderUI();
-    updateQuestUI();
-    showToast(`已切换时段：${TIME_MODES[state.timeIndex].label}`, 1500);
+    showToast('世界时间流速：' + state.worldClock.timeScale + ' 游戏分钟/现实秒', 1500);
   });
   dom.btnWeather.addEventListener('click', () => {
     audio.unlock();

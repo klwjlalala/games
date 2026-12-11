@@ -14,21 +14,21 @@ export const SLIME_SPAWNS = [
 
 export const TIME_MODES = [
   {
-    id: 'morning', clock: '09:30 AM', label: '清晨', icon: '☀️',
+    id: 'morning', label: '清晨', icon: '☀️',
     hazeR: 155, hazeG: 205, hazeB: 240, hazeBase: 0.26,
     tintR: 255, tintG: 245, tintB: 215, tintA: 0.0,
     shadowStretchX: 0.0, shadowAlpha: 0.42,
     nightFactor: 0.0, sunFactor: 1.0, sunsetFactor: 0.0
   },
   {
-    id: 'sunset', clock: '17:30 PM', label: '黄昏', icon: '🌇',
+    id: 'sunset', label: '黄昏', icon: '🌇',
     hazeR: 252, hazeG: 165, hazeB: 110, hazeBase: 0.34,
     tintR: 255, tintG: 132, tintB: 56, tintA: 0.22,
     shadowStretchX: 0.38, shadowAlpha: 0.48,
     nightFactor: 0.08, sunFactor: 0.85, sunsetFactor: 1.0
   },
   {
-    id: 'night', clock: '21:00 PM', label: '星夜', icon: '🌙',
+    id: 'night', label: '星夜', icon: '🌙',
     hazeR: 45, hazeG: 75, hazeB: 145, hazeBase: 0.34,
     tintR: 12, tintG: 22, tintB: 58, tintA: 0.52,
     shadowStretchX: -0.15, shadowAlpha: 0.55,

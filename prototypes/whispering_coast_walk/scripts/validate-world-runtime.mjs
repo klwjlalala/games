@@ -7,6 +7,7 @@ import { RESOURCE_SPAWNS } from '../src/world/definitions/resource-spawns.js';
 import { addItem, createInventory, getItemCount, transferItems } from '../src/world/entities/inventory.js';
 import { createResourceNode, harvestResourceNode, updateResourceNodes } from '../src/world/entities/resource-nodes.js';
 import { createWorldEntityStore } from '../src/world/entities/world-entity-store.js';
+import { advanceWorldClock, createWorldClock, formatWorldTime, getTimeModeIndex } from '../src/world/simulation/world-clock.js';
 import { INTERIOR_SCENES } from '../src/world/definitions/interior-scenes.js';
 import { OUTDOOR_SPACES } from '../src/world/definitions/spaces.js';
 import { SPACE_CONNECTIONS } from '../src/world/definitions/connections.js';
@@ -280,6 +281,12 @@ const ironInventory = createInventory('validation:iron', 2);
 harvestResourceNode(ironNode, ironInventory);
 updateResourceNodes([ironNode], 24 * 60 * 60);
 if (!ironNode.collected) errors.push('Finite iron supply unexpectedly regenerated.');
+
+const clock = createWorldClock({ dayIndex: 3, minuteOfDay: 1430, timeScale: 1, season: 'summer' });
+advanceWorldClock(clock, 20);
+if (clock.dayIndex !== 4 || Math.abs(clock.minuteOfDay - 10) > 1e-6 || getTimeModeIndex(clock) !== 2 || formatWorldTime(clock) !== '00:10') {
+  errors.push('World clock did not advance across midnight consistently.');
+}
 
 const entityStore = createWorldEntityStore();
 const validationSlime = { id: 'validation:slime', entityType: 'creature', speciesId: 'slime', sceneId: 'coast' };
