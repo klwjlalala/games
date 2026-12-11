@@ -2,6 +2,7 @@ import { SCENES, TIME_MODES } from '../src/config/scenes.js';
 import { RESIDENT_DEFS } from '../src/config/residents.js';
 import { BUILDINGS } from '../src/world/definitions/buildings.js';
 import { ITEMS } from '../src/world/definitions/items.js';
+import { RESOURCE_DEFS } from '../src/world/definitions/resources.js';
 import { INTERIOR_SCENES } from '../src/world/definitions/interior-scenes.js';
 import { OUTDOOR_SPACES } from '../src/world/definitions/spaces.js';
 import { SPACE_CONNECTIONS } from '../src/world/definitions/connections.js';
@@ -238,6 +239,17 @@ for (const startSceneId of Object.keys(SCENES)) {
   }
 }
 
+for (const [resourceId, resource] of Object.entries(RESOURCE_DEFS)) {
+  if (resource.id !== resourceId) errors.push(`Resource id does not match its registry key: ${resourceId}`);
+  if (!ITEMS[resource.itemId]) errors.push(`Resource yields an unknown item: ${resourceId}/${resource.itemId}`);
+  if (!Number.isInteger(resource.yield) || resource.yield < 1) {
+    errors.push(`Resource has an invalid yield: ${resourceId}`);
+  }
+  if (!Number.isFinite(resource.regrowMs) || resource.regrowMs < 0) {
+    errors.push(`Resource has an invalid regrowth duration: ${resourceId}`);
+  }
+}
+
 for (const [itemId, item] of Object.entries(ITEMS)) {
   if (item.id !== itemId) errors.push(`Item id does not match its registry key: ${itemId}`);
   if (!Number.isInteger(item.maxStack) || item.maxStack < 1) {
@@ -357,6 +369,6 @@ if (errors.length) {
   process.exitCode = 1;
 } else {
   console.log(
-    `World runtime valid: ${OUTDOOR_SPACES.length} outdoor scenes, ${Object.keys(INTERIOR_SCENES).length} interiors, ${Object.keys(BUILDINGS).length} buildings, ${Object.keys(ITEMS).length} items, ${SPACE_CONNECTIONS.length} outdoor connections; all POIs, building links and resident routes reachable.`
+    `World runtime valid: ${OUTDOOR_SPACES.length} outdoor scenes, ${Object.keys(INTERIOR_SCENES).length} interiors, ${Object.keys(BUILDINGS).length} buildings, ${Object.keys(ITEMS).length} items, ${Object.keys(RESOURCE_DEFS).length} resource definitions, ${SPACE_CONNECTIONS.length} outdoor connections; all POIs, building links and resident routes reachable.`
   );
 }
