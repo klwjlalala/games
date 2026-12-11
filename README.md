@@ -31,6 +31,13 @@ npx playwright test prototypes/nightwatch/nightwatch.spec.cjs --workers=1
 
 仓库已使用 GitHub Actions 部署 GitHub Pages。推送到 `main` 后会自动触发部署。
 
+## 风吟海岸 · 风车小镇
+
+在风吟海岸与风车小镇之间散步、采集风铃草，与随昼夜和天气改变作息的镇民聊天。
+
+- [在线试玩](https://klwjlalala.github.io/games/prototypes/whispering_coast_walk/)
+- [项目源码](prototypes/whispering_coast_walk/) · [世界观与地图](prototypes/whispering_coast_walk/docs/WORLD_AND_MAPS.md)
+
 ## 游戏列表
 
 ### 原有六款

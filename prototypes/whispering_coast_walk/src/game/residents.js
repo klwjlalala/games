@@ -1,0 +1,406 @@
+import { RESIDENT_DEFS } from '../config/residents.js';
+import { SCENES, TIME_MODES } from '../config/scenes.js';
+import { advanceStridePhase, updateEntityDirection, vectorTo8Dir } from '../engine/animator.js';
+import { audio } from '../engine/audio.js';
+import { findPathAStar, getCameraDrawRect, getDepthScale, pointInPolygon } from '../engine/nav.js';
+import { curScene, state } from '../state.js';
+
+export function buildWorldSnapshot(res = null) {
+  const mode = TIME_MODES[state.timeIndex];
+  const sc = SCENES[res ? res.sceneId : state.currentSceneId];
+  return {
+    timeId: mode.id,
+    timeClock: mode.clock,
+    timeLabel: mode.label,
+    weather: state.weather,
+    playerSceneId: state.currentSceneId,
+    playerPos: { x: Number(state.char.x.toFixed(3)), y: Number(state.char.y.toFixed(3)) },
+    playerDistance: res && res.sceneId === state.currentSceneId
+      ? Number(Math.hypot(state.char.x - res.x, state.char.y - res.y).toFixed(3))
+      : Infinity,
+    currentSceneId: sc.id,
+    currentSceneName: sc.name,
+    availablePois: Object.values(sc.pois || {}).map(p => ({ id: p.id, label: p.label, tags: p.tags })),
+    otherResidents: state.residents
+      .filter(r => !res || r.id !== res.id)
+      .map(r => ({
+        id: r.id,
+        name: r.name,
+        sceneId: r.sceneId,
+        sceneName: SCENES[r.sceneId]?.name || r.sceneId,
+        poiId: r.currentPoiId,
+        activity: r.activity
+      })),
+    journal: { ...state.journal },
+    recentMemories: res ? res.memory.slice(-6) : []
+  };
+}
+
+export function recordResidentMemory(res, text) {
+  if (!res || !text) return;
+  const mode = TIME_MODES[state.timeIndex];
+  res.memory.push({ time: `${mode.label} ${mode.clock}`, text });
+  if (res.memory.length > 20) res.memory.shift();
+}
+
+function pickRandomItem(arr, avoid) {
+  if (!arr || !arr.length) return null;
+  if (arr.length === 1) return arr[0];
+  const pool = arr.filter(x => x !== avoid);
+  return pool[Math.floor(Math.random() * pool.length)] || arr[0];
+}
+
+export const RuleScheduleBrain = {
+  perceive(res) {
+    return buildWorldSnapshot(res);
+  },
+
+  decide(res, perception) {
+    const def = res.def;
+    const sched = perception.weather === 'rain'
+      ? def.schedule.rain
+      : (def.schedule[perception.timeId] || def.schedule.morning);
+
+    const targetSceneId = sched.sceneId;
+    let targetPoiId = res.targetPoiId;
+
+    if (sched.poiId) {
+      targetPoiId = sched.poiId;
+    } else if (sched.poiIds && sched.poiIds.length) {
+      const valid = sched.poiIds.includes(targetPoiId);
+      if (!valid || res.strollCooldown <= 0) {
+        targetPoiId = pickRandomItem(sched.poiIds, valid ? targetPoiId : null);
+        res.strollCooldown = 10 + Math.random() * 8;
+      }
+    }
+
+    let bark = null;
+    if (res.barkCooldown <= 0 && perception.playerDistance < 0.34 && sched.barks?.length) {
+      bark = sched.barks[Math.floor(Math.random() * sched.barks.length)];
+      res.barkCooldown = 14 + Math.random() * 10;
+    }
+
+    return {
+      sceneId: targetSceneId,
+      poiId: targetPoiId,
+      activity: sched.activity,
+      bark
+    };
+  },
+
+  respondToChat(res, userText, perception) {
+    const q = (userText || '').trim();
+    const isLina = res.id === 'lina';
+    const other = perception.otherResidents[0];
+    const isRain = perception.weather === 'rain';
+    const timeLabel = perception.timeLabel;
+
+    if (!q) {
+      return isLina ? '嗯？有什么想聊的吗？' : '哈哈，想打听什么尽管问！';
+    }
+
+    // 1. Amnesia / Player identity
+    if (/(我是谁|失忆|醒来|记忆|哪儿|怎么来|搁浅)/.test(q)) {
+      return isLina
+        ? '清晨我在海岸浅滩采风铃草时发现了昏迷的你，大概是被海雾里的暗流冲上岸的。别急，先在风车港慢慢休养，记忆说不定吹吹海风就会想起来。'
+        : '听说你是被海雾冲上风吟海岸的旅人！放心，风车港不大但很安稳，旅馆和集市都欢迎你，想待多久都行。';
+    }
+
+    // 2. Sea fog / boats / leaving
+    if (/(雾|海雾|船|离开|出海|港口)/.test(q)) {
+      return isLina
+        ? '这层银白色的海雾已经漂在外海半个多月了，好在风吟海岸这一带风向温和，风铃草依然开得很精神。'
+        : '外海的银白海雾确实挡住了远航的商船，不过等风向转暖总会散的。老船长巴顿整天盯着海面，他比谁都清楚风向！';
+    }
+
+    // 3. Cross-resident awareness
+    if (other && (q.includes(other.name) || q.includes('莉娜') || q.includes('霍恩') || /(别人|其他人|谁)/.test(q))) {
+      return `刚才我注意到${other.name}这会儿正在「${other.sceneName}」${other.activity}呢。`;
+    }
+
+    // 4. Weather & Time
+    if (/(雨|天气|冷|淋|晴|夜|晚|黄昏|星|早)/.test(q)) {
+      if (isRain) {
+        return isLina
+          ? '海岸骤雨说来就来，我赶紧把风铃草收进干布袋，躲到广场雨棚底下了。你也别淋着太久哦。'
+          : '嘿，海边下雨就是这么痛快！摊子挪进屋檐下照样能闲聊，雨停后空气可清新了。';
+      }
+      return isLina
+        ? `${timeLabel}的海风吹在身上很舒服呢。风车港一年四季都很温和，很适合慢慢散步。`
+        : `${timeLabel}正是风车港最惬意的时候！天气好，广场上吹风别提多舒坦了。`;
+    }
+
+    // 5. Windflowers / Potions / Slimes
+    if (/(花|风铃草|药|水|史莱姆|怪|剑|帮)/.test(q)) {
+      return isLina
+        ? '风吟海岸的发光风铃草是我熬制回血药水的主材。草地上那些海风史莱姆其实不坏，只是最近被风吹得太兴奋了，稍微教训一下就会消停。'
+        : '药水可是出门散步的好东西！要是快喝完了，随时来广场找我免费拿几瓶，莉娜熬的药水比外面卖的清甜多了。';
+    }
+
+    // 6. Landmarks & Village facilities
+    if (/(风车|小镇|广场|海岸|石井|拱门|旅馆|码头|吃|喝|住)/.test(q)) {
+      return isLina
+        ? '风车广场中央的许愿石井泉水特别甘甜，喝一口就能恢复精神。沿着山坡再往上就是大风车，往前走还有旧港码头和旅馆街呢。'
+        : '广场山坡上那座大风车转了八十多年啦！镇里虽然不大，但集市、旅馆、铁匠铺和旧港样样齐全，慢慢逛就会喜欢上这儿。';
+    }
+
+    // 7. Greetings / Thanks / Farewell
+    if (/(你好|早|嗨|哈喽|hello|hi|谢谢|谢|再见|拜拜)/.test(q)) {
+      return isLina
+        ? '嗯，很高兴能帮上忙。风吟海岸和风车广场随时欢迎你，有空常来聊聊吧。'
+        : '哈哈，客气啥！在风车港就当自己家一样，回头见！';
+    }
+
+    // 8. In-character contextual fallback
+    return isLina
+      ? `「${q}」吗……听起来是个很有意思的话题呢。我现在正忙着${res.activity}，等空闲下来我们可以一边看海一边慢慢聊。`
+      : `哈哈，「${q}」说得真有趣！我正守在${perception.currentSceneName}${res.activity}，你在镇里逛到什么新鲜事也记得告诉我啊！`;
+  }
+};
+
+export function initResidents() {
+  state.residents = RESIDENT_DEFS.map(def => {
+    const startSched = def.schedule.morning;
+    const sceneId = startSched.sceneId;
+    const poiId = startSched.poiIds ? startSched.poiIds[0] : startSched.poiId;
+    const poi = SCENES[sceneId]?.pois?.[poiId] || SCENES[sceneId].spawnDefault;
+    return {
+      id: def.id,
+      name: def.name,
+      shortName: def.shortName,
+      role: def.role,
+      tier: def.tier,
+      assetKey: def.assetKey,
+      radius: def.radius,
+      persona: def.persona,
+      def,
+      brain: RuleScheduleBrain,
+      sceneId,
+      x: poi.x,
+      y: poi.y,
+      currentPoiId: poiId,
+      targetSceneId: sceneId,
+      targetPoiId: poiId,
+      activity: startSched.activity,
+      path: [],
+      isMoving: false,
+      dirKey: 'front',
+      flipX: false,
+      facingAngle: Math.PI / 2,
+      dirHoldTimer: 0,
+      walkPhase: 0,
+      lastFrameIdx: 0,
+      animState: 'idle',
+      actionTime: 0,
+      shadeFactor: 0,
+      facingLeft: false,
+      walkBobPhase: Math.random() * Math.PI * 2,
+      decisionTimer: 0.5 + Math.random() * 1.2,
+      strollCooldown: 10 + Math.random() * 6,
+      barkCooldown: 6 + Math.random() * 6,
+      crossTravelTimer: 0,
+      speechBubble: null,
+      memory: []
+    };
+  });
+}
+
+export function getResidentsInScene(sceneId = state.currentSceneId) {
+  return state.residents.filter(r => r.sceneId === sceneId);
+}
+
+export function registerResidentBrain(residentId, brainImpl) {
+  const res = state.residents.find(r => r.id === residentId);
+  if (!res || !brainImpl) return false;
+  res.brain = {
+    perceive: brainImpl.perceive || RuleScheduleBrain.perceive,
+    decide: brainImpl.decide || RuleScheduleBrain.decide,
+    respondToChat: brainImpl.respondToChat || RuleScheduleBrain.respondToChat
+  };
+  res.decisionTimer = 0;
+  return true;
+}
+
+export function commandResident(residentId, { sceneId, poiId, activity, bark } = {}) {
+  const res = state.residents.find(r => r.id === residentId);
+  if (!res) return false;
+  if (sceneId && SCENES[sceneId]) res.targetSceneId = sceneId;
+  if (poiId) res.targetPoiId = poiId;
+  if (activity) res.activity = activity;
+  if (bark) res.speechBubble = { text: bark, timer: 4.2 };
+  res.path = [];
+  return true;
+}
+
+export function triggerResidentScheduleCheck() {
+  for (const res of state.residents) {
+    res.decisionTimer = 0;
+  }
+}
+
+let lastEnvSignature = '';
+
+export function updateResidents(dt) {
+  const envSig = `${state.weather}:${TIME_MODES[state.timeIndex].id}`;
+  if (envSig !== lastEnvSignature) {
+    lastEnvSignature = envSig;
+    triggerResidentScheduleCheck();
+  }
+
+  for (const res of state.residents) {
+    if (res.strollCooldown > 0) res.strollCooldown = Math.max(0, res.strollCooldown - dt);
+    if (res.barkCooldown > 0) res.barkCooldown = Math.max(0, res.barkCooldown - dt);
+    if (res.speechBubble) {
+      res.speechBubble.timer -= dt;
+      if (res.speechBubble.timer <= 0) res.speechBubble = null;
+    }
+
+    // Pause movement while talking with player and turn toward player
+    if (state.dialogue.open && state.dialogue.residentId === res.id) {
+      res.isMoving = false;
+      res.animState = 'talk';
+      res.actionTime += dt;
+      const d = vectorTo8Dir(state.char.x - res.x, state.char.y - res.y);
+      res.dirKey = d.dirKey;
+      res.flipX = d.flipX;
+      res.facingAngle = d.angle;
+      res.facingLeft = state.char.x < res.x;
+      continue;
+    }
+
+    // Decision tick
+    res.decisionTimer -= dt;
+    if (res.decisionTimer <= 0) {
+      res.decisionTimer = 1.5;
+      const perception = (res.brain.perceive || RuleScheduleBrain.perceive)(res);
+      const decision = res.brain.decide(res, perception);
+      if (decision && typeof decision.then === 'function') {
+        decision.then(d => applyBrainDecision(res, d)).catch(() => {});
+      } else {
+        applyBrainDecision(res, decision);
+      }
+    }
+
+    // Off-screen cross-scene travel
+    if (res.sceneId !== state.currentSceneId && res.targetSceneId !== res.sceneId) {
+      res.crossTravelTimer += dt;
+      if (res.crossTravelTimer >= 2.2) {
+        const destScene = SCENES[res.targetSceneId];
+        const destPoi = destScene?.pois?.[res.targetPoiId] || destScene?.spawnDefault;
+        if (destScene && destPoi) {
+          res.sceneId = destScene.id;
+          res.x = destPoi.x;
+          res.y = destPoi.y;
+          res.currentPoiId = res.targetPoiId;
+          res.path = [];
+          res.crossTravelTimer = 0;
+        }
+      }
+      res.isMoving = false;
+      continue;
+    }
+    res.crossTravelTimer = 0;
+
+    // On-screen walking (A* only runs in active scene where navGrid matches)
+    if (res.sceneId === state.currentSceneId) {
+      if (res.targetSceneId !== res.sceneId) {
+        // Walk toward portal leading to targetSceneId
+        const sc = curScene();
+        const portal = sc.portals.find(p => p.targetScene === res.targetSceneId) || sc.portals[0];
+        if (portal) {
+          if (Math.hypot(portal.x - res.x, portal.y - res.y) < 0.055) {
+            const destScene = SCENES[res.targetSceneId];
+            const destPoi = destScene?.pois?.[res.targetPoiId] || destScene?.spawnDefault;
+            res.sceneId = destScene.id;
+            res.x = destPoi.x;
+            res.y = destPoi.y;
+            res.currentPoiId = res.targetPoiId;
+            res.path = [];
+            res.isMoving = false;
+            continue;
+          } else if (res.path.length === 0) {
+            res.path = findPathAStar(res.x, res.y, portal.x, portal.y);
+          }
+        }
+      } else {
+        const targetPoi = curScene().pois?.[res.targetPoiId];
+        if (targetPoi && Math.hypot(targetPoi.x - res.x, targetPoi.y - res.y) > 0.024 && res.path.length === 0) {
+          res.path = findPathAStar(res.x, res.y, targetPoi.x, targetPoi.y);
+        }
+      }
+
+      if (res.path.length > 0) {
+        const wp = res.path[0];
+        const dx = wp.x - res.x, dy = wp.y - res.y;
+        const dist = Math.hypot(dx, dy);
+        if (dist < 0.012) {
+          res.path.shift();
+          if (res.path.length === 0 && res.targetSceneId === res.sceneId) {
+            res.currentPoiId = res.targetPoiId;
+          }
+        } else {
+          const prevX = res.x, prevY = res.y;
+          const ds = getDepthScale(res.y);
+          const speed = 0.068 * Math.max(0.55, ds);
+          res.x += (dx / dist) * speed * dt;
+          res.y += (dy / dist) * speed * dt;
+          res.facingLeft = dx < -0.002;
+          updateEntityDirection(res, dx, dy, dt, 0.10);
+          res.isMoving = true;
+          res.animState = 'walk';
+          res.walkBobPhase += dt * 7.5;
+
+          const camRect = getCameraDrawRect();
+          advanceStridePhase(res, prevX, prevY, ds, camRect, 0.285, () => {
+            const isRain = state.weather === 'rain';
+            state.particles.push({
+              x: res.x + (Math.random() - 0.5) * 0.01 * ds,
+              y: res.y,
+              vx: (Math.random() - 0.5) * 0.02 * ds,
+              vy: -(0.012 + Math.random() * 0.012) * ds,
+              size: (isRain ? 1.8 : 2.1) * ds,
+              age: 0,
+              maxAge: 0.36,
+              type: isRain ? 'water' : (curScene().surfaceDefault === 'stone' ? 'dust' : 'grass'),
+              rot: Math.random() * Math.PI * 2
+            });
+            if (Math.hypot(state.char.x - res.x, state.char.y - res.y) < 0.35) {
+              audio.playFootstep(isRain ? 'water' : curScene().surfaceDefault, ds * 0.55);
+            }
+          });
+        }
+      } else {
+        res.isMoving = false;
+        res.actionTime += dt;
+        const poi = curScene().pois?.[res.currentPoiId];
+        const tags = poi?.tags || [];
+        if (res.id === 'lina' && tags.includes('gather') && state.weather !== 'rain') {
+          res.animState = 'gather';
+        } else if (res.id === 'horn' && tags.includes('trade') && state.weather !== 'rain') {
+          res.animState = 'tend';
+        } else {
+          res.animState = 'idle';
+        }
+      }
+
+      // Shade factor inside active scene
+      let inShade = false;
+      for (const poly of curScene().shadeZones) {
+        if (pointInPolygon(res.x, res.y, poly)) { inShade = true; break; }
+      }
+      res.shadeFactor += ((inShade ? 1 : 0) - res.shadeFactor) * Math.min(1, dt * 5);
+    }
+  }
+}
+
+function applyBrainDecision(res, decision) {
+  if (!decision) return;
+  const changed = decision.sceneId !== res.targetSceneId || decision.poiId !== res.targetPoiId;
+  if (decision.sceneId && SCENES[decision.sceneId]) res.targetSceneId = decision.sceneId;
+  if (decision.poiId) res.targetPoiId = decision.poiId;
+  if (decision.activity) res.activity = decision.activity;
+  if (changed) res.path = [];
+  if (decision.bark && (!res.speechBubble || res.speechBubble.timer <= 0)) {
+    res.speechBubble = { text: decision.bark, timer: 4.2 };
+  }
+}

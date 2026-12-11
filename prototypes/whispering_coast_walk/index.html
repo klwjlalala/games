@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>风吟海岸 ↔ 风车小镇 · 2.5D RPG</title>
+  <link rel="stylesheet" href="./css/style.css" />
+</head>
+<body>
+  <div id="stage-wrap">
+    <canvas id="scene"></canvas>
+    <div class="stage-vignette"></div>
+  </div>
+
+  <!-- Initial Asset Loading Overlay -->
+  <div class="loading-overlay" id="loadingOverlay">
+    <div class="loading-card">
+      <div class="loading-title">风吟海岸 ↔ 风车小镇</div>
+      <div class="loading-sub">正在载入场景、角色与环境资源…</div>
+      <div class="loading-track"><div class="loading-fill" id="loadingBarFill"></div></div>
+      <div class="loading-status" id="loadingStatus">0 / 19</div>
+    </div>
+  </div>
+
+  <!-- TOP-LEFT: RPG Character HUD -->
+  <div class="hud-top-left">
+    <div class="avatar-ring"><canvas id="hudAvatar" width="44" height="44"></canvas></div>
+    <div class="char-bars">
+      <div class="char-title-row">
+        <span><span class="char-lv" id="hudLevel">Lv. 24</span> ASTRA</span>
+        <span class="char-hp-num" id="hudHpText">100/100</span>
+      </div>
+      <div class="hp-track">
+        <div class="hp-trail" id="hudHpTrail"></div>
+        <div class="hp-fill" id="hudHpFill"></div>
+      </div>
+      <div class="exp-track" title="经验值"><div class="exp-fill" id="hudExpFill"></div></div>
+    </div>
+    <div class="stamina-ring-box" title="耐力值（跳跃/冲刺消耗）">
+      <svg viewBox="0 0 36 36">
+        <circle cx="18" cy="18" r="14" fill="none" stroke="rgba(255,255,255,0.16)" stroke-width="3.6" />
+        <circle id="staminaArc" cx="18" cy="18" r="14" fill="none" stroke="#fbbf24" stroke-width="3.6" stroke-linecap="round" stroke-dasharray="87.96" stroke-dashoffset="0" />
+      </svg>
+      <div class="stamina-label" id="staminaText">100</div>
+    </div>
+  </div>
+
+  <!-- TOP-RIGHT: Time-of-Day, Weather & Tools HUD -->
+  <div class="hud-top-right">
+    <div class="time-card" id="btnTimeCycle" title="点击切换时段：清晨 / 黄昏 / 星夜">
+      <div class="time-text">
+        <div class="time-clock" id="timeClock">09:30 AM</div>
+        <div class="time-loc" id="timeLoc">风吟海岸 · 清晨</div>
+      </div>
+      <div class="time-icon" id="timeIcon">☀️</div>
+    </div>
+    <div class="hud-tools">
+      <button class="tool-btn" id="btnWeather" type="button" title="切换晴朗 / 海岸骤雨">🌤️ 晴朗</button>
+      <button class="tool-btn active" id="btnMusic" type="button" title="开关场景背景音乐 [N]">🎵 音乐</button>
+      <button class="tool-btn active" id="btnSound" type="button" title="开关全部音频">🔊 音效</button>
+      <button class="tool-btn" id="btnTouch" type="button" title="开关移动端虚拟摇杆">🕹️ 摇杆</button>
+      <button class="tool-btn active" id="btnCamFollow" type="button" title="开关镜头微跟随 (1.07x)">🎥 跟随</button>
+      <button class="tool-btn" id="btnQuickWarp" type="button" title="快速切换风吟海岸与风车小镇">🗺️ 前往风车小镇</button>
+      <button class="tool-btn" id="btnResetQuest" type="button" title="重新生长风吟海岸的风铃草与海风史莱姆">🌿 刷新草甸</button>
+      <button class="tool-btn" id="btnDebug" type="button" title="快捷键 B 切换调试层">🧭 调试 [B]</button>
+    </div>
+  </div>
+
+  <!-- BOTTOM-LEFT: Live Circular Minimap & Quest Tracker -->
+  <div class="hud-bottom-left" id="hudBottomLeft">
+    <div class="minimap-frame">
+      <div class="minimap-n">N</div>
+      <canvas id="minimap" width="120" height="120"></canvas>
+    </div>
+    <div class="quest-card">
+      <div class="quest-header">
+        <span>◈</span>
+        <span id="questTitle">旅人手记 · 海湾听闻</span>
+      </div>
+      <div class="quest-list" id="questList"></div>
+    </div>
+  </div>
+
+  <!-- Mobile Virtual Joystick -->
+  <div class="joystick-zone" id="joystickZone">
+    <div class="joystick-knob" id="joystickKnob"></div>
+  </div>
+
+  <!-- BOTTOM-RIGHT: Interactive RPG Skill & Item Bar -->
+  <div class="hud-bottom-right">
+    <button class="skill-btn potion-btn" id="btnPotion" type="button" title="喝风铃草药水回血 [Q]">
+      <span class="skill-key">Q</span>
+      <canvas class="potion-canvas" id="hudPotionCanvas" width="26" height="26"></canvas>
+      <span class="skill-name">药水</span>
+      <span class="potion-count-badge" id="potionCount">1</span>
+    </button>
+    <button class="skill-btn" id="btnJump" type="button" title="跳跃 [Space]">
+      <span class="skill-key">Space</span>
+      <span class="skill-icon">⤴</span>
+      <span class="skill-name">跳跃</span>
+    </button>
+    <button class="skill-btn" id="btnDash" type="button" title="冲刺闪避 [Shift]">
+      <span class="skill-key">Shift</span>
+      <span class="skill-icon">💨</span>
+      <span class="skill-name">冲刺</span>
+    </button>
+    <button class="skill-btn" id="btnInteract" type="button" title="交互 [F]">
+      <span class="skill-key">F</span>
+      <span class="skill-icon">✋</span>
+      <span class="skill-name">交互</span>
+    </button>
+    <button class="skill-btn" id="btnAttack" type="button" title="三连挥剑 [J]">
+      <span class="skill-key">J</span>
+      <span class="skill-icon">⚔</span>
+      <span class="skill-name">挥剑</span>
+    </button>
+    <button class="skill-btn skill-k" id="btnSkill" type="button" title="风吟脉冲 [K]">
+      <span class="skill-key">K</span>
+      <span class="skill-icon">✦</span>
+      <span class="skill-name">风吟脉冲</span>
+      <div class="skill-cd-overlay" id="skillCdOverlay"></div>
+    </button>
+  </div>
+
+  <!-- Floating World Interact Prompt -->
+  <div class="world-prompt" id="worldPrompt">
+    <button class="world-prompt-btn" id="worldPromptBtn" type="button">
+      <span class="key-cap">F</span>
+      <span id="worldPromptText">对话</span>
+    </button>
+  </div>
+
+  <!-- Classic JRPG Dual-Portrait Dialogue Box -->
+  <div class="jrpg-dialogue-wrap" id="dialogueWrap">
+    <div class="portrait-stage">
+      <div class="portrait-slot" id="portraitLeft"><canvas id="portraitLeftCanvas" width="150" height="150"></canvas></div>
+      <div class="portrait-slot" id="portraitRight"><canvas id="portraitRightCanvas" width="150" height="150"></canvas></div>
+    </div>
+    <div class="dialogue-panel" id="dialoguePanel">
+      <div class="dialogue-top">
+        <span class="speaker-tag" id="speakerTag">莉娜</span>
+        <span class="dialogue-hint" id="dialogueHint">点击 / Space / F 继续</span>
+      </div>
+      <div class="dialogue-body" id="dialogueBody"></div>
+      <div class="dialogue-choices" id="dialogueChoices"></div>
+      <form class="dialogue-chat-row" id="dialogueChatForm">
+        <input type="text" id="dialogueChatInput" class="dialogue-chat-input" placeholder="输入想对ta说的话，按回车自由攀谈…" autocomplete="off" maxlength="120" />
+        <button type="submit" class="choice-btn" id="dialogueChatSend">发送</button>
+      </form>
+    </div>
+  </div>
+
+  <div class="status-toast" id="statusToast"></div>
+
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

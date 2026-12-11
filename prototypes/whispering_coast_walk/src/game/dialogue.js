@@ -1,0 +1,397 @@
+import { FLOWER_SPAWNS, SCENES, SLIME_SPAWNS, TIME_MODES } from '../config/scenes.js';
+import { drawPortraitToCanvas } from '../engine/assetLoader.js';
+import { audio } from '../engine/audio.js';
+import { buildNavGrid, updateSceneRect } from '../engine/nav.js';
+import { curScene, dom, showToast, state } from '../state.js';
+import { recordResidentMemory, RuleScheduleBrain } from './residents.js';
+
+export function startSceneTransition(targetSceneId, customSpawn = null) {
+  if (state.iris.active) return;
+  const sc = curScene();
+  const matchedPortal = sc.portals.find(p => p.targetScene === targetSceneId);
+  const targetSpawn = customSpawn
+    || matchedPortal?.targetSpawn
+    || (targetSceneId === 'town' ? SCENES.town.spawnFromCoast : SCENES.coast.spawnFromTown);
+  state.iris = { active: true, phase: 'closing', progress: 0, targetScene: targetSceneId, targetSpawn };
+  state.char.path = [];
+  state.char.hasTarget = false;
+  state.char.pendingInteract = null;
+  audio.playDash();
+}
+
+export function initSceneAtmospherePoints() {
+  const sc = curScene();
+  state.waterSparkles = [];
+  for (const wz of (sc.waterZones || [])) {
+    const count = wz.density || 12;
+    for (let i = 0; i < count; i++) {
+      state.waterSparkles.push({
+        x: wz.x0 + Math.random() * (wz.x1 - wz.x0),
+        y: wz.y0 + Math.random() * (wz.y1 - wz.y0),
+        phase: Math.random() * Math.PI * 2,
+        speed: 1.6 + Math.random() * 2.2,
+        size: 0.7 + Math.random() * 0.9
+      });
+    }
+  }
+  if (sc.wellSparkle) {
+    for (let i = 0; i < 6; i++) {
+      state.waterSparkles.push({
+        x: sc.wellSparkle.x + (Math.random() - 0.5) * sc.wellSparkle.rx * 1.4,
+        y: sc.wellSparkle.y + (Math.random() - 0.5) * sc.wellSparkle.ry * 1.4,
+        phase: Math.random() * Math.PI * 2,
+        speed: 2.0 + Math.random() * 1.8,
+        size: 0.65
+      });
+    }
+  }
+  state.portalMotes = Array.from({ length: 10 }, () => ({
+    offsetX: (Math.random() - 0.5) * 0.045,
+    age: Math.random() * 1.4,
+    maxAge: 1.1 + Math.random() * 0.7,
+    speed: 0.028 + Math.random() * 0.022
+  }));
+}
+
+export function applySceneSwitch(sceneId, spawnPos) {
+  state.currentSceneId = sceneId;
+  state.char.x = spawnPos.x;
+  state.char.y = spawnPos.y;
+  state.cam.x = spawnPos.x;
+  state.cam.y = spawnPos.y;
+  state.cam.lookX = 0;
+  state.cam.lookY = 0;
+  state.ripples = [];
+  state.particles = [];
+  state.afterimages = [];
+  state.skillWaves = [];
+  state.slashArcs = [];
+  state.landingRings = [];
+  state.expOrbs = [];
+  buildNavGrid();
+  updateSceneRect();
+  initSceneAtmospherePoints();
+  updateTimeHeaderUI();
+  updateQuestUI();
+  dom.btnQuickWarp.textContent = sceneId === 'coast' ? '🗺️ 前往风车广场' : '🗺️ 返回风吟海岸';
+  showToast(`已抵达：${curScene().name}`);
+}
+
+export function updateTimeHeaderUI() {
+  const m = TIME_MODES[state.timeIndex];
+  dom.timeClock.textContent = m.clock;
+  dom.timeLoc.textContent = `${curScene().name} · ${m.label}`;
+  dom.timeIcon.textContent = state.weather === 'rain' ? '🌧️' : m.icon;
+}
+
+export function updateHpUI() {
+  const c = state.char;
+  const pct = Math.max(0, Math.min(100, (c.hp / c.maxHp) * 100));
+  const trailPct = Math.max(pct, Math.min(100, (c.hpTrail / c.maxHp) * 100));
+  dom.hudHpFill.style.width = `${pct}%`;
+  dom.hudHpTrail.style.width = `${trailPct}%`;
+  dom.hudHpFill.classList.toggle('low', pct <= 35);
+  dom.hudHpText.textContent = `${Math.ceil(c.hp)}/${c.maxHp}`;
+  dom.potionCount.textContent = c.potions;
+}
+
+export function updateQuestUI() {
+  const j = state.journal;
+  dom.questTitle.textContent = '旅人手记 · 海湾听闻';
+  const rows = [];
+
+  if (!j.metLina && !j.metHorn) {
+    rows.push(`<div class="quest-item"><span>• 海雾搁浅苏醒，自由漫步或找居民聊聊</span><span class="quest-count">✦</span></div>`);
+  }
+
+  for (const res of state.residents) {
+    const scName = SCENES[res.sceneId]?.name || res.sceneId;
+    rows.push(`<div class="quest-item"><span>• ${res.shortName}在${scName}（${res.activity}）</span><span class="quest-count">◇</span></div>`);
+  }
+
+  if (j.favorStatus === 'offered' || j.flowersCollected > 0 || j.slimesDefeated > 0) {
+    const fCount = state.flowers.filter(f => f.collected).length;
+    const sCount = state.slimes.filter(s => !s.alive).length;
+    rows.push(`<div class="quest-item ${fCount >= 3 ? 'done' : ''}"><span>• 海岸风铃草</span><span class="quest-count">${fCount}/3</span></div>`);
+    rows.push(`<div class="quest-item ${sCount >= 3 ? 'done' : ''}"><span>• 调皮史莱姆</span><span class="quest-count">${sCount}/3</span></div>`);
+  }
+
+  dom.questList.innerHTML = rows.join('');
+}
+
+export function resetQuestAndEntities() {
+  state.flowers = FLOWER_SPAWNS.map(f => ({ ...f, collected: false, phase: Math.random() * Math.PI * 2 }));
+  state.slimes = SLIME_SPAWNS.map(s => ({
+    ...s, hp: 60, maxHp: 60, alive: true,
+    vx: 0, vy: 0, hopTimer: Math.random() * 1.4, hopPhase: 0,
+    hitFlash: 0, aiState: 'patrol', aiTimer: 0, aggro: false, lungeDirX: 0, lungeDirY: 0
+  }));
+  state.expOrbs = [];
+  updateQuestUI();
+}
+
+export function renderDialogueLine() {
+  const d = state.dialogue, line = d.script[d.index];
+  if (!line) { closeDialogue(); return; }
+  dom.speakerTag.textContent = line.speaker;
+  dom.portraitLeft.className = 'portrait-slot' + (line.showLeft ? ' visible ' + (line.side === 'left' ? 'active' : 'dimmed') : '');
+  dom.portraitRight.className = 'portrait-slot' + (line.showRight ? ' visible ' + (line.side === 'right' ? 'active' : 'dimmed') : '');
+  dom.dialogueBody.textContent = line.text.slice(0, d.shownChars);
+  const isLast = d.index === d.script.length - 1, finished = d.shownChars >= line.text.length;
+  dom.dialogueChoices.innerHTML = '';
+
+  if (isLast && finished && d.choices.length > 0 && !d.isThinking) {
+    dom.dialogueHint.textContent = d.residentId ? '可选择回复或下方自由输入' : '请选择';
+    d.choices.forEach(ch => {
+      const btn = document.createElement('button');
+      btn.className = 'choice-btn' + (ch.gold ? ' gold' : '');
+      btn.type = 'button';
+      btn.textContent = ch.label;
+      btn.addEventListener('click', (e) => { e.stopPropagation(); ch.action(); });
+      dom.dialogueChoices.appendChild(btn);
+    });
+  } else {
+    dom.dialogueHint.textContent = d.isThinking ? '对方正在思考…' : (finished ? '点击 / Space / F 继续' : '点击跳过打字');
+  }
+}
+
+export function openDialogue(script, choices = [], npcAssetKey = null, residentId = null) {
+  state.dialogue = {
+    open: true,
+    script,
+    index: 0,
+    shownChars: 0,
+    charTimer: 0,
+    choices,
+    npcKey: npcAssetKey,
+    residentId,
+    isThinking: false
+  };
+  if (npcAssetKey && state.assets[npcAssetKey]) {
+    drawPortraitToCanvas(dom.portraitRightCanvas, state.assets[npcAssetKey].canvas, 0.62);
+  }
+  state.char.path = [];
+  state.char.hasTarget = false;
+  dom.dialogueWrap.classList.add('open');
+  dom.dialogueChatForm.classList.toggle('visible', Boolean(residentId));
+  if (dom.dialogueChatInput) dom.dialogueChatInput.value = '';
+  renderDialogueLine();
+}
+
+export function closeDialogue() {
+  state.dialogue.open = false;
+  state.dialogue.residentId = null;
+  state.dialogue.isThinking = false;
+  dom.dialogueWrap.classList.remove('open');
+  dom.dialogueChatForm.classList.remove('visible');
+  if (dom.dialogueChatInput) dom.dialogueChatInput.blur();
+}
+
+export function advanceDialogue() {
+  const d = state.dialogue;
+  if (!d.open || d.isThinking) return;
+  const line = d.script[d.index];
+  if (d.shownChars < line.text.length) { d.shownChars = line.text.length; renderDialogueLine(); return; }
+  if (d.index < d.script.length - 1) { d.index++; d.shownChars = 0; renderDialogueLine(); }
+  else if (d.choices.length === 0 && !d.residentId) closeDialogue();
+}
+
+function exchangeFlowersWithLina(res) {
+  const uncollected = state.flowers.filter(f => f.collected);
+  const gained = Math.min(3, uncollected.length);
+  if (gained <= 0) return;
+
+  // Reset collected flowers? Keep them collected on the field, just reward potions once per batch
+  state.journal.favorStatus = 'helped';
+  const c = state.char;
+  c.potions += gained;
+  c.exp = Math.min(c.maxExp, c.exp + 25);
+  dom.hudExpFill.style.width = `${Math.min(100, (c.exp / c.maxExp) * 100)}%`;
+  updateHpUI();
+  updateQuestUI();
+  recordResidentMemory(res, `ASTRA 帮忙采来了 ${gained} 株风铃草，送了ta几瓶药水。`);
+  audio.playChime([523.25, 659.25, 783.99, 1046.5]);
+  state.floatingTexts.push({ x: c.x, y: c.y - 0.15, text: `+${gained} 风铃草药水`, color: '#fde68a', size: 17, age: 0, maxAge: 1.6 });
+
+  openDialogue([
+    {
+      speaker: res.name, side: 'right', showLeft: true, showRight: true,
+      text: `太感谢啦！这几株发光风铃草品质真好，我把新熬好的 ${gained} 瓶风铃草药水装给你，散步累了记得按 [Q] 喝一瓶！`
+    }
+  ], [{ label: '谢谢莉娜', action: closeDialogue }], res.assetKey, res.id);
+}
+
+export function talkToResident(res) {
+  if (!res) return;
+  const isRain = state.weather === 'rain';
+  const timeLabel = TIME_MODES[state.timeIndex].label;
+  const other = state.residents.find(r => r.id !== res.id);
+
+  if (res.id === 'lina') {
+    const firstMeet = !state.journal.metLina;
+    state.journal.metLina = true;
+    recordResidentMemory(res, `${timeLabel}在${curScene().name}与 ASTRA 打了招呼。`);
+    updateQuestUI();
+
+    const collectedCount = state.flowers.filter(f => f.collected).length;
+    let greeting;
+    if (firstMeet) {
+      greeting = '你醒啦！刚才我在海岸浅滩采草药时，发现你被外海漂来的银白海雾冲到了岸边。别担心，风车港是个很安稳的地方，先在这里慢慢休养吧。';
+    } else if (isRain) {
+      greeting = '雨下起来了呢，幸好躲在屋檐下没有淋湿药篮。风吟海岸这会儿风大，你在外面散步也多注意保暖哦。';
+    } else if (timeLabel === '星夜') {
+      greeting = '夜里的风声比白天更温柔呢。许愿石井边的灯光很让人安心，有什么想聊的随时告诉我。';
+    } else {
+      greeting = `哈喽 ASTRA，我这会儿正在${curScene().name}${res.activity}。海岸的风铃草开得正亮，随便逛逛还是聊聊天都可以哦。`;
+    }
+
+    const choices = [];
+    if (collectedCount > 0 && state.journal.favorStatus !== 'helped') {
+      choices.push({ label: `把采到的风铃草交给她（换 ${collectedCount} 瓶药水）`, gold: true, action: () => exchangeFlowersWithLina(res) });
+    }
+    if (state.journal.favorStatus === 'none') {
+      choices.push({
+        label: '顺手帮忙采风铃草、赶走史莱姆',
+        gold: true,
+        action: () => {
+          state.journal.favorStatus = 'offered';
+          updateQuestUI();
+          recordResidentMemory(res, 'ASTRA 说会顺手帮忙照看海岸的风铃草和史莱姆。');
+          openDialogue([{
+            speaker: res.name, side: 'right', showLeft: true, showRight: true,
+            text: '呀，那可帮大忙了！不用急着赶时间，路上顺便采点风铃草回来，我随时给你熬新鲜药水。'
+          }], [{ label: '好，我顺路看看', action: closeDialogue }], res.assetKey, res.id);
+        }
+      });
+    }
+    choices.push({
+      label: '聊聊海雾与失忆的事',
+      action: () => openDialogue([
+        { speaker: 'ASTRA', side: 'left', showLeft: true, showRight: true, text: '我只记得蓝色斗篷、木杖和这把长剑，对那场海雾之前的事完全没有印象……' },
+        { speaker: res.name, side: 'right', showLeft: true, showRight: true, text: '这半个月外海一直飘着银白海雾，很多船也停在了旧港。记忆急不来的，不妨先去广场找霍恩大叔聊聊，他在镇里消息最灵通啦。' }
+      ], [{ label: '嗯，我去镇里逛逛', action: closeDialogue }], res.assetKey, res.id)
+    });
+    choices.push({ label: '先到处走走', action: closeDialogue });
+
+    openDialogue([{ speaker: res.name, side: 'right', showLeft: true, showRight: true, text: greeting }], choices, res.assetKey, res.id);
+  } else if (res.id === 'horn') {
+    const firstMeet = !state.journal.metHorn;
+    state.journal.metHorn = true;
+    recordResidentMemory(res, `${timeLabel}在${curScene().name}与 ASTRA 聊天。`);
+    updateQuestUI();
+
+    let greeting;
+    if (firstMeet) {
+      greeting = '欢迎来到风车港，年轻的旅人！听莉娜说你是从海雾里搁浅上岸的？别拘束，这儿虽然是个小海滨镇，但集市、石井、旅馆什么都有，先补满几瓶药水带着吧！';
+    } else if (isRain) {
+      greeting = '哈哈，这阵海岸骤雨来得真痛快！我把果筐挪到屋檐下了，你要不要也歇歇脚聊几句？';
+    } else {
+      greeting = `早呀 ASTRA！今天风车转得真稳，我正${res.activity}呢。在海湾逛得还习惯吗？`;
+    }
+
+    const otherLoc = other ? `${other.name}这会儿应该在「${SCENES[other.sceneId]?.name}」${other.activity}。` : '';
+    const choices = [
+      {
+        label: '免费补满风铃草药水（至 5 瓶）',
+        gold: true,
+        action: () => {
+          state.char.potions = Math.max(state.char.potions, 5);
+          updateHpUI();
+          audio.playChime([523.25, 659.25, 1046.5]);
+          recordResidentMemory(res, '给 ASTRA 补满了风铃草药水。');
+          closeDialogue();
+          showToast('霍恩为你补满了 5 瓶风铃草药水！');
+        }
+      },
+      {
+        label: '打听小镇近况与大家去向',
+        action: () => openDialogue([{
+          speaker: res.name, side: 'right', showLeft: true, showRight: true,
+          text: `外海白雾还没散，不过镇上日子依然悠闲得很！${otherLoc} 等以后旧港码头和旅馆街彻底整理好，可逛的地方就更多喽。`
+        }], [{ label: '听起来真惬意', action: closeDialogue }], res.assetKey, res.id)
+      },
+      {
+        label: '聊聊八十年的大风车',
+        action: () => openDialogue([{
+          speaker: res.name, side: 'right', showLeft: true, showRight: true,
+          text: '山坡上的大风车已经转动八十多年啦！每逢星夜，民居窗户和路灯亮起暖黄的光，在许愿石井边吹海风最舒服了。'
+        }], [{ label: '回头见', action: closeDialogue }], res.assetKey, res.id)
+      },
+      { label: '先去逛逛', action: closeDialogue }
+    ];
+
+    openDialogue([{ speaker: res.name, side: 'right', showLeft: true, showRight: true, text: greeting }], choices, res.assetKey, res.id);
+  }
+}
+
+export async function handleFreeChatSubmit(rawText) {
+  const text = (rawText || '').trim();
+  const d = state.dialogue;
+  if (!text || !d.open || !d.residentId || d.isThinking) return;
+
+  const res = state.residents.find(r => r.id === d.residentId);
+  if (!res) return;
+
+  if (dom.dialogueChatInput) dom.dialogueChatInput.value = '';
+  recordResidentMemory(res, `ASTRA 说：「${text}」`);
+
+  d.isThinking = true;
+  d.script = [{ speaker: res.name, side: 'right', showLeft: true, showRight: true, text: '……' }];
+  d.index = 0;
+  d.shownChars = 2;
+  d.choices = [];
+  renderDialogueLine();
+
+  let reply = '';
+  try {
+    const perception = (res.brain.perceive || RuleScheduleBrain.perceive)(res);
+    reply = await res.brain.respondToChat(res, text, perception);
+  } catch (err) {
+    console.warn('[Dialogue] respondToChat failed:', err);
+    reply = '抱歉，海风太大我刚才走神了，能再说一遍吗？';
+  }
+
+  if (!state.dialogue.open || state.dialogue.residentId !== res.id) return;
+
+  const finalReply = String(reply || '嗯，我记下了。');
+  recordResidentMemory(res, `${res.shortName} 回复：「${finalReply}」`);
+  d.isThinking = false;
+  d.script = [{ speaker: res.name, side: 'right', showLeft: true, showRight: true, text: finalReply }];
+  d.index = 0;
+  d.shownChars = 0;
+  d.choices = [{ label: '结束对话', action: closeDialogue }];
+  renderDialogueLine();
+}
+
+export function usePotion() {
+  audio.unlock();
+  const c = state.char;
+  if (c.potions <= 0) { showToast('药水已用完！可前往风车广场找霍恩免费补充', 2200); return; }
+  if (c.hp >= c.maxHp) { showToast('当前生命值已满', 1400); return; }
+  c.potions--;
+  c.actionName = 'drink';
+  c.actionDuration = 0.58;
+  c.actionTimer = 0.58;
+  const heal = Math.min(45, c.maxHp - c.hp);
+  c.hp = Math.min(c.maxHp, c.hp + 45);
+  c.hpTrail = Math.max(c.hpTrail, c.hp);
+  updateHpUI();
+  audio.playChime([659.25, 880, 1318.5]);
+  state.floatingTexts.push({ x: c.x, y: c.y - 0.13, text: `+${Math.round(heal)} HP`, color: '#4ade80', size: 17, age: 0, maxAge: 1.2 });
+  for (let i = 0; i < 12; i++) {
+    const a = (i / 12) * Math.PI * 2;
+    state.particles.push({ x: c.x, y: c.y - 0.05, vx: Math.cos(a) * 0.06, vy: -0.05 - Math.random() * 0.04, size: 3.5, age: 0, maxAge: 0.65, type: 'wind_petal', rot: a });
+  }
+}
+
+export function collectFlower(fl) {
+  if (fl.collected) return;
+  fl.collected = true;
+  state.char.actionName = 'gather';
+  state.char.actionDuration = 0.55;
+  state.char.actionTimer = 0.55;
+  state.journal.flowersCollected++;
+  updateQuestUI();
+  audio.playChime();
+  state.floatingTexts.push({ x: fl.x, y: fl.y - 0.06, text: '+1 风铃草', color: '#7dd3fc', size: 15, age: 0, maxAge: 1.3 });
+}
