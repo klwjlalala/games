@@ -37,10 +37,9 @@ export const OUTDOOR_SPACES = [
     backgroundKey: 'bg_inn_street',
     surface: 'stone',
     mapPosition: { x: 0.32, y: 0.39 },
-    spawn: { x: 0.5, y: 0.88 },
+    spawn: { x: 0.5, y: 0.91 },
     poiIds: [
-      'inn_front', 'inn_counter', 'tavern_common',
-      'blacksmith_front', 'blacksmith_forge',
+      'inn_front', 'tavern_common', 'blacksmith_front',
       'carpenter_workbench', 'residential_lane'
     ],
     portalIds: ['to_town', 'to_windmill_hill']
@@ -54,7 +53,7 @@ export const OUTDOOR_SPACES = [
     backgroundKey: 'bg_old_pier',
     surface: 'wood',
     mapPosition: { x: 0.78, y: 0.65 },
-    spawn: { x: 0.5, y: 0.88 },
+    spawn: { x: 0.5, y: 0.91 },
     poiIds: [
       'pier_gate', 'fish_market', 'fishing_spot_west',
       'warehouse_door', 'lighthouse_base', 'fisher_hut'
@@ -70,7 +69,7 @@ export const OUTDOOR_SPACES = [
     backgroundKey: 'bg_windmill_hill',
     surface: 'grass',
     mapPosition: { x: 0.57, y: 0.23 },
-    spawn: { x: 0.5, y: 0.9 },
+    spawn: { x: 0.5, y: 0.91 },
     poiIds: [
       'windmill_yard', 'mill_workbench', 'wheat_field',
       'herb_greenhouse', 'sheep_pasture', 'starlookout'
