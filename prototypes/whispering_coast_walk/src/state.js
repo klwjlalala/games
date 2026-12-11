@@ -20,7 +20,7 @@ export function initDom() {
     'joystickZone', 'joystickKnob',
     'btnTimeCycle', 'timeClock', 'timeLoc', 'timeIcon',
     'btnWeather', 'btnMusic', 'btnSound', 'btnTouch',
-    'btnCamFollow', 'btnQuickWarp', 'btnWorldMap', 'btnSave', 'btnResetQuest', 'btnDebug',
+    'btnCamFollow', 'btnQuickWarp', 'btnWorldMap', 'btnAiWorld', 'btnSave', 'btnResetQuest', 'btnDebug',
     'btnPotion', 'btnJump', 'btnDash', 'btnInteract', 'btnAttack', 'btnSkill', 'skillCdOverlay',
     'worldPrompt', 'worldPromptBtn', 'worldPromptText',
     'dialogueWrap', 'portraitLeft', 'portraitRight',
