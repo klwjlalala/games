@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>漫游风车港 · 全镇实景</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#102724;color:#fffae7;font:15px/1.65 system-ui,sans-serif}
+main{width:min(94%,1184px);margin:3vh auto}
+header,nav,footer,figcaption{display:flex;align-items:center;flex-wrap:wrap;gap:10px}
+header,footer,figcaption{justify-content:space-between}
+h1{font:600 clamp(23px,3vw,35px) serif;letter-spacing:.08em;margin:0}
+a{color:#ffda98;text-underline-offset:5px}
+nav{margin:18px 0 0;gap:8px}
+button,#play{border:1px solid #55796f;background:transparent;color:inherit;font:inherit;padding:6px 14px;border-radius:20px;cursor:pointer}
+button:hover{border-color:#ffda98}
+button[aria-pressed=true],#play{background:#ffda98;color:#102724;font-weight:600;border-color:#ffda98;text-decoration:none}
+figure{margin:16px 0}
+img{display:block;background:#21473c;aspect-ratio:16/9;width:100%;border-radius:12px}
+figcaption{margin-top:12px;color:#e3e8d6}
+footer{color:#c2d3c6;font-size:14px;border-top:1px solid #315046;padding-top:12px}
+@media(max-width:600px){nav{margin-top:12px;gap:6px}button,#play{font-size:13px;padding:5px 9px}header a{font-size:13px}main{margin-top:14px}}
+</style>
+<main>
+<header><h1>漫游风车港</h1><a id="rooms" href="rooms.html#inn">五间室内前后对比</a><a href="people.html#woods">人物与自然对比</a><a href="street.html#models">查看 3D 素材库 ↗</a></header>
+<nav aria-label="户外街区"></nav>
+<nav aria-label="室内场所"></nav>
+<figure>
+  <img alt="风车广场" src="tour/town.jpg">
+  <figcaption><span aria-live="polite"></span><a id="play" href="../../?view=3d&amp;demo=town">从这里出发 ↗</a></figcaption>
+</figure>
+<footer>
+  <span>试玩使用独立进度，不读写原存档。按 F 互动，按 M 打开地图。</span>
+  <a id="old" href="../../?view=3d&amp;demo=town&amp;art=classic">基础场景试玩</a>
+  <a href="../../?view=3d">继续我的存档 ↗</a>
+</footer>
+</main>
+<script>
+const places=[
+  [
+    ['town','风车广场','从井边出发，穿过铺石广场，到霍恩的杂货摊看看。'],
+    ['coast','风吟海岸','走过爬满藤蔓的石拱门，沿木栅栏寻找风铃草。'],
+    ['woods','林下栅栏','沿木栅栏散步，拉近查看枝叶、树皮与树根。'],
+    ['reef','潮间礁石','观察潮间带的海蚀岩、浪花与远处的海岛。'],
+    ['shore','海边小径','沿沙滩看浪花和海鸥，拖动镜头可以环顾海湾。'],
+    ['street','旅馆与铁匠街','红瓦旅馆和石墙铁匠铺共用一条街，抬头可以看到风里的彩旗。'],
+    ['hill','风车高地','从麦田望向石磨坊，右手边是草药温室。'],
+    ['pier','旧港码头','蓝白雨棚下是鱼市，右侧的补给仓前堆着木桶和货箱。'],
+    ['beacon','灯塔栈桥','沿栈桥走向海面，转身可见灯塔和码头。']
+  ],[
+    ['inn','海风旅馆','看看钥匙架、烛光下的留言簿和帷幔床。按 V 切换视角。'],
+    ['forge','铁匠铺','从拱炉走到铁砧，再去右侧砂轮旁查看库存。'],
+    ['mill','风车磨坊','磨坊加工小麦时，背墙的齿轮和中央的磨盘会一起转动。'],
+    ['herbs','草药温室','看看吊篮下的铜制蒸馏器，沿右侧花架寻找风铃草。'],
+    ['fish','旧港鱼市','沿渔网走到左侧柜台购买鲜鱼，吊秤右边是冰柜。']
+  ]
+];
+const navs=document.querySelectorAll('nav'), picture=document.querySelector('img');
+function select(id){
+  const button=document.getElementById('pick-'+id) || document.getElementById('pick-town');
+  for(const choice of document.querySelectorAll('button'))choice.setAttribute('aria-pressed',choice===button);
+  const url='../../?view=3d&demo='+button.value;
+  document.querySelector('#rooms').href='rooms.html#'+(button.parentNode===navs[1]?button.value:'inn');
+  picture.src='tour/'+button.value+'.jpg';
+  picture.alt=button.textContent;
+  document.querySelector('figcaption span').textContent=button.title;
+  document.querySelector('#play').href=url;
+  document.querySelector('#old').href=url+'&art=classic';
+}
+places.forEach((row,i)=>row.forEach(([id,title,description])=>{
+  const button=document.createElement('button');
+  button.textContent=title;
+  button.value=id;
+  button.id='pick-'+id;
+  button.title=description;
+  button.onclick=()=>{location.hash=id};
+  navs[i].append(button);
+}));
+window.onhashchange=()=>select(location.hash.slice(1));
+window.onhashchange();
+</script>
+</html>

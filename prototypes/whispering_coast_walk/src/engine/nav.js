@@ -20,13 +20,27 @@ export function isWalkablePoint(nx, ny, scene = curScene()) {
   return true;
 }
 
-export function buildNavGrid() {
-  const sc = curScene();
+const residentNavGrids = new WeakMap();
+
+function fillNavGrid(grid, scene) {
   for (let r = 0; r < GRID_ROWS; r++) {
     for (let c = 0; c < GRID_COLS; c++) {
-      state.navGrid[r * GRID_COLS + c] = isWalkablePoint((c + 0.5) / GRID_COLS, (r + 0.5) / GRID_ROWS, sc) ? 1 : 0;
+      grid[r * GRID_COLS + c] = isWalkablePoint((c + 0.5) / GRID_COLS, (r + 0.5) / GRID_ROWS, scene) ? 1 : 0;
     }
   }
+  return grid;
+}
+
+export function buildNavGrid() {
+  fillNavGrid(state.navGrid, curScene());
+}
+
+function navigationGrid(scene) {
+  if (scene === curScene()) return state.navGrid;
+  if (!residentNavGrids.has(scene)) {
+    residentNavGrids.set(scene, fillNavGrid(new Uint8Array(GRID_COLS * GRID_ROWS), scene));
+  }
+  return residentNavGrids.get(scene);
 }
 
 export function cellToNorm(c, r) {
@@ -40,8 +54,8 @@ export function normToCell(nx, ny) {
   };
 }
 
-function findNearestWalkableCell(c0, r0) {
-  if (state.navGrid[r0 * GRID_COLS + c0] === 1) return { c: c0, r: r0 };
+function findNearestWalkableCell(c0, r0, grid) {
+  if (grid[r0 * GRID_COLS + c0] === 1) return { c: c0, r: r0 };
   let best = null, bestD = Infinity;
   for (let rad = 1; rad <= 22; rad++) {
     for (let dr = -rad; dr <= rad; dr++) {
@@ -49,7 +63,7 @@ function findNearestWalkableCell(c0, r0) {
         if (Math.abs(dr) !== rad && Math.abs(dc) !== rad) continue;
         const c = c0 + dc, r = r0 + dr;
         if (c < 0 || c >= GRID_COLS || r < 0 || r >= GRID_ROWS) continue;
-        if (state.navGrid[r * GRID_COLS + c] === 1) {
+        if (grid[r * GRID_COLS + c] === 1) {
           const d = dc * dc + dr * dr;
           if (d < bestD) { bestD = d; best = { c, r }; }
         }
@@ -60,27 +74,38 @@ function findNearestWalkableCell(c0, r0) {
   return null;
 }
 
-export function hasLineOfSight(ax, ay, bx, by) {
-  const steps = Math.max(2, Math.ceil(Math.hypot(bx - ax, by - ay) * 90));
-  for (let i = 1; i < steps; i++) {
-    const t = i / steps;
-    if (!isWalkablePoint(ax + (bx - ax) * t, ay + (by - ay) * t)) return false;
+export function hasLineOfSight(ax, ay, bx, by, scene = curScene()) {
+  // Sampling can miss a thin slice of the fence at a corner. Check the segment
+  // against every boundary before allowing a shortcut between walkable points.
+  const dx = bx - ax, dy = by - ay;
+  function crosses(poly) {
+    for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+      const p = poly[j], q = poly[i];
+      const ex = q.x - p.x, ey = q.y - p.y;
+      const det = dx * ey - dy * ex;
+      if (Math.abs(det) < 1e-12) continue;
+      const t = ((p.x - ax) * ey - (p.y - ay) * ex) / det;
+      const u = ((p.x - ax) * dy - (p.y - ay) * dx) / det;
+      if (t > 0 && t < 1 && u >= 0 && u <= 1) return true;
+    }
+    return false;
   }
-  return true;
+  return !crosses(scene.walkablePoly) && !scene.obstacles.some(crosses);
 }
 
-export function findPathAStar(startX, startY, goalX, goalY) {
+export function findPathAStar(startX, startY, goalX, goalY, scene = curScene()) {
   if (![startX, startY, goalX, goalY].every(Number.isFinite)) return [];
-  if (!isWalkablePoint(startX, startY)) return [];
+  if (!isWalkablePoint(startX, startY, scene)) return [];
+  const grid = navigationGrid(scene);
 
   const s0 = normToCell(startX, startY), g0 = normToCell(goalX, goalY);
-  const sCell = findNearestWalkableCell(s0.c, s0.r);
-  const gCell = findNearestWalkableCell(g0.c, g0.r);
+  const sCell = findNearestWalkableCell(s0.c, s0.r, grid);
+  const gCell = findNearestWalkableCell(g0.c, g0.r, grid);
   if (!sCell || !gCell) return [];
 
-  const finalGoal = isWalkablePoint(goalX, goalY) ? { x: goalX, y: goalY } : cellToNorm(gCell.c, gCell.r);
-  if (!isWalkablePoint(finalGoal.x, finalGoal.y)) return [];
-  if (hasLineOfSight(startX, startY, finalGoal.x, finalGoal.y)) return [finalGoal];
+  const finalGoal = isWalkablePoint(goalX, goalY, scene) ? { x: goalX, y: goalY } : cellToNorm(gCell.c, gCell.r);
+  if (!isWalkablePoint(finalGoal.x, finalGoal.y, scene)) return [];
+  if (hasLineOfSight(startX, startY, finalGoal.x, finalGoal.y, scene)) return [finalGoal];
 
   const total = GRID_COLS * GRID_ROWS;
   const gScore = new Float32Array(total).fill(Infinity);
@@ -107,8 +132,8 @@ export function findPathAStar(startX, startY, goalX, goalY) {
       const nc = cc + dc, nr = cr + dr;
       if (nc < 0 || nc >= GRID_COLS || nr < 0 || nr >= GRID_ROWS) continue;
       const nIdx = nr * GRID_COLS + nc;
-      if (closed[nIdx] || state.navGrid[nIdx] === 0) continue;
-      if (dc !== 0 && dr !== 0 && (state.navGrid[cr * GRID_COLS + nc] === 0 || state.navGrid[nr * GRID_COLS + cc] === 0)) continue;
+      if (closed[nIdx] || grid[nIdx] === 0) continue;
+      if (dc !== 0 && dr !== 0 && (grid[cr * GRID_COLS + nc] === 0 || grid[nr * GRID_COLS + cc] === 0)) continue;
       const tg = gScore[curr] + cost;
       if (tg < gScore[nIdx]) {
         cameFrom[nIdx] = curr;
@@ -135,7 +160,7 @@ export function findPathAStar(startX, startY, goalX, goalY) {
   while (i < rawPts.length) {
     let furthest = -1;
     for (let j = rawPts.length - 1; j >= i; j--) {
-      if (hasLineOfSight(anchor.x, anchor.y, rawPts[j].x, rawPts[j].y)) {
+      if (hasLineOfSight(anchor.x, anchor.y, rawPts[j].x, rawPts[j].y, scene)) {
         furthest = j;
         break;
       }
@@ -151,6 +176,20 @@ export function findPathAStar(startX, startY, goalX, goalY) {
 export function getDepthScale(ny) {
   const t = Math.max(0, Math.min(1, (ny - 0.50) / (0.96 - 0.50)));
   return 0.26 + (1.18 - 0.26) * Math.pow(t, 1.15);
+}
+
+// Height of a standing adult at 70% and 95% of each painted scene.
+// Keep the simulation's speed curve independent of the artwork.
+const ROOM_HEIGHTS = [0.355, 0.47];
+export function getActorScale(ny, scene = curScene()) {
+  const heights = scene.type === 'interior' ? ROOM_HEIGHTS : scene.actorHeight;
+  if (!heights) return getDepthScale(ny);
+  const [far, near] = heights;
+  return (far + (near - far) * ((ny - 0.70) / 0.25)) / 0.295;
+}
+
+export function getResidentHeight(resident) {
+  return (resident.id === 'nia' ? 0.237 : 0.285) * getActorScale(resident.y);
 }
 
 export function getFenceDepthY(nx) {
@@ -172,7 +211,13 @@ export function updateSceneRect() {
   const imgH = bg ? (bg.naturalHeight || bg.height || 1080) : 1080;
   const imgAspect = imgW / imgH, viewAspect = state.viewW / state.viewH;
   let w, h, x, y;
-  if (viewAspect > imgAspect) {
+  if (viewAspect < 1.12) {
+    // Keep a usable vertical play area and pan horizontally with the traveler on phones.
+    w = state.viewW;
+    h = Math.max(w / imgAspect, state.viewH * 0.72);
+    x = 0;
+    y = (state.viewH - h) * 0.5;
+  } else if (viewAspect > imgAspect) {
     h = state.viewH; w = h * imgAspect; x = (state.viewW - w) * 0.5; y = 0;
   } else {
     w = state.viewW; h = w / imgAspect; x = 0; y = (state.viewH - h) * 0.5;
@@ -183,7 +228,9 @@ export function updateSceneRect() {
 export function getCameraDrawRect() {
   const { x: sx, y: sy, w: sw, h: sh } = state.sceneRect;
   const z = state.cam.zoom;
-  const zw = sw * z, zh = sh * z;
+  const bg = state.assets[curScene().bgKey];
+  const aspect = bg?.width && bg?.height ? bg.width / bg.height : 16 / 9;
+  const zh = sh * z, zw = Math.max(sw, sh * aspect) * z;
   const focusX = state.cam.x + state.cam.lookX;
   const focusY = state.cam.y + state.cam.lookY;
   let ox = sx + sw * 0.5 - focusX * zw;

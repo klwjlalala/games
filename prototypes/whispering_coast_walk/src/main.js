@@ -1,14 +1,18 @@
 import { SCENES } from './config/scenes.js';
-import { OUTDOOR_SPACES } from './world/definitions/spaces.js';
+import { bindTownPanel, updateTownPanel } from './game/town-panel.js';
+import { startTownAgents } from './game/resident-agents.js';
+import { getOutdoorSpace } from './world/definitions/spaces.js';
 import { SPACE_CONNECTIONS } from './world/definitions/connections.js';
-import { findSpaceRoute } from './world/queries/space-graph.js';
+import { approachPath, routeTo, walkTo } from './game/travel.js';
 import { initProceduralFallbacks, loadDefaultAssets, refreshPortraitsUI } from './engine/assetLoader.js';
 import { audio } from './engine/audio.js';
-import { buildNavGrid, findPathAStar, screenToScene, updateSceneRect } from './engine/nav.js';
+import { buildNavGrid, findPathAStar, getResidentHeight, screenToScene, updateSceneRect } from './engine/nav.js';
+import { getResourceAnchor, getWorkPose } from './engine/sceneLayers.js';
 import { render } from './engine/render.js';
 import { getWeatherIcon, getWeatherLabel } from './world/simulation/weather.js';
 import { triggerAttack, triggerDash, triggerInteract, triggerJump, triggerWindSkill } from './game/combat.js';
 import {
+  applySceneSwitch,
   advanceDialogue,
   closeDialogue,
   handleFreeChatSubmit,
@@ -28,9 +32,9 @@ import {
   initResidents,
   registerResidentBrain
 } from './game/residents.js';
-import { initLivingEnvironment, update } from './game/update.js';
+import { advanceWhileAway, initLivingEnvironment, update } from './game/update.js';
 import { loadGame, saveGame } from './game/save.js';
-import { curScene, dom, initDom, showToast, state } from './state.js';
+import { curScene, dom, initDom, showToast, state, tour, roomTourStop } from './state.js';
 
 function setTouchControls(enabled) {
   state.touchControls = enabled;
@@ -83,19 +87,32 @@ function commandMoveTo(clientX, clientY, withRipple) {
       }
     }
     for (const res of getResidentsInScene(sc.id)) {
-      if (Math.hypot(nx - res.x, ny - (res.y - 0.06)) < 0.065) {
-        assignPath(findPathAStar(state.char.x, state.char.y, res.x + 0.04, res.y + 0.03), { kind: 'npc', ref: res });
+      const height = getResidentHeight(res);
+      const pose = state.loadedFlags[sc.bgKey] && getWorkPose(res, sc);
+      const x = pose ? pose.x / 1280 : res.x;
+      const y = pose ? pose.foot / 720 : res.y;
+      if (Math.abs(nx - x) < Math.max(0.026, height * 0.12) && ny <= y && ny >= y - height) {
+        assignPath(approachPath(res), { kind: 'npc', ref: res });
         return;
       }
     }
     for (const node of state.resourceNodes) {
-      if (node.sceneId === sc.id && !node.collected && Math.hypot(nx - node.x, ny - (node.y - 0.03)) < 0.05) {
+      const anchor = getResourceAnchor(node);
+      if (node.sceneId === sc.id && !node.collected && Math.hypot(nx - anchor.x, ny - (anchor.y - 0.045)) < 0.061) {
         assignPath(findPathAStar(state.char.x, state.char.y, node.x, node.y), { kind: 'resource', ref: node });
         return;
       }
     }
   }
 
+  if (withRipple) {
+    for (const ref of sc.hotspots) {
+      if (Math.hypot(nx - ref.x, ny - ref.y) < 0.05) {
+        assignPath(approachPath(ref), { kind: 'lore', ref });
+        return;
+      }
+    }
+  }
   assignPath(findPathAStar(state.char.x, state.char.y, nx, ny));
 }
 
@@ -103,24 +120,26 @@ function renderWorldMap() {
   const currentScene = SCENES[state.currentSceneId];
   const currentSpaceId = currentScene.exteriorSceneId || state.currentSceneId;
   const targetSpaceId = state.worldMapSelectedSpaceId || currentSpaceId;
-  const targetSpace = OUTDOOR_SPACES.find(space => space.id === targetSpaceId);
-  const currentSpace = OUTDOOR_SPACES.find(space => space.id === currentSpaceId);
-  const route = findSpaceRoute(OUTDOOR_SPACES, SPACE_CONNECTIONS, currentSpaceId, targetSpaceId);
+  const targetSpace = getOutdoorSpace(targetSpaceId);
+  const currentSpace = getOutdoorSpace(currentSpaceId);
+  const route = routeTo(targetSpaceId);
+  dom.btnMapWalk.hidden = !route || currentScene.id === targetSpaceId;
+  dom.btnMapWalk.textContent = '步行前往' + targetSpace.name;
 
+  const routeIds = new Set(route?.map(step => step.connectionId));
   dom.worldMapLines.replaceChildren();
   for (const connection of SPACE_CONNECTIONS) {
-    const from = OUTDOOR_SPACES.find(space => space.id === connection.from.spaceId);
-    const to = OUTDOOR_SPACES.find(space => space.id === connection.to.spaceId);
-    const line = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-    line.setAttribute(
-      'd',
-      `M ${from.mapPosition.x * 1000} ${from.mapPosition.y * 620} L ${to.mapPosition.x * 1000} ${to.mapPosition.y * 620}`
-    );
+    const from = getOutdoorSpace(connection.from.spaceId).mapPosition;
+    const to = getOutdoorSpace(connection.to.spaceId).mapPosition;
+    const points = [[from.x, from.y], ...connection.mapWaypoints, [to.x, to.y]];
+    const line = document.createElementNS('http://www.w3.org/2000/svg', 'polyline');
+    line.setAttribute('points', points.map(([x, y]) => `${x * 1586},${y * 992}`).join(' '));
+    line.classList.toggle('on-route', routeIds.has(connection.id));
     dom.worldMapLines.append(line);
   }
 
   dom.worldMapOverlay.querySelectorAll('.world-map-node').forEach(node => {
-    const space = OUTDOOR_SPACES.find(item => item.id === node.dataset.spaceId);
+    const space = getOutdoorSpace(node.dataset.spaceId);
     const isCurrent = node.dataset.spaceId === currentSpaceId;
     const isSelected = node.dataset.spaceId === targetSpaceId;
     if (space) {
@@ -130,6 +149,7 @@ function renderWorldMap() {
     node.classList.toggle('current', isCurrent);
     node.classList.toggle('selected', isSelected);
     node.setAttribute('aria-pressed', String(isSelected));
+    node.setAttribute('aria-current', isCurrent ? 'location' : 'false');
   });
 
   if (!targetSpace || !currentSpace || !route) {
@@ -144,15 +164,17 @@ function renderWorldMap() {
   }
 
   const routeNames = [currentSpace.name, ...route.map(step =>
-    OUTDOOR_SPACES.find(space => space.id === step.toSpaceId)?.name || step.toSpaceId
+    getOutdoorSpace(step.toSpaceId)?.name || step.toSpaceId
   )];
   const firstStep = route[0];
   const exitPortal = SCENES[currentSpaceId].portals.find(portal => portal.id === firstStep.exitPortalId);
-  const interiorNote = currentScene.type === 'interior' ? `你当前位于${currentScene.name}内部，请先从旅馆出口返回室外。 ` : '';
+  const interiorExit = currentScene.portals.find(portal => portal.kind === 'exit');
+  const interiorNote = interiorExit ? `请先${interiorExit.prompt || '返回室外'}。` : '';
   dom.worldMapStatus.textContent = `${interiorNote}目标：${targetSpace.name}。路线：${routeNames.join(' → ')}。下一步：${exitPortal?.prompt || '沿道路前往相邻区域'}。`;
 }
 
 function setWorldMapOpen(open) {
+  if (open && state.iris.active) return;
   state.worldMapOpen = open;
   state.keys.clear();
   state.pointerDown = false;
@@ -161,9 +183,14 @@ function setWorldMapOpen(open) {
   dom.btnWorldMap.classList.toggle('active', open);
 
   if (open) {
+    state.explorer?.cancel();
+    state.char.path = [];
+    state.char.hasTarget = false;
+    state.char.pendingInteract = null;
     if (state.dialogue.open) closeDialogue();
     state.worldMapSelectedSpaceId = SCENES[state.currentSceneId].exteriorSceneId || state.currentSceneId;
     renderWorldMap();
+    dom.btnWorldMapClose.focus();
   } else {
     dom.btnWorldMap.focus();
   }
@@ -178,6 +205,16 @@ function toggleMusic() {
 }
 
 function bindEvents() {
+  document.querySelector('#btnView').addEventListener('click', () => {
+    const url = new URL(location.href);
+    url.hash = '';
+    url.searchParams.delete('demo');
+    url.searchParams.delete('light');
+    url.searchParams.delete('art');
+    if (state.explorer) url.searchParams.delete('view');
+    else url.searchParams.set('view','3d');
+    location.assign(url);
+  });
   dom.joystickZone.addEventListener('pointerdown', e => {
     e.stopPropagation(); audio.unlock();
     state.joyVec.active = true; state.joyVec.pointerId = e.pointerId;
@@ -196,12 +233,18 @@ function bindEvents() {
   dom.joystickZone.addEventListener('pointerup', resetJoy);
   dom.joystickZone.addEventListener('pointercancel', resetJoy);
 
+  let pointerX = 0, pointerY = 0;
   dom.scene.addEventListener('pointerdown', e => {
     if (e.button !== 0 && e.pointerType === 'mouse') return;
+    pointerX = e.clientX; pointerY = e.clientY;
     state.pointerDown = true; dom.scene.setPointerCapture(e.pointerId);
     commandMoveTo(e.clientX, e.clientY, true);
   });
-  dom.scene.addEventListener('pointermove', e => { if (state.pointerDown) commandMoveTo(e.clientX, e.clientY, false); });
+  dom.scene.addEventListener('pointermove', e => {
+    if (state.pointerDown && Math.hypot(e.clientX - pointerX, e.clientY - pointerY) > 7) {
+      commandMoveTo(e.clientX, e.clientY, false);
+    }
+  });
   dom.scene.addEventListener('pointerup', e => {
     state.pointerDown = false;
     if (dom.scene.hasPointerCapture(e.pointerId)) dom.scene.releasePointerCapture(e.pointerId);
@@ -220,6 +263,7 @@ function bindEvents() {
   });
 
   window.addEventListener('keydown', e => {
+    if (dom.townPanel.open) return;
     const inChatInput = document.activeElement === dom.dialogueChatInput;
     if (e.code === 'Escape') {
       if (state.worldMapOpen) setWorldMapOpen(false);
@@ -231,6 +275,15 @@ function bindEvents() {
     if (['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) {
       audio.unlock();
       state.keys.add(e.code);
+    }
+    if (state.explorer?.active) {
+      if (e.key === 'Shift') state.keys.add(e.code);
+      if (e.code === 'Space') { e.preventDefault(); state.explorer.jump(); }
+      if (e.code === 'KeyF') triggerInteract();
+      if (e.code === 'KeyV' && !e.repeat) state.explorer.toggleRoomView();
+      if (e.code === 'KeyM') setWorldMapOpen(true);
+      if (e.code === 'KeyQ') usePotion();
+      return;
     }
     if (e.code === 'Space') { e.preventDefault(); triggerJump(); }
     if (e.key === 'Shift') triggerDash();
@@ -261,6 +314,17 @@ function bindEvents() {
       2400
     );
   });
+  dom.btnOptions.addEventListener('click', () => {
+    document.querySelector('#roomGallery').hash = roomTourStop(state.currentSceneId) || '';
+    dom.townOptions.hidden = !dom.townOptions.hidden;
+    dom.btnOptions.setAttribute('aria-expanded', String(!dom.townOptions.hidden));
+  });
+  document.addEventListener('pointerdown', e => {
+    if (!e.target.closest('#townOptions, #btnOptions')) {
+      dom.townOptions.hidden = true;
+      dom.btnOptions.setAttribute('aria-expanded', 'false');
+    }
+  });
   dom.btnMusic.addEventListener('click', toggleMusic);
   dom.btnSound.addEventListener('click', () => {
     audio.unlock();
@@ -287,6 +351,10 @@ function bindEvents() {
     startSceneTransition(state.currentSceneId === 'coast' ? 'town' : 'coast');
   });
   dom.btnWorldMap.addEventListener('click', () => setWorldMapOpen(!state.worldMapOpen));
+  dom.btnMapWalk.addEventListener('click', () => {
+    setWorldMapOpen(false);
+    walkTo(state.worldMapSelectedSpaceId);
+  });
   dom.btnWorldMapClose.addEventListener('click', () => setWorldMapOpen(false));
   dom.worldMapOverlay.addEventListener('click', e => {
     if (e.target === dom.worldMapOverlay) setWorldMapOpen(false);
@@ -300,7 +368,7 @@ function bindEvents() {
 
   dom.btnResetQuest.addEventListener('click', () => {
     audio.unlock();
-    resetQuestAndEntities();
+    resetQuestAndEntities(true);
     showToast('海岸风铃草与海风史莱姆已重新焕发生机！', 2200);
   });
   dom.btnDebug.addEventListener('click', () => {
@@ -316,8 +384,14 @@ function bindEvents() {
   });
 
   dom.btnPotion.addEventListener('click', usePotion);
-  dom.btnJump.addEventListener('click', triggerJump);
-  dom.btnDash.addEventListener('click', triggerDash);
+  dom.btnJump.addEventListener('click', () => state.explorer?.active ? state.explorer.jump() : triggerJump());
+  dom.btnDash.addEventListener('click', () => { if (!state.explorer?.active) triggerDash(); });
+  dom.btnDash.addEventListener('pointerdown', e => {
+    if (!state.explorer?.active) return;
+    dom.btnDash.setPointerCapture(e.pointerId);
+    state.explorer.setRun(true);
+  });
+  dom.btnDash.addEventListener('lostpointercapture', () => state.explorer?.setRun(false));
   dom.btnInteract.addEventListener('click', triggerInteract);
   dom.btnAttack.addEventListener('click', triggerAttack);
   dom.btnSkill.addEventListener('click', triggerWindSkill);
@@ -336,38 +410,64 @@ function loop(ts) {
   if (journalRefreshAccum >= 1.2) {
     journalRefreshAccum = 0;
     updateQuestUI();
+    updateTownPanel();
   }
   autoSaveAccum += dt;
   if (autoSaveAccum >= 10) {
     autoSaveAccum = 0;
     saveGame();
   }
-  render();
+  state.explorer?.sync();
+  if (state.explorer?.active) state.explorer.draw();
+  else render();
   requestAnimationFrame(loop);
 }
 
-function init() {
+async function init() {
   initDom();
   initProceduralFallbacks();
   initResidents();
   resetQuestAndEntities();
   const restored = loadGame();
+  if (tour) {
+    const [id, x, z, yaw] = tour;
+    const light = new URLSearchParams(location.search).get('light');
+    if (light === 'sunset') state.worldClock.minuteOfDay = 18 * 60 + 26;
+    if (light === 'night') state.timeIndex = 2;
+    applySceneSwitch(id, SCENES[id].spawnDefault);
+    if (x !== undefined) state.savedOutdoor = { x, z, yaw };
+    dom.btnSave.style.display = 'none';
+    showToast('全镇试玩 · 不写入存档', 2400);
+  }
   buildNavGrid();
   initLivingEnvironment();
   updateSceneRect();
+  const awaySeconds = restored ? (Date.now() - state.savedWallTime) / 1000 : 0;
+  const awayMinutes = awaySeconds >= 15 ? Math.min(2 * 1440, awaySeconds * state.worldClock.timeScale) : 0;
+  if (awayMinutes >= 1) {
+    dom.loadingStatus.textContent = '正在推进离线期间的小镇日程…';
+    await advanceWhileAway(awayMinutes);
+    saveGame();
+  }
   updateHpUI();
   updateExpUI();
   updateTimeHeaderUI();
   audio.setRainVolume(state.weather === 'rain');
   updateQuickWarpUI();
-  if (restored) showToast('已恢复上次冒险进度', 1800);
+  if (state.saveNotice) showToast(state.saveNotice, 4200);
+  else if (restored) showToast(awayMinutes >= 1
+    ? '已恢复进度 · 小镇推进了 ' + Math.floor(awayMinutes) + ' 游戏分钟'
+    : '已恢复上次冒险进度', 2600);
   updateQuestUI();
   refreshPortraitsUI();
   bindEvents();
+  bindTownPanel();
+  if (window.location.hash === '#world-map') setWorldMapOpen(true);
 
   // Expose standard hook for future Tier 1 / Tier 2 AI Agent brains
   window.__WHISPERING_WORLD__ = {
     getWorldSnapshot: () => buildWorldSnapshot(null),
+    getAgents: () => structuredClone(state.agentDirector),
     getResidents: () => state.residents.map(r => ({
       id: r.id,
       name: r.name,
@@ -389,8 +489,20 @@ function init() {
     setTouchControls(true);
   }
 
+  if (new URLSearchParams(location.search).get('view') === '3d') {
+    try {
+      const {createExplorer} = await import('./open/explore.js');
+      state.explorer = await createExplorer();
+      document.querySelector('#btnView').textContent = '手绘模式';
+    } catch (err) {
+      console.error(err);
+      showToast('无法启动 3D 探索，请检查 WebGL 2 支持。已返回手绘模式。', 7000);
+    }
+  }
+  await loadDefaultAssets();
+  if (location.hash === '#orders') dom.btnTownPanel.click();
   requestAnimationFrame(loop);
-  loadDefaultAssets();
+  if (!tour) startTownAgents();
 }
 
 init();

@@ -1,4 +1,6 @@
 import { TIME_MODES } from '../config/scenes.js';
+import { recordMillRun } from '../world/simulation/town-life.js';
+import { BUILDINGS } from '../world/definitions/buildings.js';
 import { getBuildingForHotspot, getBuildingForPortal, getWorkstationForHotspot, isBuildingOpen } from '../world/queries/buildings.js';
 import { updateResourceNodes } from '../world/entities/resource-nodes.js';
 import { advanceWorldClock } from '../world/simulation/world-clock.js';
@@ -6,17 +8,15 @@ import { advanceWeather } from '../world/simulation/weather.js';
 import { advanceProductionJobs } from '../world/simulation/production.js';
 import { advanceStridePhase } from '../engine/animator.js';
 import { audio } from '../engine/audio.js';
-import { getCameraDrawRect, getDepthScale, isWalkablePoint, pointInPolygon } from '../engine/nav.js';
+import { getActorScale, getCameraDrawRect, getDepthScale, isWalkablePoint, pointInPolygon } from '../engine/nav.js';
 import { curScene, dom, showToast, state } from '../state.js';
-import { damagePlayer, spawnFootParticles, triggerPerfectDodge, update8Direction } from './combat.js';
+import { walkTo } from './travel.js';
+import { interactWith, damagePlayer, spawnFootParticles, triggerPerfectDodge, update8Direction } from './combat.js';
 import {
   applySceneSwitch,
-  collectResourceNode,
   initSceneAtmospherePoints,
   renderDialogueLine,
   updateTimeHeaderUI,
-  startSceneTransition,
-  talkToResident,
   gainExperience,
   updateHpUI
 } from './dialogue.js';
@@ -55,25 +55,48 @@ export function initLivingEnvironment() {
   initSceneAtmospherePoints();
 }
 
-export function update(dt) {
-  state.elapsed += dt;
+function advanceTownRules(dt, quiet = false) {
+  const minutes = dt * state.worldClock.timeScale;
   advanceWorldClock(state.worldClock, dt);
-  const weatherChanged = advanceWeather(state.weatherState, dt * state.worldClock.timeScale);
-  if (weatherChanged) {
-    updateTimeHeaderUI();
-    audio.setRainVolume(state.weather === 'rain');
-  }
+  const weatherChanged = advanceWeather(state.weatherState, minutes);
   const clockDisplayKey = state.worldClock.dayIndex + ':' + Math.floor(state.worldClock.minuteOfDay);
-  if (clockDisplayKey !== lastClockDisplayKey) {
+  if (!quiet && (weatherChanged || clockDisplayKey !== lastClockDisplayKey)) {
     lastClockDisplayKey = clockDisplayKey;
     updateTimeHeaderUI();
+    if (weatherChanged) audio.setRainVolume(state.weather === 'rain');
   }
-  updateResourceNodes(state.resourceNodes, dt * state.worldClock.timeScale * 60, state.weatherState);
-  const completedProduction = advanceProductionJobs(state.productionJobs, state.inventories.buildings, dt * state.worldClock.timeScale);
-  const productionBuildingNames = { windmill_mill: '磨坊', seabreeze_inn: '旅馆' };
-  for (const job of completedProduction) {
-    showToast(job.name + '完成，成品已存入' + productionBuildingNames[job.buildingId] + '库存。', 2600);
+
+  updateResourceNodes(state.resourceNodes, minutes * 60, state.weatherState);
+  for (const job of advanceProductionJobs(state.productionJobs, state.inventories.buildings, minutes)) {
+    const maintained = job.recipeId === 'windmill_flour' && recordMillRun(state);
+    if (quiet) continue;
+    showToast(maintained ? '奥林用了一套备件维护石磨。'
+      : job.name + '完成，成品已存入' + BUILDINGS[job.buildingId].name + '库存。', 2600);
   }
+}
+
+export async function advanceWhileAway(minutes) {
+  if (minutes < 1) return;
+  for (const r of state.residents) r.walkPosition = null;
+  const timeScale = state.worldClock.timeScale;
+  // Match the active loop's maximum frame delta while keeping startup responsive.
+  const step = Math.min(0.05, 0.2 / timeScale);
+  let remaining = minutes / timeScale;
+  let frames = 0;
+  while (remaining > 1e-7) {
+    const dt = Math.min(step, remaining);
+    advanceTownRules(dt, true);
+    updateResidents(dt);
+    remaining -= dt;
+    frames += 1;
+    if (frames % 900 === 0) await new Promise(resolve => setTimeout(resolve, 0));
+  }
+  state.particles.length = 0;
+}
+
+export function update(dt) {
+  state.elapsed += dt;
+  advanceTownRules(dt);
 
   // Smooth Time-of-Day Lighting Interpolation
   const targetLight = TIME_MODES[state.timeIndex];
@@ -99,7 +122,13 @@ export function update(dt) {
       }
     } else {
       state.iris.progress -= dt * 2.4;
-      if (state.iris.progress <= 0) { state.iris.progress = 0; state.iris.active = false; }
+      if (state.iris.progress <= 0) {
+        state.iris.progress = 0;
+        state.iris.active = false;
+        state.explorer?.sync();
+        const destination = state.iris.destination;
+        if (destination && !dom.townPanel.open) walkTo(destination.sceneId, destination.stop);
+      }
     }
     return;
   }
@@ -157,6 +186,12 @@ export function update(dt) {
     dom.skillCdOverlay.classList.remove('active');
   }
 
+  if (state.explorer?.active) {
+    updateResidents(dt);
+    state.explorer.update(dt);
+    return;
+  }
+
   // Jump physics + landing squash & dust ring
   if (c.z > 0 || c.vz !== 0) {
     c.z += c.vz * dt;
@@ -172,7 +207,7 @@ export function update(dt) {
 
   // Movement (Keyboard + Virtual Joystick + A* Path)
   let kx = 0, ky = 0;
-  if (!state.dialogue.open) {
+  if (!state.dialogue.open && !state.worldMapOpen && !dom.townPanel.open) {
     if (state.keys.has('KeyA') || state.keys.has('ArrowLeft')) kx -= 1;
     if (state.keys.has('KeyD') || state.keys.has('ArrowRight')) kx += 1;
     if (state.keys.has('KeyW') || state.keys.has('ArrowUp')) ky -= 1;
@@ -204,9 +239,7 @@ export function update(dt) {
         c.hasTarget = false;
         if (c.pendingInteract) {
           const pi = c.pendingInteract; c.pendingInteract = null;
-          if (pi.kind === 'npc') talkToResident(pi.ref);
-          else if (pi.kind === 'resource') collectResourceNode(pi.ref);
-          else if (pi.kind === 'portal') startSceneTransition(pi.ref.targetScene, pi.ref.targetSpawn);
+          interactWith(pi);
         }
       }
     } else {
@@ -232,7 +265,7 @@ export function update(dt) {
 
   if (c.isMoving && c.z <= 0.001) {
     const camRect = getCameraDrawRect();
-    advanceStridePhase(c, prevX, prevY, depthScale, camRect, 0.295, () => {
+    advanceStridePhase(c, prevX, prevY, getActorScale(c.y), camRect, 0.295, () => {
       const surf = spawnFootParticles(c.x, c.y, depthScale, 2);
       audio.playFootstep(surf, depthScale);
     });
@@ -264,7 +297,7 @@ export function update(dt) {
   state.cam.lookY += (targetLookY - state.cam.lookY) * (1 - Math.exp(-3.0 * dt));
 
   // Active Slime AI (Coast only)
-  if (state.currentSceneId === 'coast') {
+  if (state.currentSceneId === 'coast' && !state.dialogue.open && !state.worldMapOpen && !dom.townPanel.open) {
     for (const sl of state.slimes) {
       if (!sl.alive) continue;
       if (sl.hitFlash > 0) sl.hitFlash = Math.max(0, sl.hitFlash - dt);

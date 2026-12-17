@@ -5,11 +5,15 @@ import { curScene, showToast, state } from '../state.js';
 import { TIME_MODES } from '../config/scenes.js';
 import { getBuildingForHotspot, getBuildingForPortal, getWorkstationForHotspot, isBuildingOpen } from '../world/queries/buildings.js';
 import { getItemCount } from '../world/entities/inventory.js';
-import { hasActiveProductionJob, startProductionJob } from '../world/simulation/production.js';
+import { startProductionJob } from '../world/simulation/production.js';
 import { executeTrade, getWalletBalance } from '../world/simulation/economy.js';
 import { ITEMS } from '../world/definitions/items.js';
+import { activeCommission, deliverCommission } from '../world/simulation/commissions.js';
+import { recordResidentMemory } from './residents.js';
+import { saveGame } from './save.js';
 import {
   advanceDialogue,
+  gainExperience,
   collectResourceNode,
   closeDialogue,
   openBuildingStorage,
@@ -243,6 +247,11 @@ function openTradeMenu(building, workstation, offers) {
   const choices = offers.map(offer => ({
     label: (offer.side === 'buy' ? '购买 ' : '出售 ') + ITEMS[offer.itemId].name + ' ×1 · ' + offer.unitPrice + ' 风贝',
     action: () => {
+      if (!isBuildingOpen(building, TIME_MODES[state.timeIndex].id)) {
+        closeDialogue();
+        showToast(building.opening.closedMessage, 2200);
+        return;
+      }
       const buying = offer.side === 'buy';
       const transaction = executeTrade(state.economy, {
         buyerWalletId: buying ? 'player' : buildingWalletId,
@@ -262,10 +271,11 @@ function openTradeMenu(building, workstation, offers) {
         showToast('交易未完成：检查双方资金、商品库存和背包空间。', 2400);
         return;
       }
+      updateHpUI();
       showToast((buying ? '购买' : '出售') + ITEMS[offer.itemId].name + '成功，结算 ' + transaction.total + ' 风贝。', 2200);
     }
   }));
-  if (building.storageWorkstationId === workstation.workstation.id) {
+  if (workstation && building.storageWorkstationId === workstation.workstation.id) {
     choices.push({ label: '打开建筑库存', action: () => openBuildingStorage(building, workstation) });
   }
   choices.push({ label: '离开', action: closeDialogue });
@@ -273,11 +283,11 @@ function openTradeMenu(building, workstation, offers) {
     ITEMS[offer.itemId].name + ' ×' + getItemCount(buildingInventory, offer.itemId)
   ).join('；');
   openDialogue([{
-    speaker: building.name + ' · ' + workstation.workstation.name,
+    speaker: workstation ? building.name + ' · ' + workstation.workstation.name : building.name,
     side: 'left',
     showLeft: true,
     showRight: false,
-    text: workstation.workstation.description
+    text: (workstation?.workstation.description || '货物按柜台价格结算。')
       + '\n\n玩家钱包：' + playerBalance + ' 风贝'
       + '\n店铺资金：' + buildingBalance + ' 风贝'
       + '\n当前库存：' + stockSummary
@@ -287,15 +297,62 @@ function openTradeMenu(building, workstation, offers) {
 export function triggerInteract() {
   audio.unlock();
   if (state.dialogue.open) { advanceDialogue(); return; }
-  const target = state.char.nearInteract;
-  if (!target) return;
+  if (state.explorer?.active) return state.explorer.interact();
+  interactWith(state.char.nearInteract);
+}
+
+function offerDelivery(target, order) {
+  const { ref } = target;
+  const line = {
+    speaker: order.building.name + ' · ' + order.desk,
+    side: 'left', showLeft: true, showRight: false,
+    text: '「' + order.title + '」\n' + order.building.operator.name + '的收货单已备好。交付' +
+      order.item + ' ×' + order.quantity + '，可获得 ' + order.total + ' 风贝和 20 经验。'
+  };
+  openDialogue([line], [
+    { label: '确认交货 · +' + order.total + ' 风贝', gold: true, action() {
+      if (!state.dialogue.open || state.dialogue.script[0] !== line) return;
+      closeDialogue();
+      const nearby = state.explorer?.active ? state.explorer.valid(target)
+        : Math.hypot(state.char.x - ref.x, state.char.y - ref.y) <= ref.radius;
+      const receipt = nearby && deliverCommission(state, order.buildingId, ref.id, TIME_MODES[state.timeIndex].id);
+      if (!receipt) {
+        showToast('未能交货，请检查距离、营业时间、货物和店铺资金。');
+        return;
+      }
+      const { resident, trade } = receipt;
+      recordResidentMemory(resident, '第 ' + trade.dayIndex + ' 天，ASTRA 送来' + order.item +
+        ' ×' + trade.quantity + '，店里付了 ' + trade.total + ' 风贝。');
+      gainExperience(20);
+      updateQuestUI();
+      saveGame();
+      audio.playChime();
+      openDialogue([{ ...line, speaker: resident.shortName + '的回执',
+        text: order.thanks + '\n\n已入库 · ' + order.item + ' ×' + trade.quantity +
+          '　收款 +' + trade.total + ' 风贝　经验 +20　信任 ' + resident.relationships.player.trust
+      }], [{ label: '收下回执', action: closeDialogue }]);
+    } },
+    { label: '先看看柜台', action() { closeDialogue(); interactWith(target, true); } },
+    { label: '稍后再来', action: closeDialogue }
+  ]);
+}
+
+export function interactWith(target, skipDelivery = false) {
+  if (!target || state.iris.active || state.dialogue.open) return;
+  const { ref } = target;
+  if (state.explorer?.active ? !state.explorer.valid(target)
+      : (ref.sceneId && ref.sceneId !== state.currentSceneId) || Math.hypot(state.char.x - ref.x, state.char.y - ref.y) > ref.radius) {
+    showToast('目标已离开交互范围。');
+    return;
+  }
   if (target.kind === 'portal') {
     const building = getBuildingForPortal(curScene().id, target.ref);
     if (building && !isBuildingOpen(building, TIME_MODES[state.timeIndex].id)) {
       showToast(building.opening.closedMessage, 2200);
       return;
     }
-    startSceneTransition(target.ref.targetScene, target.ref.targetSpawn);
+    startSceneTransition(ref.targetScene, ref.targetSpawn);
+    state.iris.destination = target.destination;
   } else if (target.kind === 'npc') talkToResident(target.ref);
   else if (target.kind === 'resource') collectResourceNode(target.ref);
   else if (target.kind === 'lore') {
@@ -303,6 +360,27 @@ export function triggerInteract() {
     const building = getBuildingForHotspot(curScene().id, target.ref) || workstation?.building;
     if (building && !isBuildingOpen(building, TIME_MODES[state.timeIndex].id)) {
       showToast(building.opening.closedMessage, 2200);
+      return;
+    }
+    const order = activeCommission(state);
+    if (!skipDelivery && order && building?.id === order.buildingId && ref.id === order.hotspotId &&
+        getItemCount(state.inventory, order.itemId) >= order.quantity) {
+      offerDelivery(target, order);
+      return;
+    }
+    if (building?.id === 'horn_shop') {
+      openTradeMenu(building, null, [
+        { side: 'buy', itemId: 'windflower_potion', unitPrice: 15 },
+        { side: 'buy', itemId: 'wool', unitPrice: 5 }
+      ]);
+      return;
+    }
+    if (building?.id === 'port_warehouse') {
+      openTradeMenu(building, null, [
+        { side: 'buy', itemId: 'iron_ore', unitPrice: 10 },
+        { side: 'buy', itemId: 'timber', unitPrice: 6 },
+        { side: 'buy', itemId: 'glass_bottle', unitPrice: 4 }
+      ]);
       return;
     }
     if (workstation) {

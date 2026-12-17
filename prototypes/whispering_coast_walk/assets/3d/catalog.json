@@ -1,0 +1,100 @@
+{
+  "file": "village.glb",
+  "creator": "Quaternius",
+  "title": "Medieval Village MegaKit · Standard",
+  "source": "https://quaternius.itch.io/medieval-village-megakit",
+  "mirror": "https://github.com/J-Ponzo/gltf-medieval-village-megakit/tree/21104b4045261c28fc312360841ed1a7b0ac8782",
+  "license": "CC0-1.0",
+  "groups": {
+    "墙体": {
+      "Wall_Plaster_Straight": "木梁灰泥墙",
+      "Wall_Plaster_Straight_L": "左斜撑墙",
+      "Wall_Plaster_Straight_R": "右斜撑墙",
+      "Wall_Plaster_WoodGrid": "木格墙",
+      "Wall_Plaster_Door_Round": "灰泥门墙",
+      "Wall_Plaster_Window_Wide_Round": "灰泥拱窗墙",
+      "Wall_UnevenBrick_Straight": "毛石墙",
+      "Wall_UnevenBrick_Window_Wide_Round": "毛石拱窗墙",
+      "Wall_UnevenBrick_Door_Round": "毛石门墙",
+      "Corner_Exterior_Wood": "木角柱"
+    },
+    "门窗": {
+      "DoorFrame_Round_WoodDark": "深木门框",
+      "DoorFrame_Round_Brick": "砌石门框",
+      "Door_2_Round": "旅馆木门",
+      "Door_8_Round": "工坊木门",
+      "Window_Wide_Round1": "拱形木窗",
+      "WindowShutters_Wide_Round_Open": "对开窗板",
+      "Balcony_Cross_Straight": "交叉木栏"
+    },
+    "屋顶": {
+      "Roof_RoundTiles_6x10": "长瓦顶",
+      "Roof_RoundTiles_6x6": "方瓦顶",
+      "Roof_RoundTiles_4x4": "小瓦顶",
+      "Roof_Front_Brick6": "宽山墙",
+      "Roof_Front_Brick4": "窄山墙",
+      "Roof_Dormer_RoundTile": "老虎窗",
+      "Roof_Wooden_2x1": "木雨棚",
+      "Prop_Chimney": "高烟囱",
+      "Prop_Chimney2": "矮烟囱",
+      "Roof_Tower_RoundTiles": "塔楼瓦顶"
+    },
+    "街景": {
+      "Prop_Wagon": "木板车",
+      "Prop_Crate": "货箱",
+      "Prop_Vine1": "常春藤",
+      "Prop_Vine2": "垂藤",
+      "Prop_Vine4": "小叶藤",
+      "Floor_UnevenBrick": "碎石地面",
+      "Floor_WoodLight": "木板地面",
+      "Prop_WoodenFence_Single": "村庄围栏"
+    },
+    "田野与农具": {
+      "tree_single_A": "林地杉树",
+      "tree_single_B": "庭院树",
+      "rock_single_C": "岸石",
+      "rock_single_E": "礁岩",
+      "wheelbarrow": "手推车",
+      "sack": "麻袋",
+      "bucket_water": "水桶",
+      "waterplant_B": "水生草丛",
+      "crate_long_C": "长条货箱"
+    },
+    "店铺陈设": {
+      "barrel_large": "木桶",
+      "barrel_small_stack": "桶架",
+      "crates_stacked": "货箱堆",
+      "banner_patternA_blue": "蓝挂旗",
+      "banner_red": "红挂旗",
+      "bottle_A_labeled_green": "绿瓶",
+      "bottle_B_brown": "陶瓶",
+      "candle_triple": "三支蜡烛",
+      "shelf_small_candles": "烛台搁板"
+    },
+    "客房家具": {
+      "bed_double_A": "旅馆双人床",
+      "shelf_B_large_decorated": "书架",
+      "chair_stool_wood": "木凳"
+    }
+  },
+  "packs": {
+    "田野与农具": {
+      "creator": "Kay Lousberg",
+      "repo": "KayKit-Medieval-Hexagon-Pack-1.0",
+      "commit": "84fa4e91af6a88989be7c99e0891cede11f2ca38",
+      "license": "CC0-1.0"
+    },
+    "店铺陈设": {
+      "creator": "Kay Lousberg",
+      "repo": "KayKit-Dungeon-Remastered-1.0",
+      "commit": "b0ca9bd96a8072ab36a3a5464f00ed1e06a16d07",
+      "license": "CC0-1.0"
+    },
+    "客房家具": {
+      "creator": "Kay Lousberg",
+      "repo": "KayKit-Furniture-Bits-1.0",
+      "commit": "96d5930a8dbdb363409bbc2d3341718b00e17c9c",
+      "license": "CC0-1.0"
+    }
+  }
+}

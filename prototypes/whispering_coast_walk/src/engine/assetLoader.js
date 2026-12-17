@@ -705,17 +705,21 @@ function makeFallbackSheet(count, w, h, fill, shape = 'capsule') {
   return { frames, refHeight: h - 10 };
 }
 
+// Paint a fallback only if its real background fails, avoiding ten full-size canvases on boot.
+const backgroundFallbacks = {
+  bg: () => makeSimpleFallbackBg(false),
+  bg_town: () => makeSimpleFallbackBg(true),
+  bg_inn_street: () => makeGreyboxBackground('inn_street'),
+  bg_old_pier: () => makeGreyboxBackground('old_pier'),
+  bg_windmill_hill: () => makeGreyboxBackground('windmill_hill'),
+  bg_inn_interior: makeInnInteriorBackground,
+  bg_blacksmith_interior: makeBlacksmithInteriorBackground,
+  bg_fish_market_interior: makeFishMarketInteriorBackground,
+  bg_windmill_mill_interior: makeWindmillMillInteriorBackground,
+  bg_herb_greenhouse_interior: makeHerbGreenhouseInteriorBackground
+};
+
 export function initProceduralFallbacks() {
-  state.assets.bg = makeSimpleFallbackBg(false);
-  state.assets.bg_town = makeSimpleFallbackBg(true);
-  state.assets.bg_inn_street = makeGreyboxBackground('inn_street');
-  state.assets.bg_old_pier = makeGreyboxBackground('old_pier');
-  state.assets.bg_windmill_hill = makeGreyboxBackground('windmill_hill');
-  state.assets.bg_inn_interior = makeInnInteriorBackground();
-  state.assets.bg_blacksmith_interior = makeBlacksmithInteriorBackground();
-  state.assets.bg_fish_market_interior = makeFishMarketInteriorBackground();
-  state.assets.bg_windmill_mill_interior = makeWindmillMillInteriorBackground();
-  state.assets.bg_herb_greenhouse_interior = makeHerbGreenhouseInteriorBackground();
   state.assets.fg_fence = null;
   state.assets.fg_signpost = null;
   state.assets.fg_bush = null;
@@ -819,14 +823,13 @@ export function refreshPortraitsUI() {
 }
 
 function applyManifestAsset(def, img) {
-  state.loadedFlags[def.key] = true;
   const meta = SPRITES_DATA[def.key] || null;
   const charSet = def.charId ? state.assets.characters[def.charId] : null;
 
   if (def.kind === 'bg') {
     state.assets[def.key] = img;
     updateSceneRect();
-  } else if (def.kind === 'fg') {
+  } else if (def.kind === 'fg' || def.kind === 'prop') {
     state.assets[def.key] = img;
   } else if (def.kind === 'char_walk' && charSet) {
     charSet.walkSheets[def.dir] = buildSheetFromMeta(img, meta, def.frames || 6);
@@ -852,10 +855,14 @@ function applyManifestAsset(def, img) {
     }
   } else if (def.kind === 'slime') {
     state.assets.slimeSheet = buildSheetFromMeta(img, meta, def.frames || 4);
+  } else if (def.kind === 'item_icon') {
+    state.assets.itemIcons[def.itemId] = img;
   } else if (def.kind === 'item') {
     state.assets.item_windflower = buildSingleFromMeta(img, meta);
+    state.assets.itemIcons.windflower = state.assets.item_windflower.canvas;
   } else if (def.kind === 'potion') {
     state.assets.item_potion = buildSingleFromMeta(img, meta).canvas;
+    state.assets.itemIcons.windflower_potion = state.assets.item_potion;
     refreshPortraitsUI();
   }
 }
@@ -880,6 +887,7 @@ export async function loadDefaultAssets() {
     img.onload = () => {
       try {
         applyManifestAsset(def, img);
+        state.loadedFlags[def.key] = true;
         ok++;
       } catch (err) {
         console.warn(`[AssetLoader] 资源解析失败 (${def.path}):`, err);
@@ -897,6 +905,9 @@ export async function loadDefaultAssets() {
     img.src = def.path;
   })));
 
+  for (const [key, draw] of Object.entries(backgroundFallbacks)) {
+    if (!state.loadedFlags[key]) state.assets[key] = draw();
+  }
   updateSceneRect();
   refreshPortraitsUI();
   dom.loadingOverlay.classList.add('hidden');

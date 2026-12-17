@@ -4,7 +4,16 @@ import { INTERIOR_SCENES } from '../world/definitions/interior-scenes.js';
 export const GRID_COLS = 64;
 export const GRID_ROWS = 36;
 
+export const SIGN_BASE = { x: 0.648, y: 0.844 };
 export const FENCE_LINE = { x0: 0.00, y0: 0.82, x1: 0.39, y1: 0.67 };
+
+// Projected footprint of the masonry, excluding the low, walkable paving ring.
+// Its center is also the side-view crossover for back-to-front rendering.
+export const WELL_BASE = { x: 0.677, y: 0.802, rx: 0.070, ry: 0.037 };
+const wellFootprint = Array.from({ length: 20 }, (_, i) => {
+  const angle = i * Math.PI / 10;
+  return { x: WELL_BASE.x + WELL_BASE.rx * Math.cos(angle), y: WELL_BASE.y + WELL_BASE.ry * Math.sin(angle) };
+});
 
 export const SLIME_SPAWNS = [
   { id: 's1', x: 0.43, y: 0.67, homeX: 0.43, homeY: 0.67 },
@@ -56,7 +65,8 @@ export const SCENES = {
       { x: 0.67, y: 0.63 }, { x: 0.64, y: 0.76 }, { x: 0.56, y: 0.98 }
     ],
     obstacles: [
-      [{ x: 0.625, y: 0.895 }, { x: 0.672, y: 0.895 }, { x: 0.672, y: 0.942 }, { x: 0.625, y: 0.942 }],
+      [[-1,-1], [1,-1], [1,1], [-1,1]].map(([x, y]) =>
+        ({ x: SIGN_BASE.x + x * 0.02, y: SIGN_BASE.y + y * 0.013 })),
       [{ x: 0.00, y: 0.795 }, { x: 0.388, y: 0.648 }, { x: 0.395, y: 0.688 }, { x: 0.00, y: 0.845 }],
       [{ x: 0.28, y: 0.74 }, { x: 0.36, y: 0.74 }, { x: 0.36, y: 0.79 }, { x: 0.28, y: 0.79 }],
       [{ x: 0.745, y: 0.645 }, { x: 0.835, y: 0.645 }, { x: 0.835, y: 0.705 }, { x: 0.745, y: 0.705 }]
@@ -105,7 +115,7 @@ export const SCENES = {
     ],
     hotspots: [
       {
-        id: 'signpost', name: '木路标', prompt: '查看木路标', x: 0.648, y: 0.915, radius: 0.09,
+        id: 'signpost', name: '木路标', prompt: '查看木路标', x: SIGN_BASE.x, y: SIGN_BASE.y + 0.04, radius: 0.09,
         text: '「风吟海岸 · 岔路口」—— 顺着前方土路可前往风车广场。海岸雾气渐散，草地上有发光的风铃草和调皮的海风史莱姆，受伤时可按 [Q] 喝风铃草药水。'
       },
       {
@@ -117,19 +127,21 @@ export const SCENES = {
   town: {
     id: 'town',
     name: '风车广场',
+    actorHeight: [0.205, 0.348],
     bgKey: 'bg_town',
     surfaceDefault: 'stone',
     spawnDefault: { x: 0.22, y: 0.88 },
     spawnFromCoast: { x: 0.22, y: 0.88 },
     walkablePoly: [
       { x: 0.06, y: 0.97 }, { x: 0.14, y: 0.76 }, { x: 0.34, y: 0.67 },
-      { x: 0.45, y: 0.62 }, { x: 0.56, y: 0.64 }, { x: 0.76, y: 0.64 },
+      { x: 0.45, y: 0.62 }, { x: 0.49, y: 0.64 }, { x: 0.50, y: 0.706 },
+      { x: 0.65, y: 0.729 }, { x: 0.79, y: 0.729 }, { x: 0.82, y: 0.645 },
       { x: 0.88, y: 0.54 }, { x: 0.96, y: 0.58 }, { x: 0.92, y: 0.75 },
       { x: 0.76, y: 0.89 }, { x: 0.56, y: 0.97 }
     ],
     dirtPoly: [],
     obstacles: [
-      [{ x: 0.60, y: 0.77 }, { x: 0.745, y: 0.77 }, { x: 0.745, y: 0.855 }, { x: 0.60, y: 0.855 }],
+      wellFootprint,
       [{ x: 0.02, y: 0.75 }, { x: 0.16, y: 0.75 }, { x: 0.16, y: 0.86 }, { x: 0.02, y: 0.86 }],
       [{ x: 0.74, y: 0.88 }, { x: 0.99, y: 0.78 }, { x: 0.99, y: 0.99 }, { x: 0.65, y: 0.99 }]
     ],
@@ -139,7 +151,7 @@ export const SCENES = {
     waterZones: [
       { x0: 0.54, x1: 0.76, y0: 0.435, y1: 0.535, density: 14 }
     ],
-    wellSparkle: { x: 0.675, y: 0.732, rx: 0.028, ry: 0.008 },
+    wellSparkle: { x: 0.675, y: 0.738, rx: 0.028, ry: 0.008 },
     sunbeams: [
       { x: 0.28, w: 0.16, alpha: 0.07 },
       { x: 0.58, w: 0.15, alpha: 0.06 }
@@ -191,7 +203,7 @@ export const SCENES = {
       },
       {
         id: 'to_windmill_hill',
-        x: 0.56, y: 0.66,
+        x: 0.46, y: 0.65,
         targetScene: 'windmill_hill',
         targetSpawn: { x: 0.50, y: 0.91 },
         prompt: '前往风车高地',

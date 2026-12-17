@@ -1,16 +1,19 @@
 import { RESIDENT_DEFS } from '../config/residents.js';
+import { BUILDINGS } from '../world/definitions/buildings.js';
+import { isBuildingOpen } from '../world/queries/buildings.js';
+import { getWalletBalance } from '../world/simulation/economy.js';
+import { commissionNews } from '../world/simulation/commissions.js';
 import { SCENES, TIME_MODES } from '../config/scenes.js';
 import { formatWorldTime } from '../world/simulation/world-clock.js';
 import { getWeatherLabel, isAdverseWeather } from '../world/simulation/weather.js';
 import { advanceResidentNeeds, chooseResidentNeedAction } from '../world/simulation/resident-needs.js';
 import { advanceRelationship, applyRelationshipEvent, createRelationshipState } from '../world/simulation/resident-relationships.js';
-import { hasActiveProductionJob, startProductionJob } from '../world/simulation/production.js';
-import { executeTrade } from '../world/simulation/economy.js';
-import { harvestResourceNode } from '../world/entities/resource-nodes.js';
-import { getItemCount, removeItem } from '../world/entities/inventory.js';
+import { hasResidentWorkCargo, performResidentWork, planResidentWork } from '../world/simulation/resident-work.js';
+import { getItemCount } from '../world/entities/inventory.js';
+import { buyHerbalRemedy, canResidentBuyMeal, creditResidentShift, HERBAL_RETAIL_PRICE, intakeAffordableMeal } from '../world/simulation/town-life.js';
 import { advanceStridePhase, updateEntityDirection, vectorTo8Dir } from '../engine/animator.js';
 import { audio } from '../engine/audio.js';
-import { findPathAStar, getCameraDrawRect, getDepthScale, pointInPolygon } from '../engine/nav.js';
+import { findPathAStar, getActorScale, getCameraDrawRect, getDepthScale, hasLineOfSight, pointInPolygon } from '../engine/nav.js';
 import { findSceneRoute } from '../world/queries/scene-graph.js';
 import { curScene, state } from '../state.js';
 
@@ -70,6 +73,13 @@ function pickRandomItem(arr, avoid) {
   return pool[Math.floor(Math.random() * pool.length)] || arr[0];
 }
 
+function needsHerbRemedy(resident, timeMode) {
+  return resident.needs.comfort < 50
+    && !isAdverseWeather(state.weather) && isBuildingOpen(BUILDINGS.horn_shop, timeMode)
+    && getWalletBalance(state.economy, 'resident:' + resident.id) >= HERBAL_RETAIL_PRICE + 8
+    && getItemCount(state.inventories.buildings.horn_shop, 'windflower_potion') > 0;
+}
+
 export const RuleScheduleBrain = {
   perceive(res) {
     return buildWorldSnapshot(res);
@@ -78,12 +88,25 @@ export const RuleScheduleBrain = {
   decide(res, perception) {
     const def = res.def;
     const needAction = chooseResidentNeedAction(res.needs, res.needsProfile, {
-      foodStock: perception.foodStock,
+      foodStock: canResidentBuyMeal(state, res.id) ? perception.foodStock : 0,
       adverseWeather: isAdverseWeather(perception.weather)
     });
     if (needAction === 'shelter') return { sceneId: 'inn_interior', poiId: 'guest_room_bed', activity: '躲避恶劣天气', priority: 100 };
     if (needAction === 'eat') return { sceneId: 'inn_interior', poiId: 'inn_counter', activity: '前往旅馆用餐', priority: 90 };
     if (needAction === 'rest') return { sceneId: def.homeScene, poiId: def.homePoi, activity: '回家休息', priority: 80 };
+    if (needsHerbRemedy(res, perception.timeId)) {
+      return { sceneId: 'town', poiId: 'market_stall', activity: '去杂货摊采购风铃草药水', priority: 75 };
+    }
+    const work = planResidentWork(state, res.id, perception.timeId);
+    if (work) return { sceneId: work.sceneId, poiId: work.poiId, activity: work.activity, workId: work.id };
+    const shift = state.townLife.shifts[res.id];
+    const workplace = SCENES[def.workScene];
+    if (res.needs.hunger >= 30 && !canResidentBuyMeal(state, res.id) &&
+        !(shift?.day === state.worldClock.dayIndex && shift.paid) &&
+        perception.timeId !== 'night' && !isAdverseWeather(perception.weather) &&
+        (!workplace.buildingId || isBuildingOpen(BUILDINGS[workplace.buildingId], perception.timeId))) {
+      return { sceneId: def.workScene, poiId: def.workPoi, activity: '在工位值勤，领取餐补', priority: 76 };
+    }
     if (needAction === 'social') return { sceneId: 'town', poiId: 'market_stall', activity: '前往集市与居民交流', priority: 60 };
     const sched = isAdverseWeather(perception.weather)
       ? (def.schedule.rain || def.schedule[perception.timeId] || def.schedule.morning)
@@ -118,6 +141,9 @@ export const RuleScheduleBrain = {
 
   respondToChat(res, userText, perception) {
     const q = (userText || '').trim();
+    if (/(委托|帮忙|缺什么|缺货|送货|交货|补货|送来|记得我)/.test(q)) {
+      return commissionNews(state, res.id) || '我手头还忙得过来。看看小镇手记里的委托吧，街坊们常在那儿找人帮忙。';
+    }
     const isLina = res.id === 'lina';
     const other = perception.otherResidents[0];
     const isRain = perception.weather === 'rain';
@@ -178,7 +204,7 @@ export const RuleScheduleBrain = {
     if (/(花|风铃草|药|水|史莱姆|怪|剑|帮)/.test(q)) {
       return isLina
         ? '风吟海岸的发光风铃草是我熬制回血药水的主材。草地上那些海风史莱姆其实不坏，只是最近被风吹得太兴奋了，稍微教训一下就会消停。'
-        : '药水可是出门散步的好东西！要是快喝完了，随时来广场找我免费拿几瓶，莉娜熬的药水比外面卖的清甜多了。';
+        : '药水可是出门散步的好东西！要是快喝完了，白天来广场杂货摊看看，莉娜熬的药水比外面卖的清甜多了。';
     }
 
     // 6. Landmarks & Village facilities
@@ -223,8 +249,8 @@ function ensureResidentRoute(res) {
 
 function enterNextResidentScene(res, step) {
   const destination = SCENES[step.toSceneId];
-  const arrivedAtOffscreenTarget = step.toSceneId === res.targetSceneId
-    && step.toSceneId !== state.currentSceneId;
+  const arrivedAtOffscreenTarget = !state.explorer && step.toSceneId === res.targetSceneId
+    && step.toSceneId !== state.currentSceneId && !usesWorkRoute(res);
   const arrival = arrivedAtOffscreenTarget
     ? (destination.pois?.[res.targetPoiId] || step.arrivalPosition)
     : step.arrivalPosition;
@@ -270,6 +296,7 @@ export function initResidents() {
       targetSceneId: sceneId,
       targetPoiId: poiId,
       activity: startSched.activity,
+      workId: null,
       path: [],
       route: [],
       routeStartSceneId: null,
@@ -334,6 +361,7 @@ export function commandResident(residentId, { sceneId, poiId, activity, bark } =
     if (!SCENES[sceneId].pois?.[res.targetPoiId]) res.targetPoiId = null;
   }
   const targetScene = SCENES[res.targetSceneId];
+  res.workId = null;
   if (poiId && targetScene.pois?.[poiId]) res.targetPoiId = poiId;
   if (activity) res.activity = String(activity).slice(0, 80);
   if (bark) res.speechBubble = { text: String(bark).slice(0, 120), timer: 4.2 };
@@ -411,14 +439,16 @@ function requestResidentDecision(res) {
 let lastEnvSignature = '';
 
 function isAtResidentPoi(resident, sceneId, poiId) {
-  return resident.sceneId === sceneId && resident.currentPoiId === poiId;
+  if (resident.sceneId !== sceneId || resident.currentPoiId !== poiId || resident.isMoving) return false;
+  const poi = SCENES[sceneId].pois?.[poiId];
+  return Boolean(poi && Math.hypot(poi.x - resident.x, poi.y - resident.y) <= 0.026);
 }
 
 function updateResidentNeeds(resident, gameMinutes) {
   const scene = SCENES[resident.sceneId];
   const indoor = scene.type === 'interior';
   const atHome = isAtResidentPoi(resident, resident.def.homeScene, resident.def.homePoi);
-  const socialPoi = resident.sceneId === 'town' && resident.currentPoiId === 'market_stall';
+  const socialPoi = isAtResidentPoi(resident, 'town', 'market_stall');
   const socialPeers = socialPoi ? state.residents.filter(other =>
     other.id !== resident.id
     && other.sceneId === resident.sceneId
@@ -439,15 +469,27 @@ function updateResidentNeeds(resident, gameMinutes) {
     socializing
   });
 
-  if (isAtResidentPoi(resident, 'inn_interior', 'inn_counter') && resident.needs.hunger >= 65) {
-    const innInventory = state.inventories.buildings.seabreeze_inn;
-    if (removeItem(innInventory, 'prepared_meal', 1)) {
+  if (canResidentBuyMeal(state, resident.id) && resident.needs.hunger >= 65 &&
+      isAtResidentPoi(resident, 'inn_interior', 'inn_counter')) {
+    if (getItemCount(state.inventories.buildings.seabreeze_inn, 'prepared_meal') > 0 &&
+        intakeAffordableMeal(state, resident)) {
       resident.needs.hunger = Math.max(0, resident.needs.hunger - 65);
       resident.activity = '在旅馆吃了一份热餐';
       recordResidentMemory(resident, '在海风旅馆吃了一份热餐。');
     }
   }
 
+  if (isAtResidentPoi(resident, 'town', 'market_stall')
+      && needsHerbRemedy(resident, TIME_MODES[state.timeIndex].id)
+      && buyHerbalRemedy(state, resident)) {
+    resident.needs.comfort = Math.min(100, resident.needs.comfort + 40);
+    recordResidentMemory(resident, '在霍恩摊位喝了一份风铃草药水，精神舒缓了些。');
+  }
+
+  if (isAtResidentPoi(resident, resident.def.workScene, resident.def.workPoi) &&
+      !resident.activity.includes('休息') && creditResidentShift(state, resident.id, gameMinutes)) {
+    recordResidentMemory(resident, '完成值勤，领到了合作社补发的餐费。');
+  }
 }
 
 function recordResidentTrade(firstId, secondId) {
@@ -461,110 +503,14 @@ function recordResidentTrade(firstId, secondId) {
   }
 }
 
-function worldTradeContext() {
-  return {
-    dayIndex: state.worldClock.dayIndex,
-    minuteOfDay: state.worldClock.minuteOfDay
-  };
-}
-
-function updateResidentWork(resident) {
-  if (resident.id === 'orin' && isAtResidentPoi(resident, 'windmill_mill_interior', 'millstone')
-    && !hasActiveProductionJob(state.productionJobs, 'windmill_flour')) {
-    const job = startProductionJob(
-      state.productionJobs,
-      'windmill_flour',
-      state.inventories.buildings.windmill_mill,
-      'windmill-' + state.nextProductionJobId
-    );
-    if (job) {
-      state.nextProductionJobId += 1;
-      recordResidentMemory(resident, '开始将小麦送入石磨，准备加工面粉。');
-    }
-  }
-
-  if (resident.id === 'finn' && isAtResidentPoi(resident, 'old_pier', 'fishing_spot_west')) {
-    const residentInventory = state.inventories.residents.finn;
-    if (getItemCount(residentInventory, 'fish_raw') === 0) {
-      const node = state.resourceNodes.find(item =>
-        item.sceneId === 'old_pier' && item.resourceId === 'fish_trap' && !item.collected
-      );
-      if (node) harvestResourceNode(node, residentInventory);
-    }
-
-    if (getItemCount(residentInventory, 'fish_raw') > 0) {
-      const transaction = executeTrade(state.economy, {
-        buyerWalletId: 'building:fish_market',
-        sellerWalletId: 'resident:finn',
-        buyerInventory: state.inventories.buildings.fish_market,
-        sellerInventory: residentInventory,
-        itemId: 'fish_raw',
-        quantity: 1,
-        unitPrice: 7,
-        context: worldTradeContext()
-      });
-      if (transaction) recordResidentMemory(resident, '向鱼市交付了一份鲜鱼。');
-    }
-  }
-
-  if (resident.id === 'mara' && isAtResidentPoi(resident, 'inn_interior', 'inn_counter')) {
-    const innInventory = state.inventories.buildings.seabreeze_inn;
-    if (getItemCount(innInventory, 'prepared_meal') >= 8
-      || hasActiveProductionJob(state.productionJobs, 'inn_meal')) return;
-
-    const fishMarketInventory = state.inventories.buildings.fish_market;
-    if (getItemCount(innInventory, 'fish_raw') < 1) {
-      const transaction = executeTrade(state.economy, {
-        buyerWalletId: 'building:seabreeze_inn',
-        sellerWalletId: 'building:fish_market',
-        buyerInventory: innInventory,
-        sellerInventory: fishMarketInventory,
-        itemId: 'fish_raw',
-        quantity: 1,
-        unitPrice: 8,
-        context: worldTradeContext()
-      });
-      if (transaction) {
-        recordResidentTrade('mara', 'finn');
-        recordResidentMemory(resident, '从旧港鱼市采购了一份鲜鱼。');
-      }
-    }
-
-    if (getItemCount(innInventory, 'flour') < 1) {
-      const transaction = executeTrade(state.economy, {
-        buyerWalletId: 'building:seabreeze_inn',
-        sellerWalletId: 'resident:orin',
-        buyerInventory: innInventory,
-        sellerInventory: state.inventories.buildings.windmill_mill,
-        itemId: 'flour',
-        quantity: 1,
-        unitPrice: 6,
-        context: worldTradeContext()
-      });
-      if (transaction) {
-        recordResidentTrade('mara', 'orin');
-        recordResidentMemory(resident, '从磨坊采购了一份面粉。');
-      }
-    }
-
-    if (getItemCount(innInventory, 'fish_raw') >= 1 && getItemCount(innInventory, 'flour') >= 1) {
-      const job = startProductionJob(
-        state.productionJobs,
-        'inn_meal',
-        innInventory,
-        'inn-' + state.nextProductionJobId
-      );
-      if (job) {
-        state.nextProductionJobId += 1;
-        recordResidentMemory(resident, '开始用鲜鱼和面粉准备旅馆热餐。');
-      }
-    }
-  }
+function usesWorkRoute(resident) {
+  return Boolean(resident.workId) || hasResidentWorkCargo(state, resident.id);
 }
 
 export function updateResidents(dt) {
   const gameMinutes = dt * state.worldClock.timeScale;
-  const envSig = `${state.weather}:${TIME_MODES[state.timeIndex].id}`;
+  const timeMode = TIME_MODES[state.timeIndex].id;
+  const envSig = `${state.weather}:${timeMode}`;
   if (envSig !== lastEnvSignature) {
     lastEnvSignature = envSig;
     triggerResidentScheduleCheck();
@@ -572,7 +518,6 @@ export function updateResidents(dt) {
 
   for (const res of state.residents) {
     updateResidentNeeds(res, gameMinutes);
-    updateResidentWork(res);
     if (res.strollCooldown > 0) res.strollCooldown = Math.max(0, res.strollCooldown - dt);
     if (res.barkCooldown > 0) res.barkCooldown = Math.max(0, res.barkCooldown - dt);
     if (res.speechBubble) {
@@ -599,10 +544,27 @@ export function updateResidents(dt) {
       requestResidentDecision(res);
     }
 
-    ensureResidentRoute(res);
+    if (res.workId) {
+      const receipt = performResidentWork(state, res, timeMode);
+      if (receipt) {
+        if (receipt.supplier) recordResidentTrade(res.id, receipt.supplier);
+        recordResidentMemory(res, receipt.message);
+        creditResidentShift(state, res.id, 18);
+        res.workId = null;
+        res.decisionTimer = 0;
+      }
+    }
 
-    // Off-screen residents still traverse the same portal graph, one adjacent scene at a time.
-    if (res.sceneId !== state.currentSceneId) {
+    ensureResidentRoute(res);
+    if (state.explorer && !res.routeUnavailable) {
+      state.explorer.advanceResident(res, res.route[0], gameMinutes, enterNextResidentScene);
+      continue;
+    }
+    const visible = res.sceneId === state.currentSceneId;
+    const workRoute = usesWorkRoute(res);
+
+    // Leisure travel can be abstracted off screen; residents on a job walk to each portal and work POI.
+    if (!visible && !workRoute) {
       if (res.sceneId === res.targetSceneId) {
         const targetPoi = SCENES[res.sceneId].pois?.[res.targetPoiId];
         if (targetPoi && res.currentPoiId !== res.targetPoiId) {
@@ -627,98 +589,101 @@ export function updateResidents(dt) {
     }
     res.crossTravelTimer = 0;
 
-    // On-screen residents walk to the next portal in their world route.
-    if (res.sceneId === state.currentSceneId) {
-      if (res.targetSceneId !== res.sceneId) {
-        if (!res.routeUnavailable) {
-          const step = res.route[0];
-          if (!step) throw new Error(`Resident route ended before destination: ${res.id} ${res.sceneId} -> ${res.targetSceneId}`);
-          const portal = curScene().portals.find(candidate => candidate.id === step.portalId);
-          if (!portal) throw new Error(`Resident route portal is missing: ${res.sceneId}/${step.portalId}`);
-          if (Math.hypot(portal.x - res.x, portal.y - res.y) < 0.055) {
-            enterNextResidentScene(res, step);
-            continue;
-          }
-          if (res.path.length === 0) {
-            const pathKey = `${res.sceneId}->${res.targetSceneId}:${portal.id}`;
-            if (res.pathFailedTargetKey !== pathKey) {
-              res.path = findPathAStar(res.x, res.y, portal.x, portal.y);
-              if (res.path.length === 0) res.pathFailedTargetKey = pathKey;
-            }
+    const residentScene = SCENES[res.sceneId];
+    if (res.targetSceneId !== res.sceneId) {
+      if (!res.routeUnavailable) {
+        const step = res.route[0];
+        if (!step) throw new Error(`Resident route ended before destination: ${res.id} ${res.sceneId} -> ${res.targetSceneId}`);
+        const portal = residentScene.portals.find(candidate => candidate.id === step.portalId);
+        if (!portal) throw new Error(`Resident route portal is missing: ${res.sceneId}/${step.portalId}`);
+        if (Math.hypot(portal.x - res.x, portal.y - res.y) < 0.055) {
+          enterNextResidentScene(res, step);
+          continue;
+        }
+        if (res.path.length === 0) {
+          const pathKey = `${res.sceneId}->${res.targetSceneId}:${portal.id}`;
+          if (res.pathFailedTargetKey !== pathKey) {
+            res.path = findPathAStar(res.x, res.y, portal.x, portal.y, residentScene);
+            if (res.path.length === 0) res.pathFailedTargetKey = pathKey;
           }
         }
-      } else {
-        const targetPoi = curScene().pois?.[res.targetPoiId];
-        const pathKey = res.sceneId + ':' + res.targetSceneId + ':' + res.targetPoiId;
-        if (targetPoi && Math.hypot(targetPoi.x - res.x, targetPoi.y - res.y) > 0.024
-          && res.path.length === 0 && res.pathFailedTargetKey !== pathKey) {
-          res.path = findPathAStar(res.x, res.y, targetPoi.x, targetPoi.y);
+      }
+    } else {
+      const targetPoi = residentScene.pois?.[res.targetPoiId];
+      const pathKey = res.sceneId + ':' + res.targetSceneId + ':' + res.targetPoiId;
+      if (targetPoi && res.path.length === 0) {
+        if (Math.hypot(targetPoi.x - res.x, targetPoi.y - res.y) <= 0.024) {
+          res.currentPoiId = res.targetPoiId;
+        } else if (res.pathFailedTargetKey !== pathKey) {
+          res.path = findPathAStar(res.x, res.y, targetPoi.x, targetPoi.y, residentScene);
           if (res.path.length === 0) res.pathFailedTargetKey = pathKey;
         }
       }
+    }
 
-      if (res.path.length > 0) {
-        const wp = res.path[0];
-        const dx = wp.x - res.x, dy = wp.y - res.y;
-        const dist = Math.hypot(dx, dy);
-        if (dist < 0.012) {
-          res.path.shift();
-          if (res.path.length === 0 && res.targetSceneId === res.sceneId) {
-            res.currentPoiId = res.targetPoiId;
-            res.pathFailedTargetKey = null;
-          }
-        } else {
-          const prevX = res.x, prevY = res.y;
-          const ds = getDepthScale(res.y);
-          const speed = 0.068 * Math.max(0.55, ds);
-          res.x += (dx / dist) * speed * dt;
-          res.y += (dy / dist) * speed * dt;
-          res.facingLeft = dx < -0.002;
-          updateEntityDirection(res, dx, dy, dt, 0.10);
-          res.isMoving = true;
-          res.animState = 'walk';
-          res.walkBobPhase += dt * 7.5;
-
-          const camRect = getCameraDrawRect();
-          advanceStridePhase(res, prevX, prevY, ds, camRect, 0.285, () => {
-            const isRain = state.weather === 'rain';
-            state.particles.push({
-              x: res.x + (Math.random() - 0.5) * 0.01 * ds,
-              y: res.y,
-              vx: (Math.random() - 0.5) * 0.02 * ds,
-              vy: -(0.012 + Math.random() * 0.012) * ds,
-              size: (isRain ? 1.8 : 2.1) * ds,
-              age: 0,
-              maxAge: 0.36,
-              type: isRain ? 'water' : (curScene().surfaceDefault === 'stone' ? 'dust' : 'grass'),
-              rot: Math.random() * Math.PI * 2
-            });
-            if (Math.hypot(state.char.x - res.x, state.char.y - res.y) < 0.35) {
-              audio.playFootstep(isRain ? 'water' : curScene().surfaceDefault, ds * 0.55);
-            }
-          });
+    if (res.path.length > 0) {
+      const wp = res.path[0];
+      const dx = wp.x - res.x, dy = wp.y - res.y;
+      const dist = Math.hypot(dx, dy);
+      const next = res.path[1];
+      if (dist < 0.012 && (!next || hasLineOfSight(res.x, res.y, next.x, next.y, residentScene))) {
+        res.path.shift();
+        if (res.path.length === 0 && res.targetSceneId === res.sceneId) {
+          res.currentPoiId = res.targetPoiId;
+          res.pathFailedTargetKey = null;
         }
       } else {
-        res.isMoving = false;
-        res.actionTime += dt;
-        const poi = curScene().pois?.[res.currentPoiId];
-        const tags = poi?.tags || [];
-        if (res.id === 'lina' && tags.includes('gather') && !isAdverseWeather(state.weather)) {
-          res.animState = 'gather';
-        } else if (res.id === 'horn' && tags.includes('trade') && !isAdverseWeather(state.weather)) {
-          res.animState = 'tend';
-        } else {
-          res.animState = 'idle';
-        }
-      }
+        const prevX = res.x, prevY = res.y;
+        const ds = getDepthScale(res.y);
+        const speed = 0.068 * Math.max(0.55, ds);
+        const travel = Math.min(dist, speed * (workRoute ? gameMinutes : dt));
+        res.x += (dx / dist) * travel;
+        res.y += (dy / dist) * travel;
+        res.facingLeft = dx < -0.002;
+        updateEntityDirection(res, dx, dy, dt, 0.10);
+        res.isMoving = true;
+        res.animState = 'walk';
+        res.walkBobPhase += dt * 7.5;
 
-      // Shade factor inside active scene
-      let inShade = false;
-      for (const poly of curScene().shadeZones) {
-        if (pointInPolygon(res.x, res.y, poly)) { inShade = true; break; }
+        if (visible) advanceStridePhase(res, prevX, prevY, getActorScale(res.y), getCameraDrawRect(), 0.285, () => {
+          const isRain = state.weather === 'rain';
+          state.particles.push({
+            x: res.x + (Math.random() - 0.5) * 0.01 * ds,
+            y: res.y,
+            vx: (Math.random() - 0.5) * 0.02 * ds,
+            vy: -(0.012 + Math.random() * 0.012) * ds,
+            size: (isRain ? 1.8 : 2.1) * ds,
+            age: 0,
+            maxAge: 0.36,
+            type: isRain ? 'water' : (curScene().surfaceDefault === 'stone' ? 'dust' : 'grass'),
+            rot: Math.random() * Math.PI * 2
+          });
+          if (Math.hypot(state.char.x - res.x, state.char.y - res.y) < 0.35) {
+            audio.playFootstep(isRain ? 'water' : curScene().surfaceDefault, ds * 0.55);
+          }
+        });
       }
-      res.shadeFactor += ((inShade ? 1 : 0) - res.shadeFactor) * Math.min(1, dt * 5);
+    } else {
+      res.isMoving = false;
+      res.actionTime += dt;
+      const poi = residentScene.pois?.[res.currentPoiId];
+      const tags = poi?.tags || [];
+      if (res.id === 'lina' && tags.includes('gather') && !isAdverseWeather(state.weather)) {
+        res.animState = 'gather';
+      } else if (res.id === 'horn' && tags.includes('trade') && !isAdverseWeather(state.weather)) {
+        res.animState = 'tend';
+      } else {
+        res.animState = 'idle';
+      }
     }
+
+    if (!visible) continue;
+    // Shade factor inside active scene
+    let inShade = false;
+    for (const poly of residentScene.shadeZones) {
+      if (pointInPolygon(res.x, res.y, poly)) { inShade = true; break; }
+    }
+    res.shadeFactor += ((inShade ? 1 : 0) - res.shadeFactor) * Math.min(1, dt * 5);
   }
 }
 
@@ -734,6 +699,7 @@ function applyBrainDecision(res, decision) {
 
   res.targetSceneId = nextSceneId;
   res.targetPoiId = nextPoiId;
+  res.workId = decision.workId || null;
   if (typeof decision.activity === 'string') res.activity = decision.activity.trim().slice(0, 80);
   if (changed) {
     res.path = [];

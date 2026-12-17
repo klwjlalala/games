@@ -65,6 +65,30 @@ export const ITEMS = {
     weight: 1.0,
     baseValue: 18
   },
+  glass_bottle: {
+    id: 'glass_bottle',
+    name: '空药瓶',
+    category: 'material',
+    maxStack: 50,
+    weight: 0.16,
+    baseValue: 3
+  },
+  wool: {
+    id: 'wool',
+    name: '羊毛',
+    category: 'material',
+    maxStack: 30,
+    weight: 0.25,
+    baseValue: 5
+  },
+  repair_tools: {
+    id: 'repair_tools',
+    name: '维修工具',
+    category: 'material',
+    maxStack: 10,
+    weight: 1.4,
+    baseValue: 24
+  },
   timber: {
     id: 'timber',
     name: '木料',

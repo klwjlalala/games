@@ -18,6 +18,24 @@ export const PRODUCTION_RECIPES = {
     inputs: { fish_raw: 1, flour: 1 },
     outputs: { prepared_meal: 2 },
     durationMinutes: 20
+  },
+  greenhouse_potion: {
+    id: 'greenhouse_potion',
+    name: '熬制风铃草药水',
+    buildingId: 'herb_greenhouse',
+    workstationId: 'potting_table',
+    inputs: { windflower: 1, glass_bottle: 1 },
+    outputs: { windflower_potion: 1 },
+    durationMinutes: 45
+  },
+  blacksmith_repair_tools: {
+    id: 'blacksmith_repair_tools',
+    name: '锻造维修工具',
+    buildingId: 'blacksmith_shop',
+    workstationId: 'anvil',
+    inputs: { iron_ore: 1, timber: 1 },
+    outputs: { repair_tools: 1 },
+    durationMinutes: 40
   }
 };
 
@@ -31,14 +49,18 @@ export function hasActiveProductionJob(jobs, recipeId) {
   return jobs.some(job => job.recipeId === recipeId && (job.status === 'running' || job.status === 'blocked'));
 }
 
+export function isProductionStationBusy(jobs, recipe) {
+  return jobs.some(job => job.buildingId === recipe.buildingId
+    && job.workstationId === recipe.workstationId
+    && (job.status === 'running' || job.status === 'blocked'));
+}
+
 export function startProductionJob(jobs, recipeId, inventory, jobId) {
   const recipe = getProductionRecipe(recipeId);
   if (inventory.id !== 'building:' + recipe.buildingId) throw new Error('Production inventory does not belong to the recipe building.');
   if (!jobId || jobs.some(job => job.id === jobId)) throw new Error('Production job id must be unique.');
 
-  if (jobs.some(job => job.buildingId === recipe.buildingId
-    && job.workstationId === recipe.workstationId
-    && (job.status === 'running' || job.status === 'blocked'))) return null;
+  if (isProductionStationBusy(jobs, recipe)) return null;
 
   for (const [itemId, quantity] of Object.entries(recipe.inputs)) {
     if (getItemCount(inventory, itemId) < quantity) return null;
@@ -98,8 +120,14 @@ export function advanceProductionJobs(jobs, buildingInventories, gameMinutes) {
 
 export function restoreProductionJobs(savedJobs) {
   if (!Array.isArray(savedJobs)) throw new Error('Saved production jobs must be an array.');
+  const ids = new Set();
+  const occupied = new Set();
   return savedJobs.map(job => {
     const recipe = getProductionRecipe(job.recipeId);
+    const station = recipe.buildingId + '/' + recipe.workstationId;
+    if (ids.has(job.id) || occupied.has(station)) throw new Error('Duplicate production job or occupied station.');
+    ids.add(job.id);
+    occupied.add(station);
     if (!job.id || job.buildingId !== recipe.buildingId || job.workstationId !== recipe.workstationId
       || !Number.isFinite(job.remainingMinutes) || job.remainingMinutes < 0
       || !['running', 'blocked'].includes(job.status)) {

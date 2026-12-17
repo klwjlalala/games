@@ -1,17 +1,19 @@
 import { SCENES, TIME_MODES } from '../src/config/scenes.js';
 import { RESIDENT_DEFS } from '../src/config/residents.js';
 import { BUILDINGS } from '../src/world/definitions/buildings.js';
+import { RESIDENT_WORK_LINES } from '../src/world/definitions/resident-work.js';
 import { ITEMS } from '../src/world/definitions/items.js';
 import { RESOURCE_DEFS } from '../src/world/definitions/resources.js';
 import { RESOURCE_SPAWNS } from '../src/world/definitions/resource-spawns.js';
-import { addItem, createInventory, getItemCount, transferItems } from '../src/world/entities/inventory.js';
+import { addItem, createInventory, createInventoryRegistry, getItemCount, transferItems } from '../src/world/entities/inventory.js';
 import { createResourceNode, harvestResourceNode, updateResourceNodes } from '../src/world/entities/resource-nodes.js';
 import { createWorldEntityStore } from '../src/world/entities/world-entity-store.js';
 import { advanceWorldClock, createWorldClock, formatWorldTime, getTimeModeIndex } from '../src/world/simulation/world-clock.js';
 import { advanceWeather, createWeatherState, getResourceGrowthRate, getResourceYield, isAdverseWeather } from '../src/world/simulation/weather.js';
 import { advanceResidentNeeds, chooseResidentNeedAction } from '../src/world/simulation/resident-needs.js';
 import { advanceRelationship, applyRelationshipEvent, createRelationshipState } from '../src/world/simulation/resident-relationships.js';
-import { advanceProductionJobs, startProductionJob } from '../src/world/simulation/production.js';
+import { advanceProductionJobs, PRODUCTION_RECIPES, startProductionJob } from '../src/world/simulation/production.js';
+import { performResidentWork, planResidentWork } from '../src/world/simulation/resident-work.js';
 import { createEconomyState, executeTrade, getWalletBalance, restoreEconomy, serializeEconomy } from '../src/world/simulation/economy.js';
 import { INTERIOR_SCENES } from '../src/world/definitions/interior-scenes.js';
 import { OUTDOOR_SPACES } from '../src/world/definitions/spaces.js';
@@ -396,6 +398,116 @@ const restoredEconomy = createEconomyState();
 restoreEconomy(restoredEconomy, serializeEconomy(economy));
 if (restoredEconomy.ledger.length !== 1 || getWalletBalance(restoredEconomy, 'player') !== 68) {
   errors.push('Economy ledger or wallets did not survive serialization.');
+}
+
+const supplyWorld = {
+  inventories: createInventoryRegistry({ residentIds: ['finn', 'orin', 'mara'], buildingIds: Object.keys(BUILDINGS) }),
+  economy: createEconomyState(),
+  resourceNodes: RESOURCE_SPAWNS.map(spawn => createResourceNode(spawn.resourceId, spawn)),
+  weatherState: { type: 'rain' },
+  worldClock: createWorldClock(),
+  productionJobs: [],
+  nextProductionJobId: 1
+};
+const finnCargo = supplyWorld.inventories.residents.finn;
+const supplyMarket = supplyWorld.inventories.buildings.fish_market;
+if (planResidentWork(supplyWorld, 'finn', 'morning') || planResidentWork(supplyWorld, 'orin', 'morning')) {
+  errors.push('Weather did not suspend outdoor supply actions.');
+}
+supplyWorld.weatherState.type = 'clear';
+const fishingWork = planResidentWork(supplyWorld, 'finn', 'morning');
+const atWork = (id, action) => ({
+  x: SCENES[action.sceneId].pois[action.poiId].x, y: SCENES[action.sceneId].pois[action.poiId].y,
+  id, workId: action.id, sceneId: action.sceneId, currentPoiId: action.poiId,
+  targetSceneId: action.sceneId, targetPoiId: action.poiId, isMoving: false
+});
+const finnFishing = atWork('finn', fishingWork);
+if (!performResidentWork(supplyWorld, finnFishing, 'morning')
+  || getItemCount(finnCargo, 'fish_raw') !== 2 || getItemCount(supplyMarket, 'fish_raw') !== 0
+  || supplyWorld.economy.ledger.length !== 0 || performResidentWork(supplyWorld, finnFishing, 'morning')) {
+  errors.push('Fishing bypassed the cargo inventory or a stale fishing action repeated.');
+}
+const fishDelivery = planResidentWork(supplyWorld, 'finn', 'morning');
+const finnDelivering = atWork('finn', fishDelivery);
+if (performResidentWork(supplyWorld, { ...finnDelivering, x: finnDelivering.x - 0.20 }, 'morning')
+  || performResidentWork(supplyWorld, finnDelivering, 'night') || supplyWorld.economy.ledger.length !== 0) {
+  errors.push('Fish delivery settled before physical arrival or after the market closed.');
+}
+supplyWorld.economy.wallets['building:fish_market'].balance = 0;
+if (performResidentWork(supplyWorld, finnDelivering, 'morning') || getItemCount(finnCargo, 'fish_raw') !== 2) {
+  errors.push('Insufficient funds changed the cargo instead of delaying delivery.');
+}
+supplyWorld.economy.wallets['building:fish_market'].balance = 7;
+if (!performResidentWork(supplyWorld, finnDelivering, 'morning') ||
+  getItemCount(finnCargo, 'fish_raw') !== 1 || getItemCount(supplyMarket, 'fish_raw') !== 1 ||
+  supplyWorld.economy.ledger[0]?.poiId !== 'ice_storage') {
+  errors.push('Fish market did not settle one unit at the storage workstation.');
+}
+
+transferItems(finnCargo, supplyWorld.inventories.player, 'fish_raw', 1);
+supplyWorld.economy.wallets['building:fish_market'].balance = 50;
+updateResourceNodes(supplyWorld.resourceNodes, 900);
+if (planResidentWork(supplyWorld, 'finn', 'morning')?.kind !== 'harvest') {
+  errors.push('Fish market with one unit of stock did not plan to refill toward its target.');
+}
+addItem(supplyMarket, 'fish_raw', 5);
+if (planResidentWork(supplyWorld, 'finn', 'morning')) {
+  errors.push('Fish market planned to keep stocking after reaching its target.');
+}
+
+const innWallet = supplyWorld.economy.wallets['building:seabreeze_inn'];
+const supplyMill = supplyWorld.inventories.buildings.windmill_mill;
+addItem(supplyMill, 'flour', 1);
+innWallet.balance = 13;
+if (planResidentWork(supplyWorld, 'mara', 'morning')) {
+  errors.push('Inn planned a raw ingredient purchase without funds for the full missing batch.');
+}
+innWallet.balance = 14;
+const fishPurchase = planResidentWork(supplyWorld, 'mara', 'morning');
+if (fishPurchase?.kind !== 'buy' || fishPurchase.itemId !== 'fish_raw'
+  || performResidentWork(supplyWorld, atWork('mara', fishPurchase), 'night')) {
+  errors.push('Funded inn purchase did not plan correctly or could settle when the seller was closed.');
+}
+
+for (const [residentId, lines] of Object.entries(RESIDENT_WORK_LINES)) {
+  if (!RESIDENT_DEFS.some(resident => resident.id === residentId)) errors.push('Unknown worker: ' + residentId);
+  for (const line of lines) {
+    const building = BUILDINGS[line.buildingId];
+    const interior = SCENES[building?.interiorSceneId || building?.exteriorSceneId];
+    if (!interior?.pois[line.deliveryPoiId] || !ITEMS[line.itemId] ||
+        !Number.isInteger(line.stockTarget) || line.stockTarget <= 0) {
+      errors.push('Invalid work stock target: ' + residentId + '/' + line.buildingId + '/' + line.itemId);
+      continue;
+    }
+    const recipe = PRODUCTION_RECIPES[line.recipeId];
+    if (line.recipeId) {
+      const station = building.workstations.find(candidate => candidate.id === recipe?.workstationId);
+      if (recipe?.buildingId !== building.id || !interior.pois[station?.hotspotId] || !recipe.outputs[line.itemId]) {
+        errors.push('Invalid work recipe location or output: ' + line.recipeId);
+      }
+    }
+    const inputs = Object.keys(recipe?.inputs ?? { [line.itemId]: 1 });
+    if (inputs.length !== Object.keys(line.sources).length || inputs.some(itemId => !line.sources[itemId])) {
+      errors.push('Work sources do not match the required inputs: ' + residentId + '/' + line.itemId);
+    }
+    for (const [itemId, source] of Object.entries(line.sources)) {
+      if (source.harvest) {
+        const node = RESOURCE_SPAWNS.find(candidate => candidate.id === source.harvest.nodeId);
+        const poi = SCENES[node?.sceneId]?.pois[source.harvest.poiId];
+        if (!poi || RESOURCE_DEFS[node.resourceId]?.itemId !== itemId ||
+            Math.hypot(node.x - poi.x, node.y - poi.y) + 0.026 > node.radius) {
+          errors.push('Work harvest cannot collect the configured item at its POI: ' + residentId + '/' + itemId);
+        }
+      } else {
+        const purchase = source.purchase;
+        const seller = BUILDINGS[purchase?.buildingId];
+        if (!SCENES[seller?.interiorSceneId || seller?.exteriorSceneId]?.pois[purchase?.poiId] || seller.id === building.id ||
+            !Number.isInteger(purchase.unitPrice) || purchase.unitPrice < 0) {
+          errors.push('Invalid work purchase: ' + residentId + '/' + itemId);
+        }
+      }
+    }
+  }
 }
 
 const entityStore = createWorldEntityStore();

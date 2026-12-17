@@ -1,3 +1,9 @@
+// Foot positions follow the visible floor at the base of each painted fixture.
+// The back walls have no traversable space behind the counters.
+function roomFloor(...boundary) {
+  return [{ x: 0.08, y: 0.96 }, ...boundary.map(([x, y]) => ({ x, y })), { x: 0.92, y: 0.96 }];
+}
+
 export const INTERIOR_SCENES = {
   inn_interior: {
     id: 'inn_interior',
@@ -9,21 +15,13 @@ export const INTERIOR_SCENES = {
     surfaceDefault: 'wood',
     minimapColor: '#9a7658',
     spawnDefault: { x: 0.50, y: 0.84 },
-    walkablePoly: [
-      { x: 0.10, y: 0.95 }, { x: 0.10, y: 0.45 }, { x: 0.18, y: 0.40 },
-      { x: 0.82, y: 0.40 }, { x: 0.90, y: 0.45 }, { x: 0.90, y: 0.95 }
-    ],
+    walkablePoly: roomFloor(
+      [0.08, 0.73], [0.35, 0.695], [0.39, 0.68], [0.41, 0.635],
+      [0.64, 0.635], [0.69, 0.65], [0.92, 0.66]
+    ),
+    stockDisplay: { item: 'prepared_meal', x: 0.218, y: 0.478, recipe: 'inn_meal', effectX: 0.218, effectY: 0.457 },
     dirtPoly: [],
-    obstacles: [
-      [
-        { x: 0.12, y: 0.52 }, { x: 0.37, y: 0.52 },
-        { x: 0.37, y: 0.65 }, { x: 0.12, y: 0.65 }
-      ],
-      [
-        { x: 0.66, y: 0.45 }, { x: 0.88, y: 0.45 },
-        { x: 0.88, y: 0.69 }, { x: 0.66, y: 0.69 }
-      ]
-    ],
+    obstacles: [],
     shadeZones: [],
     waterZones: [],
     sunbeams: [],
@@ -33,9 +31,9 @@ export const INTERIOR_SCENES = {
       { x: 0.50, y: 0.39, r: 0.045, color: '255,213,145' }
     ],
     pois: {
-      inn_counter: { id: 'inn_counter', label: '旅馆登记柜台', x: 0.25, y: 0.70, tags: ['trade', 'social', 'service'] },
+      inn_counter: { id: 'inn_counter', label: '旅馆登记柜台', x: 0.25, y: 0.74, tags: ['trade', 'social', 'service'] },
       guest_room_bed: { id: 'guest_room_bed', label: '客房床铺', x: 0.77, y: 0.74, tags: ['rest', 'home'] },
-      inn_guestbook: { id: 'inn_guestbook', label: '旅人留言簿', x: 0.50, y: 0.46, tags: ['lore', 'social'] }
+      inn_guestbook: { id: 'inn_guestbook', label: '旅人留言簿', x: 0.50, y: 0.67, tags: ['lore', 'social'] }
     },
     portals: [
       {
@@ -56,7 +54,7 @@ export const INTERIOR_SCENES = {
         name: '旅馆登记柜台',
         prompt: '查看旅馆登记簿',
         x: 0.25,
-        y: 0.70,
+        y: 0.74,
         radius: 0.09,
         text: '柜台后的铜铃擦拭得很亮。登记簿上写着最近几位避雾旅客的名字，旁边还夹着一张手写菜单：柑橘面包、香草浓汤和今日烤鱼。老板娘玛拉暂时外出采购，柜台留着一张写有营业时间的便笺。'
       },
@@ -75,7 +73,7 @@ export const INTERIOR_SCENES = {
         name: '旅人留言簿',
         prompt: '翻阅旅人留言簿',
         x: 0.50,
-        y: 0.46,
+        y: 0.67,
         radius: 0.075,
         text: '留言簿里有一页被海水浸皱了。有人写道：“雾墙出现以前，灯塔的光每晚都能照到外海的白帆。最近几天，光好像被什么东西吞掉了。”页脚还有一行新添的字迹：“旧港的老船长知道得更多。”'
       }
@@ -91,21 +89,13 @@ export const INTERIOR_SCENES = {
     surfaceDefault: 'stone',
     minimapColor: '#81786d',
     spawnDefault: { x: 0.50, y: 0.86 },
-    walkablePoly: [
-      { x: 0.10, y: 0.95 }, { x: 0.10, y: 0.45 }, { x: 0.18, y: 0.40 },
-      { x: 0.82, y: 0.40 }, { x: 0.90, y: 0.45 }, { x: 0.90, y: 0.95 }
-    ],
+    walkablePoly: roomFloor(
+      [0.08, 0.74], [0.15, 0.705], [0.39, 0.705], [0.415, 0.75],
+      [0.55, 0.75], [0.58, 0.705], [0.84, 0.705], [0.92, 0.68]
+    ),
+    stockDisplay: { item: 'repair_tools', x: 0.652, y: 0.526, recipe: 'blacksmith_repair_tools', effectX: 0.23, effectY: 0.516 },
     dirtPoly: [],
-    obstacles: [
-      [
-        { x: 0.12, y: 0.50 }, { x: 0.34, y: 0.50 },
-        { x: 0.34, y: 0.64 }, { x: 0.12, y: 0.64 }
-      ],
-      [
-        { x: 0.68, y: 0.46 }, { x: 0.88, y: 0.46 },
-        { x: 0.88, y: 0.64 }, { x: 0.68, y: 0.64 }
-      ]
-    ],
+    obstacles: [],
     shadeZones: [],
     waterZones: [],
     sunbeams: [],
@@ -116,7 +106,7 @@ export const INTERIOR_SCENES = {
     ],
     pois: {
       forge_hearth: { id: 'forge_hearth', label: '锻炉', x: 0.23, y: 0.72, tags: ['craft', 'metalwork'] },
-      blacksmith_anvil: { id: 'blacksmith_anvil', label: '铁砧', x: 0.50, y: 0.75, tags: ['craft', 'metalwork'] },
+      blacksmith_anvil: { id: 'blacksmith_anvil', label: '铁砧', x: 0.50, y: 0.78, tags: ['craft', 'metalwork'] },
       tool_bench: { id: 'tool_bench', label: '维修工作台', x: 0.77, y: 0.75, tags: ['repair', 'craft'] }
     },
     portals: [
@@ -147,7 +137,7 @@ export const INTERIOR_SCENES = {
         name: '铁砧',
         prompt: '检查铁砧',
         x: 0.50,
-        y: 0.75,
+        y: 0.78,
         radius: 0.09
       },
       {
@@ -171,21 +161,13 @@ export const INTERIOR_SCENES = {
     surfaceDefault: 'wood',
     minimapColor: '#6d9ba0',
     spawnDefault: { x: 0.50, y: 0.86 },
-    walkablePoly: [
-      { x: 0.10, y: 0.95 }, { x: 0.10, y: 0.45 }, { x: 0.18, y: 0.40 },
-      { x: 0.82, y: 0.40 }, { x: 0.90, y: 0.45 }, { x: 0.90, y: 0.95 }
-    ],
+    walkablePoly: roomFloor(
+      [0.08, 0.79], [0.30, 0.715], [0.36, 0.70], [0.65, 0.70],
+      [0.70, 0.708], [0.92, 0.708]
+    ),
+    stockDisplay: { item: 'fish_raw', x: 0.475, y: 0.524 },
     dirtPoly: [],
-    obstacles: [
-      [
-        { x: 0.12, y: 0.50 }, { x: 0.34, y: 0.50 },
-        { x: 0.34, y: 0.64 }, { x: 0.12, y: 0.64 }
-      ],
-      [
-        { x: 0.68, y: 0.46 }, { x: 0.88, y: 0.46 },
-        { x: 0.88, y: 0.64 }, { x: 0.68, y: 0.64 }
-      ]
-    ],
+    obstacles: [],
     shadeZones: [],
     waterZones: [],
     sunbeams: [],
@@ -194,7 +176,7 @@ export const INTERIOR_SCENES = {
       { x: 0.77, y: 0.54, r: 0.055, color: '255,205,130', lantern: true }
     ],
     pois: {
-      fish_counter: { id: 'fish_counter', label: '鱼市柜台', x: 0.23, y: 0.72, tags: ['trade', 'food'] },
+      fish_counter: { id: 'fish_counter', label: '鱼市柜台', x: 0.23, y: 0.765, tags: ['trade', 'food'] },
       sorting_table: { id: 'sorting_table', label: '渔获分拣台', x: 0.50, y: 0.75, tags: ['work', 'process'] },
       ice_storage: { id: 'ice_storage', label: '冰鲜储藏柜', x: 0.77, y: 0.75, tags: ['store', 'preserve'] }
     },
@@ -211,7 +193,7 @@ export const INTERIOR_SCENES = {
       }
     ],
     hotspots: [
-      { id: 'fish_counter', workstationId: 'fish_counter', name: '鱼市柜台', prompt: '查看鱼市柜台', x: 0.23, y: 0.72, radius: 0.09 },
+      { id: 'fish_counter', workstationId: 'fish_counter', name: '鱼市柜台', prompt: '查看鱼市柜台', x: 0.23, y: 0.765, radius: 0.09 },
       { id: 'sorting_table', workstationId: 'sorting_table', name: '渔获分拣台', prompt: '检查渔获分拣台', x: 0.50, y: 0.75, radius: 0.09 },
       { id: 'ice_storage', workstationId: 'ice_storage', name: '冰鲜储藏柜', prompt: '检查冰鲜储藏柜', x: 0.77, y: 0.75, radius: 0.09 }
     ]
@@ -226,21 +208,13 @@ export const INTERIOR_SCENES = {
     surfaceDefault: 'wood',
     minimapColor: '#a68a60',
     spawnDefault: { x: 0.50, y: 0.86 },
-    walkablePoly: [
-      { x: 0.10, y: 0.95 }, { x: 0.10, y: 0.45 }, { x: 0.18, y: 0.40 },
-      { x: 0.82, y: 0.40 }, { x: 0.90, y: 0.45 }, { x: 0.90, y: 0.95 }
-    ],
+    walkablePoly: roomFloor(
+      [0.08, 0.71], [0.29, 0.715], [0.36, 0.726], [0.65, 0.726],
+      [0.72, 0.705], [0.92, 0.705]
+    ),
+    stockDisplay: { item: 'flour', x: 0.765, y: 0.55, recipe: 'windmill_flour', effectX: 0.697, effectY: 0.539 },
     dirtPoly: [],
-    obstacles: [
-      [
-        { x: 0.12, y: 0.50 }, { x: 0.34, y: 0.50 },
-        { x: 0.34, y: 0.64 }, { x: 0.12, y: 0.64 }
-      ],
-      [
-        { x: 0.68, y: 0.46 }, { x: 0.88, y: 0.46 },
-        { x: 0.88, y: 0.64 }, { x: 0.68, y: 0.64 }
-      ]
-    ],
+    obstacles: [],
     shadeZones: [],
     waterZones: [],
     sunbeams: [],
@@ -249,7 +223,7 @@ export const INTERIOR_SCENES = {
       { x: 0.77, y: 0.54, r: 0.05, color: '255,210,135', lantern: true }
     ],
     pois: {
-      grain_hopper: { id: 'grain_hopper', label: '谷物料斗', x: 0.23, y: 0.72, tags: ['store', 'process'] },
+      grain_hopper: { id: 'grain_hopper', label: '谷物料斗', x: 0.23, y: 0.755, tags: ['store', 'process'] },
       millstone: { id: 'millstone', label: '石磨', x: 0.50, y: 0.75, tags: ['work', 'process'] },
       flour_station: { id: 'flour_station', label: '面粉装袋台', x: 0.77, y: 0.75, tags: ['store', 'work'] }
     },
@@ -266,7 +240,7 @@ export const INTERIOR_SCENES = {
       }
     ],
     hotspots: [
-      { id: 'grain_hopper', workstationId: 'grain_hopper', name: '谷物料斗', prompt: '检查谷物料斗', x: 0.23, y: 0.72, radius: 0.09 },
+      { id: 'grain_hopper', workstationId: 'grain_hopper', name: '谷物料斗', prompt: '检查谷物料斗', x: 0.23, y: 0.755, radius: 0.09 },
       { id: 'millstone', workstationId: 'millstone', name: '石磨', prompt: '检查石磨', x: 0.50, y: 0.75, radius: 0.09 },
       { id: 'flour_station', workstationId: 'flour_station', name: '面粉装袋台', prompt: '检查面粉装袋台', x: 0.77, y: 0.75, radius: 0.09 }
     ]
@@ -281,21 +255,12 @@ export const INTERIOR_SCENES = {
     surfaceDefault: 'dirt',
     minimapColor: '#83a66b',
     spawnDefault: { x: 0.50, y: 0.86 },
-    walkablePoly: [
-      { x: 0.10, y: 0.95 }, { x: 0.10, y: 0.45 }, { x: 0.18, y: 0.40 },
-      { x: 0.82, y: 0.40 }, { x: 0.90, y: 0.45 }, { x: 0.90, y: 0.95 }
-    ],
+    walkablePoly: roomFloor(
+      [0.08, 0.687], [0.35, 0.711], [0.63, 0.715], [0.92, 0.73]
+    ),
+    stockDisplay: { item: 'windflower_potion', x: 0.515, y: 0.497, recipe: 'greenhouse_potion', effectX: 0.515, effectY: 0.467 },
     dirtPoly: [],
-    obstacles: [
-      [
-        { x: 0.12, y: 0.50 }, { x: 0.34, y: 0.50 },
-        { x: 0.34, y: 0.64 }, { x: 0.12, y: 0.64 }
-      ],
-      [
-        { x: 0.68, y: 0.46 }, { x: 0.88, y: 0.46 },
-        { x: 0.88, y: 0.64 }, { x: 0.68, y: 0.64 }
-      ]
-    ],
+    obstacles: [],
     shadeZones: [],
     waterZones: [],
     sunbeams: [
@@ -308,7 +273,7 @@ export const INTERIOR_SCENES = {
       { x: 0.78, y: 0.54, r: 0.045, color: '190,230,160' }
     ],
     pois: {
-      seed_bench: { id: 'seed_bench', label: '育苗台', x: 0.23, y: 0.72, tags: ['grow', 'seed'] },
+      seed_bench: { id: 'seed_bench', label: '育苗台', x: 0.23, y: 0.74, tags: ['grow', 'seed'] },
       potting_table: { id: 'potting_table', label: '分盆工作台', x: 0.50, y: 0.75, tags: ['work', 'grow'] },
       herb_beds: { id: 'herb_beds', label: '草药种植床', x: 0.77, y: 0.75, tags: ['grow', 'gather'] }
     },
@@ -325,7 +290,7 @@ export const INTERIOR_SCENES = {
       }
     ],
     hotspots: [
-      { id: 'seed_bench', workstationId: 'seed_bench', name: '育苗台', prompt: '检查育苗台', x: 0.23, y: 0.72, radius: 0.09 },
+      { id: 'seed_bench', workstationId: 'seed_bench', name: '育苗台', prompt: '检查育苗台', x: 0.23, y: 0.74, radius: 0.09 },
       { id: 'potting_table', workstationId: 'potting_table', name: '分盆工作台', prompt: '检查分盆工作台', x: 0.50, y: 0.75, radius: 0.09 },
       { id: 'herb_beds', workstationId: 'herb_beds', name: '草药种植床', prompt: '查看草药种植床', x: 0.77, y: 0.75, radius: 0.09 }
     ]

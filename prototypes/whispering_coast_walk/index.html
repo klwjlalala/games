@@ -3,11 +3,12 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>风吟海岸 ↔ 风车小镇 · 2.5D RPG</title>
+  <title>风吟海岸 · 风车港</title>
   <link rel="stylesheet" href="./css/style.css" />
 </head>
 <body>
   <div id="stage-wrap">
+    <canvas id="outdoors" aria-label="风车港三维世界"></canvas>
     <canvas id="scene"></canvas>
     <div class="stage-vignette"></div>
   </div>
@@ -15,10 +16,10 @@
   <!-- Initial Asset Loading Overlay -->
   <div class="loading-overlay" id="loadingOverlay">
     <div class="loading-card">
-      <div class="loading-title">风吟海岸 ↔ 风车小镇</div>
+      <div class="loading-title">风吟海岸 · 风车港</div>
       <div class="loading-sub">正在载入场景、角色与环境资源…</div>
       <div class="loading-track"><div class="loading-fill" id="loadingBarFill"></div></div>
-      <div class="loading-status" id="loadingStatus">0 / 19</div>
+      <div class="loading-status" id="loadingStatus">准备中</div>
     </div>
   </div>
 
@@ -47,22 +48,31 @@
 
   <!-- TOP-RIGHT: Time-of-Day, Weather & Tools HUD -->
   <div class="hud-top-right">
-    <div class="time-card" id="btnTimeCycle" title="点击切换时段：清晨 / 黄昏 / 星夜">
+    <button type="button" class="time-card" id="btnTimeCycle">
       <div class="time-text">
         <div class="time-clock" id="timeClock">09:30 AM</div>
         <div class="time-loc" id="timeLoc">风吟海岸 · 清晨</div>
       </div>
-      <div class="time-icon" id="timeIcon">☀️</div>
-    </div>
+      <span class="time-icon" id="timeIcon">☀️</span>
+      <span id="timeRate">×1</span>
+    </button>
     <div class="hud-tools">
-      <button class="tool-btn" id="btnWeather" type="button" title="切换晴朗 / 海岸骤雨">🌤️ 晴朗</button>
+      <button class="tool-btn" type="button" id="btnView">3D 探索</button>
+      <button class="tool-btn" type="button" id="btnRoomView" aria-label="室内第一人称" aria-pressed="false" title="切换室内视角 [V]">第一人称</button>
+      <button class="tool-btn" id="btnWeather" type="button" title="查看天气与持续时间">🌤️ 晴朗</button>
+      <button class="tool-btn" id="btnWorldMap" type="button" title="查看风车港五个区域与道路连接">🌍 世界地图</button>
+      <button class="tool-btn" id="btnTownPanel" type="button">📖 小镇手记</button>
+      <button class="tool-btn" type="button" id="btnOptions" aria-expanded="false" aria-controls="townOptions">更多 ▾</button>
+    </div>
+    <button class="tool-btn" id="btnOrderGuide" type="button" hidden></button>
+    <div id="townOptions" hidden>
+      <button class="tool-btn" id="btnQuickWarp" type="button" title="快速切换室外区域或离开建筑">🗺️ 前往风车广场</button>
+      <a class="tool-btn" id="roomGallery" href="docs/visual-review/rooms.html" target="_blank" rel="noopener">室内图集 ↗</a>
+      <button class="tool-btn" id="btnSave" type="button" title="保存当前冒险进度">💾 存档</button>
       <button class="tool-btn active" id="btnMusic" type="button" title="开关场景背景音乐 [N]">🎵 音乐</button>
       <button class="tool-btn active" id="btnSound" type="button" title="开关全部音频">🔊 音效</button>
       <button class="tool-btn" id="btnTouch" type="button" title="开关移动端虚拟摇杆">🕹️ 摇杆</button>
       <button class="tool-btn active" id="btnCamFollow" type="button" title="开关镜头微跟随 (1.07x)">🎥 跟随</button>
-      <button class="tool-btn" id="btnQuickWarp" type="button" title="快速切换室外区域或离开建筑">🗺️ 前往风车小镇</button>
-      <button class="tool-btn" id="btnWorldMap" type="button" title="查看风车港五个区域与道路连接">🌍 世界地图</button>
-      <button class="tool-btn" id="btnSave" type="button" title="保存当前冒险进度">💾 存档</button>
       <button class="tool-btn" id="btnResetQuest" type="button" title="重新生长风吟海岸的风铃草与海风史莱姆">🌿 刷新草甸</button>
       <button class="tool-btn" id="btnDebug" type="button" title="快捷键 B 切换调试层">🧭 调试 [B]</button>
     </div>
@@ -124,6 +134,7 @@
     </button>
   </div>
 
+  <div id="exploreHelp">WASD 移动　·　拖动环视　·　滚轮缩放　·　Shift 奔跑　·　F 互动</div>
   <!-- Floating World Interact Prompt -->
   <div class="world-prompt" id="worldPrompt">
     <button class="world-prompt-btn" id="worldPromptBtn" type="button">
@@ -156,41 +167,66 @@
     <section class="world-map-card" role="dialog" aria-modal="true" aria-labelledby="worldMapTitle">
       <header class="world-map-header">
         <div>
-          <div class="world-map-eyebrow">WINDMILL HARBOR · WORLD MAP</div>
-          <h2 id="worldMapTitle">风车港 · 世界地图</h2>
-          <p>五个相连的区域，沿道路步行探索整个海湾。</p>
+          <h2 id="worldMapTitle">风车港地图</h2>
+          <p>选择一个区域，查看步行路线。</p>
         </div>
         <button class="world-map-close" id="btnWorldMapClose" type="button" aria-label="关闭世界地图">×</button>
       </header>
       <div class="world-map-canvas">
-        <svg class="world-map-lines" id="worldMapLines" viewBox="0 0 1000 620" preserveAspectRatio="none" aria-hidden="true"></svg>
-        <button class="world-map-node coast" data-space-id="coast" type="button">
-          <span class="world-map-node-icon">🌊</span>
-          <span>风吟海岸</span><small>浅滩 · 草甸</small>
+        <img class="world-map-art" src="./assets/maps/windmill-harbor.webp" width="1586" height="992"
+          loading="lazy" decoding="async" alt="听风海湾地形图，双石拱在西侧海岸，广场居中，旅馆街和磨坊在北坡，旧港灯塔在东岸">
+        <svg class="world-map-lines" id="worldMapLines" viewBox="0 0 1586 992" preserveAspectRatio="none" aria-hidden="true"></svg>
+        <button class="world-map-node" data-space-id="coast" type="button">
+          <span class="world-map-marker" aria-hidden="true"></span><span class="world-map-label">风吟海岸</span>
         </button>
-        <button class="world-map-node town" data-space-id="town" type="button">
-          <span class="world-map-node-icon">🏘️</span>
-          <span>风车广场</span><small>集市 · 井泉</small>
+        <button class="world-map-node" data-space-id="town" type="button">
+          <span class="world-map-marker" aria-hidden="true"></span><span class="world-map-label">风车广场</span>
         </button>
-        <button class="world-map-node inn" data-space-id="inn_street" type="button">
-          <span class="world-map-node-icon">🏡</span>
-          <span>旅馆与铁匠街</span><small>旅馆 · 工坊</small>
+        <button class="world-map-node" data-space-id="inn_street" type="button">
+          <span class="world-map-marker" aria-hidden="true"></span><span class="world-map-label">旅馆与铁匠街</span>
         </button>
-        <button class="world-map-node pier" data-space-id="old_pier" type="button">
-          <span class="world-map-node-icon">⚓</span>
-          <span>旧港码头</span><small>鱼市 · 灯塔</small>
+        <button class="world-map-node" data-space-id="old_pier" type="button">
+          <span class="world-map-marker" aria-hidden="true"></span><span class="world-map-label">旧港码头</span>
         </button>
-        <button class="world-map-node hill" data-space-id="windmill_hill" type="button">
-          <span class="world-map-node-icon">🌾</span>
-          <span>风车高地</span><small>磨坊 · 麦田</small>
+        <button class="world-map-node" data-space-id="windmill_hill" type="button">
+          <span class="world-map-marker" aria-hidden="true"></span><span class="world-map-label">风车高地</span>
         </button>
       </div>
       <div class="world-map-footer">
-        <div id="worldMapStatus" class="world-map-status" aria-live="polite">正在读取区域路线…</div>
-        <p>地图用于查看区域与道路关系，不会直接传送角色。靠近道路出口后按 F 即可前往相邻区域。</p>
+        <div class="world-map-legend">
+          <span><i class="world-map-key is-current" aria-hidden="true"></i>当前位置</span>
+          <span><i class="world-map-key" aria-hidden="true"></i>道路</span>
+          <span><i class="world-map-key is-route" aria-hidden="true"></i>选中路线</span>
+        </div>
+        <div class="world-map-action">
+          <div id="worldMapStatus" class="world-map-status" aria-live="polite">正在读取区域路线…</div>
+          <button type="button" id="btnMapWalk" hidden>步行前往</button>
+        </div>
       </div>
     </section>
   </div>
+  <dialog class="town-panel" id="townPanel" aria-labelledby="townPanelTitle">
+    <header class="town-panel-header">
+      <div>
+        <p id="townDate" class="town-meta"></p>
+        <h2 id="townPanelTitle">小镇手记</h2>
+      </div>
+      <button class="world-map-close" id="btnTownClose" type="button" aria-label="关闭小镇手记">×</button>
+    </header>
+    <div class="town-panel-tools">
+      <nav aria-label="小镇手记分类">
+        <button type="button" data-town-tab="residents" aria-pressed="true">居民</button>
+        <button type="button" data-town-tab="orders" aria-pressed="false">委托</button>
+        <button type="button" data-town-tab="supply" aria-pressed="false">货源与工位</button>
+        <button type="button" data-town-tab="bag" aria-pressed="false">背包</button>
+      </nav>
+      <div class="town-provider">
+        <span id="townProvider"></span>
+        <button type="button" id="townAgentToggle" hidden>暂停模型</button>
+      </div>
+    </div>
+    <div id="townContent" class="town-panel-content"></div>
+  </dialog>
   <div class="status-toast" id="statusToast"></div>
 
   <script type="module" src="./src/main.js"></script>

@@ -1,4 +1,31 @@
+const PAINTED_SCENES = {
+  inn_street: '旅馆与铁匠街', old_pier: '旧港码头', windmill_hill: '风车高地',
+  inn_interior: '海风旅馆', blacksmith_interior: '铁匠铺', fish_market_interior: '旧港鱼市',
+  windmill_mill_interior: '风车磨坊', herb_greenhouse_interior: '草药温室'
+};
+const PAINTED_RESIDENTS = {
+  npc_innkeeper: '玛拉', npc_blacksmith: '加里克', npc_captain: '巴顿',
+  npc_fisher: '芬恩', npc_miller: '奥林', npc_shepherd: '妮娅'
+};
+
+export const ITEM_ICON_PATHS = {
+  windflower: './assets/items/item_windflower.webp',
+  windflower_potion: './assets/items/item_potion.webp',
+  ...Object.fromEntries([
+    'fish_raw', 'prepared_meal', 'wheat_grain', 'flour', 'iron_ore',
+    'iron_ingot', 'timber', 'repair_tools', 'glass_bottle', 'wool'
+  ].map(id => [id, './assets/items/' + id + '.webp']))
+};
+
 export const ASSET_MANIFEST = [
+  ...['fish_basket', 'market_crate', 'planter', 'ore_bin', 'planks', 'flour_sack'].map(id => ({
+    key: 'prop_' + id, path: './assets/props/' + id + '.webp', label: '场景道具', kind: 'prop'
+  })),
+  ...Object.entries(PAINTED_SCENES).map(([id, label]) => ({ key: 'bg_' + id, path: './assets/scenes/' + id + '.webp', label, kind: 'bg' })),
+  ...Object.entries(PAINTED_RESIDENTS).map(([key, label]) => ({ key, path: './assets/entities/' + key + '.webp', label, kind: 'npc' })),
+  ...Object.entries(ITEM_ICON_PATHS).filter(([id]) => !['windflower', 'windflower_potion'].includes(id))
+    .map(([id, path]) => ({ key: 'item_' + id, itemId: id, path, kind: 'item_icon', label: '货物图标' })),
+
   // Scenes (Backgrounds & Foreground Occlusion Layers)
   { key: 'bg',              path: './assets/scenes/bg.webp',               label: '海岸主背景',      kind: 'bg' },
   { key: 'bg_town',         path: './assets/scenes/bg_town.webp',          label: '小镇主背景',      kind: 'bg' },

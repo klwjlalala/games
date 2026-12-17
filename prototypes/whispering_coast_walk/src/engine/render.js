@@ -1,9 +1,11 @@
-import { FENCE_LINE, GRID_COLS, GRID_ROWS } from '../config/scenes.js';
+import { FENCE_LINE, GRID_COLS, GRID_ROWS, SIGN_BASE, WELL_BASE } from '../config/scenes.js';
 import { getResidentsInScene } from '../game/residents.js';
+import { getItemCount } from '../world/entities/inventory.js';
 import { RESOURCE_DEFS } from '../world/definitions/resources.js';
 import { curScene, dom, state } from '../state.js';
+import { clipWorker, drawGroundItem, drawProp, getResourceAnchor, getWorkPose } from './sceneLayers.js';
 import { pickEntityFrame } from './animator.js';
-import { getCameraDrawRect, getDepthScale, getFenceDepthY, sceneToScreen } from './nav.js';
+import { getActorScale, getCameraDrawRect, getDepthScale, getFenceDepthY, getResidentHeight, sceneToScreen } from './nav.js';
 
 function drawSoftGlow(ctx, x, y, r, c0, c1) {
   const g = ctx.createRadialGradient(x, y, 2, x, y, r);
@@ -17,13 +19,31 @@ function drawSoftGlow(ctx, x, y, r, c0, c1) {
 
 function drawResourceNode(ctx, node, camRect, time) {
   const definition = RESOURCE_DEFS[node.resourceId];
-  const pos = sceneToScreen(node.x, node.y, camRect);
+  const anchor = getResourceAnchor(node);
+  const pos = sceneToScreen(anchor.x, anchor.y, camRect);
   const height = camRect.h * 0.115 * getDepthScale(node.y);
-  if (node.resourceId === 'windflower_patch' && state.assets.item_windflower) {
+  const art = state.assets.itemIcons[definition.itemId];
+  if (node.resourceId === 'fish_trap' || node.resourceId === 'greenhouse_herbs') {
+    const basket = node.resourceId === 'fish_trap';
+    const painted = drawProp(ctx, state.assets, basket ? 'fish_basket' : 'planter', pos, height * 1.25, layer => {
+      if (!node.collected && art) {
+        drawGroundItem(layer, art, { x: 0, y: basket ? -0.23 : -0.32 }, basket ? 0.75 : 1.08);
+      }
+    });
+    if (painted) return;
+  }
+  if (node.collected) return;
+  if (node.resourceId === 'iron_ore_cache' && drawProp(ctx, state.assets, 'ore_bin', pos, height * 1.08)) return;
+  if (node.resourceId === 'timber_stack' && drawProp(ctx, state.assets, 'planks', pos, height * 1.27)) return;
+  if (definition.itemId === 'windflower' && state.assets.item_windflower) {
     const sprite = state.assets.item_windflower;
     const scale = height / sprite.height;
     drawSoftGlow(ctx, pos.x, pos.y - height * 0.45, height * 0.72, 'rgba(125,211,252,0.38)', 'rgba(56,189,248,0)');
     ctx.drawImage(sprite.canvas, pos.x - sprite.anchorX * scale, pos.y - sprite.footY * scale + Math.sin(time * 2.8 + node.phase) * 2.5, sprite.width * scale, sprite.height * scale);
+    return;
+  }
+  if (art) {
+    drawGroundItem(ctx, art, pos, height * 0.64);
     return;
   }
   const radius = Math.max(7, height * 0.2);
@@ -42,6 +62,54 @@ function drawResourceNode(ctx, node, camRect, time) {
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillText(definition.glyph, 0, -radius * 0.5);
+  ctx.restore();
+}
+
+function drawMarketCrate(ctx, camRect) {
+  const shop = state.inventories.buildings.horn_shop;
+  drawProp(ctx, state.assets, 'market_crate', sceneToScreen(0.159, 0.836, camRect), camRect.h * 0.137, layer => {
+    for (const [item, x] of [['windflower_potion', -0.18], ['wool', 0.105]]) {
+      const art = state.assets.itemIcons[item];
+      if (art && getItemCount(shop, item)) drawGroundItem(layer, art, { x, y: -0.31 }, 0.44);
+    }
+  });
+}
+
+function drawWorktop(ctx, scene, rect, time) {
+  const display = scene.stockDisplay;
+  if (!display) return;
+  const inventory = state.inventories.buildings[scene.buildingId];
+  const quantity = getItemCount(inventory, display.item);
+  const art = state.assets.itemIcons[display.item];
+  const pos = sceneToScreen(display.x, display.y, rect);
+  if (scene.id === 'fish_market_interior') {
+    drawProp(ctx, state.assets, 'market_crate', pos, rect.h * 0.116);
+    if (art) {
+      // Fill the three painted ice trays as stock arrives.
+      for (let i = 0; i < Math.min(quantity, 6); i++) {
+        const fish = sceneToScreen(0.765 + (i % 3) * 0.073, i < 3 ? 0.475 : 0.499, rect);
+        drawGroundItem(ctx, art, fish, rect.h * 0.076);
+      }
+    }
+  } else if (quantity) {
+    const sack = display.item === 'flour' && drawProp(ctx, state.assets, 'flour_sack', pos, rect.h * 0.092);
+    if (!sack && art) drawGroundItem(ctx, art, pos, rect.h * 0.069);
+  }
+  if (!display.recipe || !state.productionJobs.some(job => job.status === 'running' && job.recipeId === display.recipe)) return;
+  const forge = scene.id === 'blacksmith_interior';
+  const origin = sceneToScreen(display.effectX, display.effectY, rect);
+  ctx.save();
+  if (forge) drawSoftGlow(ctx, origin.x, origin.y, rect.h * 0.145, 'rgba(255,148,40,0.46)', 'rgba(255,88,20,0)');
+  for (let i = 0; i < 16; i++) {
+    const t = (time * (forge ? 0.92 : 0.52) + i * 0.618) % 1;
+    const x = origin.x + Math.sin(i * 23 + t * 3) * rect.h * (0.012 + 0.024 * t);
+    const y = origin.y - t * rect.h * (forge ? 0.105 : 0.064);
+    ctx.globalAlpha = Math.sin(t * Math.PI) * 0.74;
+    ctx.fillStyle = forge ? '#ffe081' : '#fff7d6';
+    ctx.beginPath();
+    ctx.arc(x, y, rect.h * (forge ? 0.0022 : 0.0016), 0, Math.PI * 2);
+    ctx.fill();
+  }
   ctx.restore();
 }
 
@@ -141,7 +209,7 @@ function drawPlayer(ctx, camRect, el) {
 
   const { frame: sprite, refHeight, flipX } = picked;
   const pos = sceneToScreen(c.x, c.y, camRect);
-  const ds = getDepthScale(c.y);
+  const ds = getActorScale(c.y);
   const targetH = camRect.h * 0.295 * ds;
   const jumpPx = c.z * camRect.h * 0.65 * ds;
 
@@ -169,7 +237,7 @@ function drawPlayer(ctx, camRect, el) {
   });
 }
 
-function drawNpc(ctx, res, camRect, el) {
+function drawNpc(ctx, res, camRect, el, pose) {
   const animSet = state.assets.characters[res.id];
   const picked = pickEntityFrame(animSet, {
     dirKey: res.dirKey,
@@ -187,40 +255,53 @@ function drawNpc(ctx, res, camRect, el) {
 
   const refHeight = picked ? picked.refHeight : sp.height;
   const flipX = picked ? (picked.isAction && res.animState === 'talk' ? false : picked.flipX) : res.facingLeft;
-  const pos = sceneToScreen(res.x, res.y, camRect);
-  const ds = getDepthScale(res.y);
-  const targetH = camRect.h * 0.285 * ds;
+  const pos = pose ? sceneToScreen(pose.x / 1280, pose.foot / 720, camRect) : sceneToScreen(res.x, res.y, camRect);
+  if (pos.x < -40 || pos.x > state.viewW + 40) return;
+  const targetH = camRect.h * getResidentHeight(res);
   const isSheetAnimated = Boolean(picked && animSet && (animSet.walkSheets?.front || animSet.idleViews || picked.isAction));
   const breath = res.isMoving || (picked && picked.isAction) ? 0 : Math.sin(state.elapsed * 2.2 + (res.id === 'horn' ? 1 : 0)) * 0.006;
   const bounce = res.isMoving
     ? (isSheetAnimated ? Math.abs(Math.sin(res.walkPhase * Math.PI * 2)) * targetH * 0.012 : Math.abs(Math.sin(res.walkBobPhase)) * targetH * 0.016)
     : 0;
 
+  ctx.save();
+  if (pose) clipWorker(ctx, pose, camRect);
   drawShadedSprite(ctx, sp, refHeight, pos, targetH, flipX, el, res.shadeFactor || 0, {
     normY: res.y,
     bounce,
     breath,
     shadowRxFrac: 0.20
   });
+  ctx.restore();
+
+  const stack = state.inventories.residents[res.id]?.items.find(item => res.id !== 'lina' || item.itemId !== 'windflower_potion');
+  const cargo = state.assets.itemIcons[stack?.itemId];
+  if (cargo && res.isMoving) {
+    drawGroundItem(ctx, cargo, {
+      x: pos.x + targetH * (flipX ? -0.17 : 0.17),
+      y: pos.y - targetH * 0.42 - bounce
+    }, targetH * 0.28);
+  }
 
   // Subtle cozy status dot / star instead of aggressive quest exclamation
   if (!res.speechBubble && !(state.dialogue.open && state.dialogue.residentId === res.id)) {
     const my = pos.y - targetH * 1.1 + Math.sin(state.elapsed * 3.2 + (res.id === 'horn' ? 1.5 : 0)) * 3;
     const col = res.id === 'lina' ? '#86efac' : '#7dd3fc';
     ctx.save();
-    ctx.font = `800 ${Math.max(13, Math.round(targetH * 0.16))}px Inter, sans-serif`;
     ctx.textAlign = 'center';
     ctx.lineWidth = 3.5;
     ctx.strokeStyle = 'rgba(10,18,32,0.82)';
-    ctx.strokeText('✦', pos.x, my);
+    const mark = '✦ ' + res.shortName;
+    ctx.font = 'bold 13px sans-serif';
+    ctx.strokeText(mark, pos.x, my);
     ctx.fillStyle = col;
-    ctx.fillText('✦', pos.x, my);
+    ctx.fillText(mark, pos.x, my);
     ctx.restore();
   }
 
   // World Speech Bubble (autonomous barks)
   if (res.speechBubble && !(state.dialogue.open && state.dialogue.residentId === res.id)) {
-    const text = res.speechBubble.text;
+    const text = res.shortName + ' · ' + res.speechBubble.text;
     const alpha = Math.min(1, res.speechBubble.timer * 1.4);
     ctx.save();
     ctx.globalAlpha = alpha;
@@ -281,15 +362,24 @@ function drawSlime(ctx, sl, camRect) {
   }
 }
 
-function drawTownWellForeground(ctx, part, camRect) {
+// The original 1920×1080 transparent sheet contains the well, pavement AND a
+// separate wall. The base painting already has the pavement under everyone's feet.
+// Follow the foundation and the transparent gap above the wall, never reapply tiles.
+const townMasks = {
+  roof: new Path2D('M1150 570 H1460 V680 H1150Z'),
+  frame: new Path2D('M1150 679 H1460 V764 H1150Z'),
+  stone: new Path2D('M1150 763 H1460 V829 L1422 838 L1422 867 L1399 889 L1360 897 Q1245 910 1182 871 L1180 817 L1150 811 Z'),
+  wall: new Path2D('M960 956 H1490 L1548 934 L1610 870 L1760 810 V740 H1920 V1080 H960 Z')
+};
+
+function drawTownForeground(ctx, part, camRect) {
   const img = state.assets.fg_town_well;
   if (!img) return;
   ctx.save();
-  ctx.beginPath();
-  if (part === 'well') ctx.rect(camRect.x + camRect.w * 0.50, camRect.y + camRect.h * 0.45, camRect.w * 0.32, camRect.h * 0.44);
-  else ctx.rect(camRect.x + camRect.w * 0.50, camRect.y + camRect.h * 0.68, camRect.w * 0.50, camRect.h * 0.32);
-  ctx.clip();
-  ctx.drawImage(img, camRect.x, camRect.y, camRect.w, camRect.h);
+  ctx.translate(camRect.x, camRect.y);
+  ctx.scale(camRect.w / 1920, camRect.h / 1080);
+  ctx.clip(townMasks[part]);
+  ctx.drawImage(img, 0, 0, 1920, 1080);
   ctx.restore();
 }
 
@@ -324,11 +414,12 @@ function drawForegroundBushParallax(ctx, camRect) {
   ctx.drawImage(img, camRect.x + px - (w - camRect.w), camRect.y + py - (h - camRect.h), w, h);
 }
 
-function drawWaterSparkles(ctx, camRect, el, t) {
+function drawWaterSparkles(ctx, camRect, el, t, well = false) {
   if (!state.waterSparkles.length) return;
   ctx.save();
   const isNight = el.nightFactor > 0.5;
   for (const sp of state.waterSparkles) {
+    if (Boolean(sp.well) !== well) continue;
     const twinkle = Math.max(0, Math.sin(t * sp.speed + sp.phase));
     if (twinkle < 0.35) continue;
     const alpha = Math.pow((twinkle - 0.35) / 0.65, 1.5) * (state.weather === 'rain' ? 0.25 : 0.78);
@@ -575,7 +666,7 @@ export function render() {
   }
 
   // Ambient Gliding Coastal Seagulls
-  if (el.sunFactor > 0.1 && state.weather !== 'rain') {
+  if (!indoors && el.sunFactor > 0.1 && state.weather !== 'rain') {
     ctx.save();
     ctx.strokeStyle = el.sunsetFactor > 0.4 ? 'rgba(255, 224, 195, 0.72)' : 'rgba(255, 255, 255, 0.78)';
     ctx.lineWidth = 1.6;
@@ -652,7 +743,7 @@ export function render() {
     if (!sheet || !sheet.frames.length) continue;
     const sp = sheet.frames[af.frameIdx % sheet.frames.length];
     const pos = sceneToScreen(af.x, af.y, camRect);
-    const ds = getDepthScale(af.y), targetH = camRect.h * 0.295 * ds, scale = targetH / sheet.refHeight;
+    const ds = getActorScale(af.y), targetH = camRect.h * 0.295 * ds, scale = targetH / sheet.refHeight;
     const jumpPx = af.z * camRect.h * 0.65 * ds;
     const alpha = (1 - af.age / af.maxAge) * 0.36;
     ctx.save();
@@ -666,33 +757,56 @@ export function render() {
 
   // Y-Sorting Queue
   const queue = [
-    { type: 'player', y: state.char.y }
+    { type: 'player', y: state.char.y, ref: state.char }
   ];
   for (const res of getResidentsInScene(sc.id)) {
-    queue.push({ type: 'npc', y: res.y, ref: res });
+    const pose = state.loadedFlags[sc.bgKey] && getWorkPose(res, sc);
+    queue.push({ type: 'npc', y: pose ? 0 : res.y, ref: res, pose });
+  }
+  if (indoors && state.loadedFlags[sc.bgKey]) {
+    queue.push({ type: 'worktop', y: 0.01 });
   }
   if (sc.id === 'coast') {
-    queue.push({ type: 'fg_fence', y: getFenceDepthY(state.char.x) });
-    queue.push({ type: 'fg_signpost', y: 0.93 });
+    queue.push({ type: 'fg_fence', layer: 1, y: 0 });
+    queue.push({ type: 'fg_signpost', y: SIGN_BASE.y });
     queue.push({ type: 'fg_bush', y: 0.985 });
     state.slimes.forEach(sl => { if (sl.alive) queue.push({ type: 'slime', y: sl.y, ref: sl }); });
   } else if (sc.id === 'town') {
-    queue.push({ type: 'town_well', y: 0.855 });
+    queue.push({ type: 'town_well', y: WELL_BASE.y });
+    queue.push({ type: 'market_crate', y: 0.836 });
     queue.push({ type: 'town_wall', y: 0.96 });
-  } else if (sc.id === 'inn_interior') {
+  } else if (sc.id === 'inn_interior' && !state.loadedFlags.bg_inn_interior) {
     queue.push({ type: 'inn_counter_front', y: 0.67 });
     queue.push({ type: 'inn_bed_front', y: 0.72 });
   }
-  for (const node of state.resourceNodes) if (node.sceneId === sc.id && !node.collected) queue.push({ type: 'resource', y: node.y, ref: node });
-  queue.sort((a, b) => a.y - b.y);
+  for (const node of state.resourceNodes) {
+    if (node.sceneId !== sc.id) continue;
+    if (node.collected && !['fish_trap', 'greenhouse_herbs'].includes(node.resourceId)) continue;
+    queue.push({ type: 'resource', y: getResourceAnchor(node).y, ref: node });
+  }
+  if (sc.id === 'coast') {
+    // The slanted fence crosses several depths. Each actor belongs to its own
+    // side of it, regardless of where the player or camera is standing.
+    for (const item of queue) {
+      if (item.layer === 1) continue;
+      item.layer = item.ref && item.y < getFenceDepthY(item.ref.x) ? 0 : 2;
+    }
+  }
+  queue.sort((a, b) => (a.layer ?? 0) - (b.layer ?? 0) || a.y - b.y);
 
   for (const item of queue) {
     if (item.type === 'player') drawPlayer(ctx, camRect, el);
-    else if (item.type === 'npc') drawNpc(ctx, item.ref, camRect, el);
+    else if (item.type === 'npc') drawNpc(ctx, item.ref, camRect, el, item.pose);
+    else if (item.type === 'worktop') drawWorktop(ctx, sc, camRect, t);
+    else if (item.type === 'market_crate') drawMarketCrate(ctx, camRect);
     else if (item.type === 'resource') drawResourceNode(ctx, item.ref, camRect, t);
     else if (item.type === 'slime') drawSlime(ctx, item.ref, camRect);
-    else if (item.type === 'town_well') drawTownWellForeground(ctx, 'well', camRect);
-    else if (item.type === 'town_wall') drawTownWellForeground(ctx, 'wall', camRect);
+    else if (item.type === 'town_well') {
+      drawTownForeground(ctx, 'roof', camRect);
+      drawTownForeground(ctx, 'frame', camRect);
+      drawTownForeground(ctx, 'stone', camRect);
+      drawWaterSparkles(ctx, camRect, el, t, true);
+    } else if (item.type === 'town_wall') drawTownForeground(ctx, 'wall', camRect);
     else if (item.type === 'inn_counter_front') drawInnFurnitureFront(ctx, camRect, 'counter');
     else if (item.type === 'inn_bed_front') drawInnFurnitureFront(ctx, camRect, 'bed');
     else if (item.type === 'fg_bush') drawForegroundBushParallax(ctx, camRect);
@@ -839,7 +953,16 @@ export function render() {
   // Floating World Prompt
   if (state.char.nearInteract && !state.dialogue.open && !state.iris.active) {
     const ni = state.char.nearInteract, hp = sceneToScreen(ni.x, ni.y, camRect);
-    dom.worldPrompt.style.left = `${hp.x}px`;
+    // Keep interaction hints above the player and the speaker at every depth.
+    const hero = sceneToScreen(state.char.x, state.char.y, camRect);
+    hp.y = Math.min(hp.y, hero.y - camRect.h * 0.32 * getActorScale(state.char.y) - 8);
+    hp.x = hero.x;
+    if (ni.kind === 'npc') {
+      const pose = state.loadedFlags[sc.bgKey] && getWorkPose(ni.ref, sc);
+      const speaker = sceneToScreen(ni.ref.x, pose ? pose.foot / 720 : ni.ref.y, camRect);
+      hp.y = Math.min(hp.y, speaker.y - camRect.h * 0.32 * getActorScale(ni.ref.y) - 20);
+    }
+    dom.worldPrompt.style.left = `${Math.max(112, Math.min(state.viewW - 112, hp.x))}px`;
     dom.worldPrompt.style.top = `${hp.y}px`;
     dom.worldPromptText.textContent = ni.prompt;
     dom.worldPrompt.classList.add('visible');

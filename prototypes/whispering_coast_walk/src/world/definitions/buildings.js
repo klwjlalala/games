@@ -23,7 +23,7 @@ export const BUILDINGS = {
         hotspotId: 'inn_counter',
         name: '旅馆登记柜台',
         status: 'inspectable',
-        description: '登记簿记录着近期旅客和客房安排。老板娘玛拉负责接待、住宿登记与餐食安排；她会采购鲜鱼和面粉，在柜台制作热餐。'
+        description: '登记簿记录着近期旅客和客房安排。老板娘玛拉负责接待、住宿登记与餐食安排；她会去鱼市和磨坊采购，再把鲜鱼和面粉带回柜台做热餐。'
       }
     ]
   },
@@ -43,7 +43,7 @@ export const BUILDINGS = {
     },
     services: [
       { id: 'repair', status: 'planned' },
-      { id: 'metalworking', status: 'planned' }
+      { id: 'metalworking', status: 'available' }
     ],
     workstations: [
       {
@@ -51,21 +51,21 @@ export const BUILDINGS = {
         hotspotId: 'forge_hearth',
         name: '锻炉',
         status: 'inspectable',
-        description: '锻炉里留着暗红色的余烬。炉温、燃料和金属坯料都会影响后续锻造；目前先完成工位与建筑的连接，生产规则将在物品和配方系统接入后启用。'
+        description: '锻炉里留着暗红色的余烬。加里克把铁矿石和木料运回铁匠铺，再到铁砧打制维修工具。'
       },
       {
         id: 'anvil',
         hotspotId: 'blacksmith_anvil',
         name: '铁砧',
         status: 'inspectable',
-        description: '铁砧表面布满细密的锤痕。这里将承担金属整形与工具锻造，目前尚未开放消耗材料的制作操作。'
+        description: '加里克在铁砧消耗一份铁矿石和一份木料，耗时四十个游戏分钟打制一套维修工具。'
       },
       {
         id: 'tool_bench',
         hotspotId: 'blacksmith_bench',
         name: '维修工作台',
         status: 'inspectable',
-        description: '工作台上摆着钳子、锉刀和几件待修工具。这里可存取铁料与木料；维修服务仍待物品耐久系统接入。'
+        description: '工作台可捐入原料和购买成品。磨坊缺少备用维修工具时，奥林会到这里采购，并亲自带回磨坊。'
       }
     ]
   },
@@ -84,7 +84,7 @@ export const BUILDINGS = {
       closedMessage: '鱼市已经收摊。新鲜渔获要等明天清晨才会送来。'
     },
     services: [
-      { id: 'trade', status: 'planned' },
+      { id: 'trade', status: 'available' },
       { id: 'cold_storage', status: 'planned' }
     ],
     workstations: [
@@ -93,7 +93,7 @@ export const BUILDINGS = {
         hotspotId: 'fish_counter',
         name: '鱼市柜台',
         status: 'inspectable',
-        description: '柜台上挂着今日渔获牌。海雾影响近海捕捞，鱼价和库存会随船队到港情况变化；交易库存将在统一物品与经济系统接入后启用。'
+        description: '柜台上挂着今日渔获牌。芬恩把捕到的鱼送到鱼市，玛拉会在营业时到柜台采购旅馆需要的鲜鱼。'
       },
       {
         id: 'sorting_table',
@@ -107,7 +107,7 @@ export const BUILDINGS = {
         hotspotId: 'ice_storage',
         name: '冰鲜储藏柜',
         status: 'inspectable',
-        description: '厚木柜里铺着碎冰和海盐。这里可存取鱼获；冷藏与保鲜规则将在世界时间系统接入后启用。'
+        description: '厚木柜里铺着碎冰和海盐。芬恩把捕到的鲜鱼送到这里入库。'
       }
     ]
   },
@@ -134,7 +134,7 @@ export const BUILDINGS = {
         hotspotId: 'grain_hopper',
         name: '谷物料斗',
         status: 'inspectable',
-        description: '料斗负责接收麦粒并控制进入磨盘的流量。当前可存取谷物；磨粉生产规则将在配方系统接入后启用。'
+        description: '奥林从麦田收割后，把背包里的小麦倒进这里。料斗接收麦粒，石磨从同一份库存取料。'
       },
       {
         id: 'millstone',
@@ -148,7 +148,7 @@ export const BUILDINGS = {
         hotspotId: 'flour_station',
         name: '面粉装袋台',
         status: 'inspectable',
-        description: '加工后的面粉会在这里称重、装袋并入库。实际产出与库存记录将在生产系统接入后开放。'
+        description: '石磨产出的面粉会在这里称重、装袋。玛拉到装袋台采购后，把面粉带回旅馆。'
       }
     ]
    },
@@ -168,7 +168,7 @@ export const BUILDINGS = {
     },
     services: [
       { id: 'seedling', status: 'planned' },
-      { id: 'herb_cultivation', status: 'planned' }
+      { id: 'herb_cultivation', status: 'available' }
     ],
     workstations: [
       {
@@ -183,14 +183,14 @@ export const BUILDINGS = {
         hotspotId: 'potting_table',
         name: '分盆工作台',
         status: 'inspectable',
-        description: '这里用于给长出真叶的幼苗分盆、换土和记录生长状态，目前开放查看，尚未启用材料消耗。'
+        description: '这里用于给长出真叶的幼苗分盆、换土和记录生长状态，莉娜每次使用一株风铃草和一只空药瓶，熬制药水需要四十五个游戏分钟。'
       },
       {
         id: 'herb_beds',
         hotspotId: 'herb_beds',
         name: '草药种植床',
         status: 'inspectable',
-        description: '种植床按光照和湿度分区。这里可存取草药；成熟时间、产量和环境偏好仍由后续种植模拟负责。'
+        description: '种植床按光照和湿度分区。莉娜会在这里收获风铃草，再使用运来的玻璃瓶为杂货摊制药。也可在此捐入草药或购买药水。'
       }
     ]
    },
@@ -209,9 +209,26 @@ export const BUILDINGS = {
       closedMessage: '霍恩已经收起杂货摊，正在旧港清点补给。明天清晨再来吧。'
     },
     services: [
-      { id: 'trade', status: 'planned' },
+      { id: 'trade', status: 'available' },
       { id: 'orders', status: 'planned' }
     ],
+    workstations: []
+  },
+  port_warehouse: {
+    id: 'port_warehouse',
+    name: '旧港补给仓',
+    type: 'warehouse',
+    exteriorOnly: true,
+    exteriorSceneId: 'old_pier',
+    entrancePortalId: null,
+    exteriorPoiId: 'warehouse_door',
+    interiorSceneId: null,
+    operator: { residentId: 'barton', name: '巴顿' },
+    opening: {
+      openModes: ['morning', 'sunset'],
+      closedMessage: '旧港补给仓已封仓，天亮后再来。'
+    },
+    services: [{ id: 'trade', status: 'available' }],
     workstations: []
   }
 };

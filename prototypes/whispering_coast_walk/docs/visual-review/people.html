@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>风车港 · 人物与自然</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#102724;color:#fff7dc;font:15px/1.6 system-ui,sans-serif}
+main{width:min(94%,1120px);margin:3vh auto}
+header,footer,nav,.line{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+header,footer,.line{justify-content:space-between}
+h1{font:600 clamp(23px,3vw,34px) serif;letter-spacing:.07em;margin:0}
+a{color:#ffdd98;text-underline-offset:5px}
+nav{margin:16px 0}
+button,select,header a{font:inherit;cursor:pointer;border:1px solid #618377;background:#18352e;color:inherit;border-radius:22px;padding:7px 15px;text-decoration:none}
+button:hover{border-color:#ffda98}
+button[aria-pressed=true],header a{background:#ffda98;color:#122a26;border-color:#ffda98;font-weight:600}
+.frame{display:grid;grid-template-columns:minmax(0,1fr) min(30%,280px);gap:22px}
+canvas{width:100%;height:clamp(380px,64vh,700px);border-radius:14px;background:radial-gradient(ellipse at center,#94a98c,#36564a 52%,#1a342f);display:block;cursor:grab;touch-action:none}
+canvas:active{cursor:grabbing}
+aside{align-self:center}
+h2{font:600 24px serif;margin:0 0 15px}
+select{width:100%}
+label{display:block;color:#bfcebd;margin:18px 0 6px}
+aside nav{margin:0}
+p,footer{color:#c2d3c6;font-size:14px}
+footer{border-top:1px solid #3d564e;margin-top:18px;padding-top:12px}
+figure{position:relative;overflow:hidden;border-radius:14px;margin:0;--split:40%}
+img{width:100%;display:block}
+#old,input,figure:after{position:absolute;inset:0;width:100%;height:100%;margin:0}
+#old{clip-path:inset(0 calc(100% - var(--split)) 0 0)}
+input{cursor:ew-resize;touch-action:pan-y;opacity:0}
+figure:after{content:'';width:2px;left:var(--split);background:#fffae8;pointer-events:none}
+figure:focus-within{outline:2px solid #ffda98}
+b{position:absolute;left:var(--split);top:50%;transform:translate(-50%,-50%);background:#fff8de;color:#102724;border-radius:50%;width:34px;text-align:center;line-height:34px;pointer-events:none;z-index:1}
+@media(max-width:720px){.frame{grid-template-columns:1fr;gap:12px}canvas{height:43vh;min-height:285px}h2{display:none}label{margin-top:9px}button,select,header a{font-size:13px;padding:6px 11px}nav{gap:6px}header a{margin-left:auto}main{margin-top:13px}}
+</style>
+<main>
+  <header><h1>风车港 · 人物与自然</h1><a id="start" href="../../?view=3d&amp;demo=shore">走到海边 ↗</a></header>
+  <nav id="tabs" aria-label="预览">
+    <button value="live">角色预览</button><button value="cast">人物对比</button>
+    <button value="woods">林下栅栏</button><button value="coast">石拱小径</button>
+    <button value="reef">潮间礁石</button><button value="shore">海边小径</button>
+  </nav>
+  <section id="live">
+    <div class="frame">
+      <canvas aria-label="拖动旋转人物模型"></canvas>
+      <aside>
+        <h2>旅人 ASTRA</h2>
+        <select aria-label="选择角色"><option value="">旅人 ASTRA</option></select>
+        <label>取景</label>
+        <nav id="frame"><button value="full" aria-pressed="true">全身</button><button value="face">近景</button><button value="back">背面</button></nav>
+        <label>动作</label>
+        <nav id="motion"><button value="0" aria-pressed="true">待机</button><button value="2.7">走路</button><button value="6.8">奔跑</button></nav>
+        <p id="tip" role="status">拖动旋转视角，滚轮拉近或拉远。模型和动作取自游戏。</p>
+      </aside>
+    </div>
+  </section>
+  <section id="compare" hidden>
+    <figure><img id="now" alt="新版"><img id="old" alt="上一版"><b>↔</b><input aria-label="原版占比" type="range" value="40"></figure>
+    <div class="line">
+      <p>左侧为上一版，右侧为新版。拖动分隔线或按方向键查看同机位差别。</p>
+      <nav id="split" aria-label="画面对比"><button value="100">上一版</button><button value="50">对半看</button><button value="0">新版</button></nav>
+    </div>
+  </section>
+  <footer><a href="town.html">浏览全镇</a><a href="../../?view=3d&amp;demo=shore&amp;light=sunset">黄昏海岸 ↗</a><a href="../../?view=3d&amp;demo=shore&amp;light=night">星夜海岸 ↗</a></footer>
+</main>
+<script type="module">
+import {RESIDENT_DEFS} from '../../src/config/residents.js';
+const $=selector=>document.querySelector(selector);
+function press(id,value){
+  for(const button of document.querySelectorAll(id+' button'))button.setAttribute('aria-pressed',button.value===value);
+}
+const select=$('select');
+for(const ref of RESIDENT_DEFS)select.append(new Option(ref.name,ref.id));
+const slider=$('input');
+slider.oninput=()=>{
+  $('figure').style.setProperty('--split',slider.value+'%');
+  $('b').hidden=slider.value==='0'||slider.value==='100';
+  press('#split',slider.value);
+};
+for(const b of document.querySelectorAll('#split button'))b.onclick=()=>{slider.value=b.value;slider.oninput()};
+let started;
+function tab(){
+  const scenes=['woods','reef','shore','coast'];
+  const hash=location.hash.slice(1), site=scenes.includes(hash);
+  const mode=site||hash==='cast'?hash:'live';
+  $('#start').href='../../?view=3d&demo='+(site?mode:'shore');
+  $('#start').textContent=site?'从这里出发 ↗':'走到海边 ↗';
+  press('#tabs',mode);
+  $('#live').hidden=mode!=='live';
+  $('#compare').hidden=mode==='live';
+  if(mode==='live'){
+    started??=start().catch(e=>{console.error(e);$('#tip').textContent='无法启动 3D 预览，请检查浏览器的 WebGL 2 支持。'});
+  }else{
+    $('#old').src=site?'nature/'+mode+'.jpg':'evolution/cast-before.jpg';
+    $('#now').src=mode==='cast'?'evolution/cast-after.jpg':'tour/'+mode+'.jpg';
+    slider.value=mode==='cast'?50:28;
+    slider.oninput();
+  }
+}
+for(const b of document.querySelectorAll('#tabs button'))b.onclick=()=>location.hash=b.value;
+window.onhashchange=tab;
+tab();
+async function start(){
+  const T=await import('../../src/open/vendor/three.module.min.js');
+  const {figure}=await import('../../src/open/actor.js');
+  const canvas=$('canvas'),renderer=new T.WebGLRenderer({canvas,alpha:true,antialias:true});
+  renderer.setPixelRatio(Math.min(devicePixelRatio,1.75));
+  const scene=new T.Scene(), camera=new T.PerspectiveCamera(30,1,.05,20);
+  const sun=new T.DirectionalLight(0xffedcb,2.3), rim=new T.DirectionalLight(0xffc882,1.46);
+  sun.position.set(-3,5,3);
+  rim.position.set(1,3,-4);
+  scene.add(sun,rim,new T.HemisphereLight(0xe6f3ff,0xffc99a,1.79));
+  const cache=new Map();
+  let actor,angle=.23,distance=4.59,tilt=.12,speed=0,drag;
+  function choose(){
+    if(actor)scene.remove(actor.root);
+    if(!cache.has(select.value))cache.set(select.value,figure(select.value||undefined));
+    actor=cache.get(select.value);
+    scene.add(actor.root);
+    $('h2').textContent=select.selectedOptions[0].text;
+  }
+  choose();
+  select.onchange=choose;
+  new ResizeObserver(()=>{
+    if(!canvas.clientWidth)return;
+    renderer.setSize(canvas.clientWidth,canvas.clientHeight,false);
+    camera.aspect=canvas.clientWidth/canvas.clientHeight;
+    camera.updateProjectionMatrix();
+  }).observe(canvas);
+  for(const b of document.querySelectorAll('#motion button'))b.onclick=()=>{
+    speed=Number(b.value);
+    press('#motion',b.value);
+  };
+  for(const b of document.querySelectorAll('#frame button'))b.onclick=()=>{
+    distance=b.value==='face'?2.46:4.59;
+    angle=b.value==='back'?Math.PI:.23;
+    tilt=.12;
+    press('#frame',b.value);
+  };
+  canvas.onpointerdown=e=>{
+    canvas.setPointerCapture(e.pointerId);
+    drag=[e.clientX,e.clientY,angle,tilt];
+  };
+  canvas.onpointermove=e=>{
+    if(!drag)return;
+    angle=drag[2]+(e.clientX-drag[0])*.012;
+    tilt=T.MathUtils.clamp(drag[3]+(e.clientY-drag[1])*.009,-.33,.77);
+  };
+  canvas.onlostpointercapture=()=>drag=null;
+  canvas.onwheel=e=>{
+    e.preventDefault();
+    distance=T.MathUtils.clamp(distance+e.deltaY*.003,1.82,6);
+    press('#frame',distance<3.4?'face':'full');
+  };
+  const flat=()=>0;
+  let last=0,t=0;
+  renderer.setAnimationLoop(now=>{
+    if($('#live').hidden||document.hidden)return;
+    const dt=Math.min(.05,(now-last)/1000);
+    last=now;t+=dt;
+    actor.root.rotation.y=Math.PI+angle;
+    actor.animate(dt,speed,t,0,0,flat);
+    const aim=T.MathUtils.lerp(1.61,1.08,T.MathUtils.smoothstep(distance,2,4.59))*actor.root.scale.y;
+    camera.position.set(0,aim+distance*Math.sin(tilt),distance*Math.cos(tilt));
+    camera.lookAt(0,aim,0);
+    renderer.render(scene,camera);
+  });
+}
+</script>
+</html>

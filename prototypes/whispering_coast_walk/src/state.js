@@ -6,6 +6,8 @@ import { addItem, createInventoryRegistry } from './world/entities/inventory.js'
 import { createWorldEntityStore } from './world/entities/world-entity-store.js';
 import { createWorldClock, getTimeModeIndex, setTimeMode } from './world/simulation/world-clock.js';
 import { createWeatherState, setWeatherType } from './world/simulation/weather.js';
+import { createTownLife } from './world/simulation/town-life.js';
+import { createCommissions } from './world/simulation/commissions.js';
 import { createEconomyState } from './world/simulation/economy.js';
 
 export const dom = {};
@@ -18,7 +20,7 @@ export function initDom() {
     'staminaArc', 'staminaText', 'potionCount',
     'questTitle', 'questList', 'hudBottomLeft',
     'joystickZone', 'joystickKnob',
-    'btnTimeCycle', 'timeClock', 'timeLoc', 'timeIcon',
+    'btnTimeCycle', 'timeRate', 'btnOptions', 'townOptions', 'btnMapWalk', 'timeClock', 'timeLoc', 'timeIcon',
     'btnWeather', 'btnMusic', 'btnSound', 'btnTouch',
     'btnCamFollow', 'btnQuickWarp', 'btnWorldMap', 'btnSave', 'btnResetQuest', 'btnDebug',
     'btnPotion', 'btnJump', 'btnDash', 'btnInteract', 'btnAttack', 'btnSkill', 'skillCdOverlay',
@@ -28,7 +30,8 @@ export function initDom() {
     'dialoguePanel', 'speakerTag', 'dialogueHint', 'dialogueBody', 'dialogueChoices',
     'dialogueChatForm', 'dialogueChatInput', 'dialogueChatSend',
     'worldMapOverlay', 'worldMapLines', 'btnWorldMapClose', 'worldMapStatus',
-    'statusToast'
+    'btnTownPanel', 'btnTownClose', 'townPanel', 'townContent', 'townDate', 'townProvider', 'townAgentToggle',
+    'statusToast', 'btnOrderGuide'
   ];
   for (const id of ids) {
     dom[id] = document.getElementById(id);
@@ -61,13 +64,38 @@ const worldClock = createWorldClock();
 const weatherState = createWeatherState();
 const playerInventory = inventories.player;
 addItem(playerInventory, 'windflower_potion', 1);
+addItem(inventories.residents.lina, 'windflower_potion', 3);
 addItem(inventories.buildings.seabreeze_inn, 'prepared_meal', 12);
 addItem(inventories.buildings.fish_market, 'fish_raw', 6);
 const economy = createEconomyState();
 
+const params = new URLSearchParams(window.location.search);
+const tourStops = {
+  street: ['inn_street',-36.4,-34.2,0,-.055,9.5],
+  town: ['town',-.8,3.6,-.11,-.04,7.35],
+  pier: ['old_pier',55.6,16.25,.07,-.04,10],
+  hill: ['windmill_hill',24.65,-33.4,.04,-.24,10.5],
+  beacon: ['old_pier',52,24,.84,-.18,11],
+  coast: ['coast',-59,22,-.18,.025,7.8],
+  shore: ['coast', -50, 34.7, 2.23, .19, 5.7],
+  reef: ['coast', -48.6, 37.6, 2.56, .12, 5.4],
+  woods: ['coast', -56.46, 10.48, .19, -.052, 4.38],
+  inn: ['inn_interior'], forge: ['blacksmith_interior'], mill: ['windmill_mill_interior'],
+  fish: ['fish_market_interior'], herbs: ['herb_greenhouse_interior'],
+};
+export function roomTourStop(sceneId) {
+  return Object.keys(tourStops).find(id => tourStops[id][0] === sceneId && SCENES[sceneId]?.buildingId);
+}
+const stop = params.get('demo');
+export const tour = params.get('view') === '3d' && Object.hasOwn(tourStops,stop) ? tourStops[stop] : null;
+
 export const state = {
   currentSceneId: 'coast',
   worldMapOpen: false,
+  townLife: createTownLife(),
+  commissions: createCommissions(),
+  savedWallTime: 0,
+  agentDirector: { connected: false, enabled: true, model: '', residents: {} },
   worldMapSelectedSpaceId: null,
   assets: {
     bg: null, bg_town: null, bg_inn_interior: null, bg_blacksmith_interior: null, bg_fish_market_interior: null, bg_windmill_mill_interior: null, bg_herb_greenhouse_interior: null,
@@ -85,7 +113,8 @@ export const state = {
     npc_merchant: null,
     slimeSheet: null,
     item_windflower: null,
-    item_potion: null
+    item_potion: null,
+    itemIcons: {}
   },
   loadedFlags: Object.fromEntries(ASSET_MANIFEST.map(s => [s.key, false])),
 
@@ -153,6 +182,7 @@ export const state = {
   journal: {
     metLina: false,
     metHorn: false,
+    hornGift: false,
     favorStatus: 'none', // 'none' | 'offered' | 'helped'
     flowersCollected: 0,
     slimesDefeated: 0,
