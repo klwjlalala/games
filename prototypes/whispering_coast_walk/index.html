@@ -28,7 +28,7 @@
     <div class="avatar-ring"><canvas id="hudAvatar" width="44" height="44"></canvas></div>
     <div class="char-bars">
       <div class="char-title-row">
-        <span><span class="char-lv" id="hudLevel">Lv. 24</span> ASTRA</span>
+        <span><span class="char-lv" id="hudLevel">Lv. 1</span> ASTRA</span>
         <span class="char-hp-num" id="hudHpText">100/100</span>
       </div>
       <div class="hp-track">
@@ -64,6 +64,7 @@
       <button class="tool-btn" id="btnTownPanel" type="button">📖 小镇手记</button>
       <button class="tool-btn" type="button" id="btnOptions" aria-expanded="false" aria-controls="townOptions">更多 ▾</button>
     </div>
+    <button class="tool-btn" id="btnChapter" type="button" hidden></button>
     <button class="tool-btn" id="btnOrderGuide" type="button" hidden></button>
     <div id="townOptions" hidden>
       <button class="tool-btn" id="btnQuickWarp" type="button" title="快速切换室外区域或离开建筑">🗺️ 前往风车广场</button>
@@ -219,6 +220,7 @@
         <button type="button" data-town-tab="orders" aria-pressed="false">委托</button>
         <button type="button" data-town-tab="supply" aria-pressed="false">货源与工位</button>
         <button type="button" data-town-tab="bag" aria-pressed="false">背包</button>
+        <button type="button" data-town-tab="harbor" aria-pressed="false">港湾</button>
       </nav>
       <div class="town-provider">
         <span id="townProvider"></span>

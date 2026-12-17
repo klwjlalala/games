@@ -34,6 +34,10 @@ export function approachPath(ref) {
 // Only plan one leg at a time. Crossing the actual portal rebuilds the navigation grid.
 export function walkTo(sceneId, stop = null) {
   if (state.iris.active || state.dialogue.open || state.worldMapOpen) return;
+  if (stop?.residentId) {
+    const person = state.residents.find(r => r.id === stop.residentId);
+    if (person) sceneId = person.sceneId;
+  }
   if (state.explorer?.active) return state.explorer.navigate(sceneId, stop);
   const scene = curScene();
   const c = state.char;
@@ -52,7 +56,7 @@ export function walkTo(sceneId, stop = null) {
     c.hasTarget = true;
     c.targetX = c.path.at(-1).x;
     c.targetY = c.path.at(-1).y;
-    c.pendingInteract = { kind: stop.residentId ? 'npc' : stop.nodeId ? 'resource' : 'lore', ref };
+    c.pendingInteract = { kind: stop.residentId ? 'npc' : stop.nodeId ? 'resource' : 'lore', ref, stop };
     return;
   }
   const route = routeTo(sceneId);

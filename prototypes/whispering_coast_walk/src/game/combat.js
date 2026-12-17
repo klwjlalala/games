@@ -8,8 +8,9 @@ import { getItemCount } from '../world/entities/inventory.js';
 import { startProductionJob } from '../world/simulation/production.js';
 import { executeTrade, getWalletBalance } from '../world/simulation/economy.js';
 import { ITEMS } from '../world/definitions/items.js';
-import { activeCommission, deliverCommission } from '../world/simulation/commissions.js';
+import { activeCommission, deliverCommission, deliveryBlocker, spendableCount } from '../world/simulation/commissions.js';
 import { recordResidentMemory } from './residents.js';
+import { harborEvent } from '../world/simulation/harbor.js';
 import { saveGame } from './save.js';
 import {
   advanceDialogue,
@@ -17,6 +18,7 @@ import {
   collectResourceNode,
   closeDialogue,
   openBuildingStorage,
+  readSignalLog,
   openDialogue,
   startSceneTransition,
   talkToResident,
@@ -253,6 +255,14 @@ function openTradeMenu(building, workstation, offers) {
         return;
       }
       const buying = offer.side === 'buy';
+      if (!buying && !spendableCount(state, offer.itemId)) {
+        closeDialogue();
+        const name = ITEMS[offer.itemId].name;
+        showToast(getItemCount(state.inventory, offer.itemId)
+          ? name + '已为委托预留。可以交货，或在手记中退单后出售。'
+          : '背包里没有' + name + '。');
+        return;
+      }
       const transaction = executeTrade(state.economy, {
         buyerWalletId: buying ? 'player' : buildingWalletId,
         sellerWalletId: buying ? buildingWalletId : 'player',
@@ -317,12 +327,14 @@ function offerDelivery(target, order) {
         : Math.hypot(state.char.x - ref.x, state.char.y - ref.y) <= ref.radius;
       const receipt = nearby && deliverCommission(state, order.buildingId, ref.id, TIME_MODES[state.timeIndex].id);
       if (!receipt) {
-        showToast('未能交货，请检查距离、营业时间、货物和店铺资金。');
+        const issue = deliveryBlocker(state, order, TIME_MODES[state.timeIndex].id);
+        showToast(issue || '请回到' + order.desk + '附近，重新确认交货。', 3200);
         return;
       }
       const { resident, trade } = receipt;
       recordResidentMemory(resident, '第 ' + trade.dayIndex + ' 天，ASTRA 送来' + order.item +
         ' ×' + trade.quantity + '，店里付了 ' + trade.total + ' 风贝。');
+      harborEvent(state, resident.shortName + '收下' + order.item + ' ×' + trade.quantity + '，你获得 ' + trade.total + ' 风贝。');
       gainExperience(20);
       updateQuestUI();
       saveGame();
@@ -428,6 +440,7 @@ export function interactWith(target, skipDelivery = false) {
       }
       return;
     }
+    if (ref.id === 'lighthouse_log' && readSignalLog()) return;
     if (target.ref.healWell) {
       state.char.hp = state.char.maxHp;
       state.char.hpTrail = state.char.maxHp;

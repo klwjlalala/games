@@ -7,6 +7,7 @@ import { createWorldEntityStore } from './world/entities/world-entity-store.js';
 import { createWorldClock, getTimeModeIndex, setTimeMode } from './world/simulation/world-clock.js';
 import { createWeatherState, setWeatherType } from './world/simulation/weather.js';
 import { createTownLife } from './world/simulation/town-life.js';
+import { restoreHarbor } from './world/simulation/harbor.js';
 import { createCommissions } from './world/simulation/commissions.js';
 import { createEconomyState } from './world/simulation/economy.js';
 
@@ -31,7 +32,7 @@ export function initDom() {
     'dialogueChatForm', 'dialogueChatInput', 'dialogueChatSend',
     'worldMapOverlay', 'worldMapLines', 'btnWorldMapClose', 'worldMapStatus',
     'btnTownPanel', 'btnTownClose', 'townPanel', 'townContent', 'townDate', 'townProvider', 'townAgentToggle',
-    'statusToast', 'btnOrderGuide'
+    'statusToast', 'btnOrderGuide', 'btnChapter'
   ];
   for (const id of ids) {
     dom[id] = document.getElementById(id);
@@ -94,6 +95,7 @@ export const state = {
   worldMapOpen: false,
   townLife: createTownLife(),
   commissions: createCommissions(),
+  harbor: restoreHarbor(null, worldClock),
   savedWallTime: 0,
   agentDirector: { connected: false, enabled: true, model: '', residents: {} },
   worldMapSelectedSpaceId: null,
@@ -164,7 +166,7 @@ export const state = {
     dirKey: 'back', flipX: false, facingAngle: -Math.PI / 2,
     walkPhase: 0, lastFrameIdx: 0, isMoving: false, idleTime: 0,
     shadeFactor: 0,
-    level: 24, hp: 100, maxHp: 100, hpTrail: 100, hpTrailDelay: 0,
+    level: 1, hp: 100, maxHp: 100, hpTrail: 100, hpTrailDelay: 0,
     exp: 20, maxExp: 100, stamina: 100,
     invulnTimer: 0, dashInvulnTimer: 0, perfectDodgedThisDash: false,
     hitFlashTimer: 0,

@@ -93,6 +93,26 @@ export async function createExplorer() {
     kind: 'lore',
     label: '汲取井水',
   });
+  // The same log can be read on foot in both map views.
+  const log = SCENES.old_pier.hotspots.find(a => a.id === 'lighthouse_log');
+  const desk = new T.Group();
+  const board = (w, h, d, color, x, y, z, angle = 0) => {
+    const mesh = new T.Mesh(new T.BoxGeometry(w, h, d), new T.MeshStandardMaterial({ color }));
+    mesh.position.set(x, y, z);
+    mesh.rotation.z = angle;
+    mesh.castShadow = true;
+    desk.add(mesh);
+  };
+  board(.19, 1.08, .19, 0x694029, 0, .54, 0);
+  board(1.1, .11, .72, 0x874d2e, 0, 1.06, 0);
+  board(1.14, .04, .75, 0xba873d, 0, 1.13, 0);
+  for (const sign of [-1, 1]) board(.43, .06, .56, 0xffedb9, sign * .214, 1.205, 0, sign * .12);
+  board(.043, .016, .64, 0xba4421, .04, 1.235, .05);
+  const logMarker = new T.Mesh(new T.OctahedronGeometry(.14), new T.MeshBasicMaterial({ color: 0xffdf76 }));
+  desk.add(logMarker);
+  desk.position.set(62, ground(62, 20), 20);
+  scene.add(desk);
+  things.push({ pos: { x: 61.25, z: 20.6 }, ref: log, kind: 'lore', label: log.prompt });
   for (const ref of state.resourceNodes) {
     if (!resources[ref.id]) continue;
     const [x, z] = resources[ref.id],
@@ -397,6 +417,9 @@ export async function createExplorer() {
       state.iris.destination = { sceneId: arrival.sceneId, stop: arrival.stop };
   }
   function update(dt) {
+    logMarker.visible = state.harbor.stage === 'log';
+    logMarker.position.y = 1.8 + .12 * Math.sin(state.elapsed * 2.8);
+    logMarker.rotation.y = state.elapsed;
     const speed = blocked() ? 0 : move(dt);
     p.y = room ? 0 : ground(p.x, p.z);
     vertical -= dt * 18;
@@ -418,7 +441,11 @@ export async function createExplorer() {
     if (!blocked() && goal && !trail.length) {
       const arrived = goal;
       cancel();
-      if (arrived.item) interact(arrived.item, arrived);
+      const person = arrived.stop?.residentId && people.find(t => t.ref.id === arrived.stop.residentId);
+      if (person && (person.ref.sceneId !== arrived.sceneId || (person === arrived.item && !valid(person))) &&
+          (arrived.stop.retries || 0) < 5) {
+        navigate(person.ref.sceneId, { ...arrived.stop, retries: (arrived.stop.retries || 0) + 1 });
+      } else if (arrived.item) interact(arrived.item, arrived);
       else showToast('已抵达 · ' + curScene().name);
     }
     dom.worldPrompt.classList.toggle('visible', !!near && !blocked());

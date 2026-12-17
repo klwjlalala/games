@@ -76,6 +76,25 @@ export function activeCommission(world) {
   return active && COMMISSIONS.find(order => order.buildingId === active.buildingId);
 }
 
+// Reserved goods stay in the bag. Returning an order releases them immediately.
+export function spendableCount(world, itemId) {
+  const order = activeCommission(world);
+  const held = order?.itemId === itemId ? order.quantity : 0;
+  return Math.max(0, getItemCount(world.inventories.player, itemId) - held);
+}
+
+export function deliveryBlocker(world, order, mode) {
+  if (!order || order !== activeCommission(world)) return '这份委托已结束，请查看委托簿。';
+  if (!isBuildingOpen(order.building, mode)) return order.building.opening.closedMessage;
+  const missing = order.quantity - getItemCount(world.inventories.player, order.itemId);
+  if (missing > 0) return '还缺' + order.item + ' ×' + missing + '，点委托进度前往采集。';
+  const stock = world.inventories.buildings[order.buildingId];
+  if (!canAddItems(stock, order.itemId, order.quantity)) return order.building.name + '仓库已满，等腾出货位再来。';
+  const shortfall = order.total - getWalletBalance(world.economy, stock.id);
+  if (shortfall > 0) return order.building.name + '还差 ' + shortfall + ' 风贝，货物仍在你的背包里。';
+  return '';
+}
+
 export function commissionAvailable(world, order) {
   const stock = world.inventories.buildings[order.buildingId];
   return world.commissions.completed[order.buildingId] !== world.worldClock.dayIndex &&
@@ -114,7 +133,7 @@ export function commissionProgress(world, order) {
 export function deliverCommission(world, buildingId, hotspotId, mode) {
   const order = activeCommission(world);
   if (!order || order.buildingId !== buildingId || order.sceneId !== world.currentSceneId ||
-      order.hotspotId !== hotspotId || !isBuildingOpen(order.building, mode)) return null;
+      order.hotspotId !== hotspotId || deliveryBlocker(world, order, mode)) return null;
   const resident = world.residents.find(person => person.id === order.residentId);
   if (!resident) return null;
   const stock = world.inventories.buildings[buildingId];

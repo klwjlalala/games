@@ -2,6 +2,7 @@ import { SCENES, TIME_MODES } from '../config/scenes.js';
 import { BUILDINGS } from '../world/definitions/buildings.js';
 import { isBuildingOpen } from '../world/queries/buildings.js';
 import { planResidentWorkOptions } from '../world/simulation/resident-work.js';
+import { harborRumor } from '../world/simulation/harbor.js';
 import { commissionNews } from '../world/simulation/commissions.js';
 import { formatWorldTime } from '../world/simulation/world-clock.js';
 import { isAdverseWeather } from '../world/simulation/weather.js';
@@ -65,6 +66,7 @@ function observation(resident) {
     day: state.worldClock.dayIndex, time: formatWorldTime(state.worldClock), weather: state.weather,
     location: SCENES[resident.sceneId].name, work: resident.activity,
     traveler: { name: 'ASTRA', trust: resident.relationships.player?.trust || 0,
+      news: harborRumor(state, resident.id) || undefined,
       commission: commissionNews(state, resident.id) || undefined },
     needs: Object.fromEntries(Object.entries(resident.needs).map(([id, value]) => [id, Math.round(value)])),
     cargo: state.inventories.residents[resident.id].items.map(item => [item.itemId, item.quantity]),

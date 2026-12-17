@@ -7,6 +7,7 @@ import { restoreWeatherState } from '../world/simulation/weather.js';
 import { restoreRelationshipState } from '../world/simulation/resident-relationships.js';
 import { restoreProductionJobs } from '../world/simulation/production.js';
 import { restoreTownLife } from '../world/simulation/town-life.js';
+import { restoreHarbor } from '../world/simulation/harbor.js';
 import { restoreCommissions } from '../world/simulation/commissions.js';
 import { restoreEconomy, serializeEconomy } from '../world/simulation/economy.js';
 
@@ -78,6 +79,7 @@ function captureSave() {
     economy: serializeEconomy(state.economy),
     townLife: state.townLife,
     commissions: state.commissions,
+    harbor: state.harbor,
     resourceNodes: state.resourceNodes.map(node => ({
       id: node.id,
       resourceId: node.resourceId,
@@ -178,6 +180,7 @@ function applySave(saved) {
     state.timeIndex = whole(saved.timeIndex, 0, TIME_MODES.length - 1, state.timeIndex);
   }
   state.commissions = restoreCommissions(saved.commissions, state.worldClock);
+  state.harbor = restoreHarbor(saved.harbor, state.worldClock);
   if (saved.version >= 5) restoreWeatherState(state.weatherState, saved.weatherState);
   else state.weather = saved.weather === 'rain' ? 'rain' : 'clear';
 

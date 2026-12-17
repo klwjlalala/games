@@ -2,16 +2,17 @@ import { ITEM_ICON_PATHS } from '../config/assets.js';
 import { SCENES, TIME_MODES } from '../config/scenes.js';
 import { BUILDINGS } from '../world/definitions/buildings.js';
 import { ITEMS } from '../world/definitions/items.js';
-import { removeItem } from '../world/entities/inventory.js';
+import { getItemCount, removeItem } from '../world/entities/inventory.js';
 import { getWalletBalance } from '../world/simulation/economy.js';
-import { COMMISSIONS, activeCommission, commissionAvailable, commissionProgress } from '../world/simulation/commissions.js';
+import { COMMISSIONS, activeCommission, commissionAvailable, commissionProgress, deliveryBlocker } from '../world/simulation/commissions.js';
 import { PRODUCTION_RECIPES } from '../world/simulation/production.js';
 import { getWeatherLabel, isAdverseWeather } from '../world/simulation/weather.js';
 import { isBuildingOpen } from '../world/queries/buildings.js';
 import { dom, showToast, state } from '../state.js';
 import { walkTo } from './travel.js';
-import { closeDialogue, takeCommission, updateQuestUI, usePotion } from './dialogue.js';
+import { closeDialogue, takeCommission, updateHpUI, updateQuestUI, usePotion } from './dialogue.js';
 import { recordResidentMemory } from './residents.js';
+import { chapter, harborRumor, useKeepsake } from '../world/simulation/harbor.js';
 import { saveGame } from './save.js';
 
 const AGENT_PREFERENCE = 'whispering-coast-walk.agents-enabled';
@@ -65,6 +66,8 @@ function showResidents() {
     node.append(element('p', 'town-muted', here === destination ? here : here + ' → ' + destination));
     const bond = resident.relationships.player;
     if (bond) node.append(element('p', 'town-event', '对你的信任 ' + bond.trust + ' · 交易信用 ' + bond.commercialCredit));
+    const rumor = harborRumor(state, resident.id);
+    if (rumor) node.append(element('p', 'harbor-quote', '“' + rumor + '”'));
     if (agent?.applied && director.enabled) {
       node.append(element('p', 'town-muted', '最近采用的决策 · ' + agent.appliedLabel));
       if (agent.appliedNote) node.append(element('p', 'town-event', '“' + agent.appliedNote + '”'));
@@ -92,8 +95,9 @@ function guideOrder() {
   dom.townPanel.close();
   if (state.dialogue.open) closeDialogue();
   if (progress.ready) {
-    if (!isBuildingOpen(order.building, TIME_MODES[state.timeIndex].id)) {
-      showToast(order.building.opening.closedMessage);
+    const reason = deliveryBlocker(state, order, TIME_MODES[state.timeIndex].id);
+    if (reason) {
+      showToast(reason, 3200);
       return;
     }
     walkTo(order.sceneId, { hotspotId: order.hotspotId });
@@ -125,6 +129,7 @@ function showOrders() {
   const day = state.worldClock.dayIndex;
   const intro = element('p', 'order-intro', active
     ? '点右上角的委托进度可继续寻路。退单会保留已采集的物品。'
+    : chapter(state).step === 1 ? '初到风车港 · 任选一单 → 按提示采集 → 到柜台确认交货，解锁第一章。'
     : '按店铺库存发布，每次可接一单。每家店一天最多结算一次。');
   dom.townContent.append(intro);
   const orders = active ? [active, ...COMMISSIONS.filter(order => order !== active)] : COMMISSIONS;
@@ -161,6 +166,10 @@ function showOrders() {
       : progress.source ? SCENES[progress.source.sceneId].name + ' · ' + progress.source.name
         : '预计 ' + progress.wait + ' 游戏分钟后再生';
     node.append(element('p', 'town-muted', '背包 ' + progress.count + '/' + order.quantity + '　' + hint));
+    if (current) {
+      const message = progress.ready && deliveryBlocker(state, order, TIME_MODES[state.timeIndex].id);
+      node.append(element('p', 'town-event', message || '为你预留委托所需的' + order.item + '，多余部分可自由使用。'));
+    }
     const controls = element('div', 'order-actions');
     function action(label, handler) {
       const button = element('button', 'town-use', label);
@@ -219,11 +228,74 @@ function showSupply() {
   }
 }
 
+function guideChapter() {
+  const scene = chapter(state);
+  if (scene.step === 1) {
+    if (!dom.townPanel.open) dom.btnTownPanel.click();
+    dom.townPanel.querySelector('[data-town-tab=orders]').click();
+    return;
+  }
+  if (scene.token || state.iris.active || state.worldMapOpen) return;
+  if (dom.townPanel.open) dom.townPanel.close();
+  if (state.dialogue.open) closeDialogue();
+  if (scene.resident) {
+    const resident = state.residents.find(r => r.id === scene.resident);
+    walkTo(resident.sceneId, { residentId: resident.id });
+  } else walkTo('old_pier', { hotspotId: 'lighthouse_log' });
+}
+
+function showHarbor() {
+  const scene = chapter(state);
+  const active = activeCommission(state);
+  const hero = card(scene.title, scene.token ? '第一章 · 已完成' : '第一章 · ' + scene.step + ' / 4');
+  hero.classList.add('harbor-chapter');
+  hero.prepend(element('small', 'harbor-label', '海 雾 来 信'));
+  hero.append(element('p', '', scene.hint));
+  const button = element('button', 'town-use harbor-next');
+  button.type = 'button';
+  if (scene.token) {
+    const used = state.harbor.usedDay === state.worldClock.dayIndex;
+    const full = state.char.hp >= state.char.maxHp && state.char.stamina >= 100;
+    hero.append(element('p', 'town-event', scene.token + ' · 每个游戏日一次，恢复 30 生命和 50 耐力。'));
+    button.textContent = used ? '明日再用' : full ? '状态已满' : '使用' + scene.token;
+    button.disabled = used || full;
+    button.addEventListener('click', () => {
+      if (useKeepsake(state)) {
+        updateHpUI();
+        saveGame();
+      }
+      updateTownPanel(true);
+    });
+  } else {
+    const firstOrder = scene.step === 1 && active;
+    button.textContent = firstOrder ? '继续「' + active.title + '」' : scene.action + ' →';
+    button.addEventListener('click', firstOrder ? guideOrder : guideChapter);
+  }
+  hero.append(button);
+  dom.townContent.append(hero);
+
+  const log = card('港湾近闻', '最近 12 条');
+  log.classList.add('harbor-feed');
+  if (!state.harbor.events.length) log.append(element('p', 'town-muted', '每次交货、工坊完工或天气变化，都会记在这里。'));
+  for (const line of [...state.harbor.events].reverse()) {
+    const row = element('p', 'harbor-line');
+    const [when, ...message] = line.split('｜');
+    row.append(element('time', '', when), element('span', '', message.join('｜')));
+    log.append(row);
+  }
+  dom.townContent.append(log);
+}
+
 function showBag() {
   const node = card('随身物品', getWalletBalance(state.economy, 'player') + ' 风贝');
   node.append(element('p', 'town-muted', '生命 ' + Math.ceil(state.char.hp) + '/' + state.char.maxHp +
     ' · 耐力 ' + Math.ceil(state.char.stamina) + '/100'));
   if (!state.inventory.items.length) node.append(element('p', 'town-muted', '背包是空的。'));
+  const active = activeCommission(state);
+  if (active) {
+    const reserved = Math.min(active.quantity, getItemCount(state.inventory, active.itemId));
+    node.append(element('p', 'town-event', '委托预留 · ' + active.item + ' ' + reserved + '/' + active.quantity));
+  }
   for (const stack of state.inventory.items) {
     const row = itemRow(stack.itemId, stack.quantity);
     if (stack.itemId === 'windflower_potion' || stack.itemId === 'prepared_meal') {
@@ -269,6 +341,7 @@ export function updateTownPanel(force = false) {
   if (activeTab === 'residents') showResidents();
   else if (activeTab === 'orders') showOrders();
   else if (activeTab === 'supply') showSupply();
+  else if (activeTab === 'harbor') showHarbor();
   else showBag();
 }
 
@@ -276,6 +349,7 @@ export function bindTownPanel() {
   try {
     state.agentDirector.enabled = localStorage.getItem(AGENT_PREFERENCE) !== 'false';
   } catch { /* Storage can be disabled by the browser. */ }
+  dom.btnChapter.addEventListener('click', guideChapter);
   dom.btnOrderGuide.addEventListener('click', guideOrder);
   dom.btnTownPanel.addEventListener('click', () => {
     if (state.dialogue.open) closeDialogue();
@@ -299,6 +373,7 @@ export function bindTownPanel() {
   }
   for (const button of tabs) button.addEventListener('click', () => selectTab(button.dataset.townTab));
   if (location.hash === '#orders') selectTab('orders');
+  if (location.hash === '#harbor') selectTab('harbor');
   dom.townAgentToggle.addEventListener('click', () => {
     const director = state.agentDirector;
     director.enabled = !director.enabled;

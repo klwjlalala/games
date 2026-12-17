@@ -1,5 +1,30 @@
 # 风吟海岸 · 风车港
 
+## 第一章 · 海雾来信
+
+本次升级基于 `d7647f3045dcc11a085f1c91fe29cf038aed91dd`。新角色从 1 级开始，原存档保留等级、经验、背包与余额。旧版 V10 存档中的交货记录可以解锁本章。
+
+1. 点右上角「初到风车港」，接任意一单。推荐先替莉娜找两株风铃草。点右上角的采集进度继续步行，交货时在柜台确认。已接委托的货物会预留在背包里，换药、出售和捐赠只使用多余的份额。退单立即解除预留。
+2. 第一份回执上有一枚星纹。找霍恩，选择「海雾来信」。在旧港灯塔旁阅读航海日志。合上日志可以推迟选择。选择灯光或潮声后，沿该路线找到对应居民，听完回信。
+3. 通关获得 60 经验和一件信物。打开「小镇手记 → 港湾」查看章节、天气、交货和生产记录。信物每天可用一次，恢复 30 生命和 50 耐力。状态已满时不会消耗次数。上一单交付之后，留意其他居民的「听听街坊的消息」。
+4. 如果正在做其他委托，章节指引仍然可以从「港湾」打开。按方向键可取消步行。居民在途中变更地点时，导航会尝试更新目的地。
+
+### 测试与打包
+
+在本游戏目录执行以下命令。规则检查需要支持 ES 模块的新版 Node.js，推荐 Node.js 22 或更新版本。单文件打包只需 Python 3，输出文件放在游戏目录外。
+
+```bash
+node --test scripts/validate-harbor.mjs
+node scripts/validate-world-definition.mjs
+node scripts/validate-world-runtime.mjs
+node scripts/validate-outdoor-motion.mjs
+python3 scripts/build-offline.py ../Windmill-Harbor.html
+```
+
+将生成的 HTML 下载到电脑后用新版 Chrome 或 Edge 打开。它内嵌游戏资源，居民按规则活动，不连接 Magpie，也不含独立室内图集页面。完整源码版保留图集和可选模型服务。手绘与 3D 通过同一浏览器的本地存储共享进度。浏览器可能按本地文件路径区分存档，建议保留文件名和位置。
+
+在完整仓库根目录运行 `python3 -m http.server 4173 --bind 127.0.0.1`。安装好 Playwright 和 Chromium 后，另开终端在根目录执行 `npx playwright test prototypes/whispering_coast_walk/commissions.spec.cjs --workers=1`。该文件包含手绘潮声线、3D 灯光线和读档检查。
+
 在仓库根目录使用 Node.js 20.3 或更新版本运行以下命令。游戏服务使用 Node.js 内置模块。
 
 ```bash

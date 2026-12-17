@@ -500,7 +500,8 @@ async function init() {
     }
   }
   await loadDefaultAssets();
-  if (location.hash === '#orders') dom.btnTownPanel.click();
+  updateQuestUI();
+  if (['#orders', '#harbor'].includes(location.hash)) dom.btnTownPanel.click();
   requestAnimationFrame(loop);
   if (!tour) startTownAgents();
 }

@@ -4,7 +4,8 @@ import { BUILDINGS } from '../world/definitions/buildings.js';
 import { getBuildingForHotspot, getBuildingForPortal, getWorkstationForHotspot, isBuildingOpen } from '../world/queries/buildings.js';
 import { updateResourceNodes } from '../world/entities/resource-nodes.js';
 import { advanceWorldClock } from '../world/simulation/world-clock.js';
-import { advanceWeather } from '../world/simulation/weather.js';
+import { harborEvent } from '../world/simulation/harbor.js';
+import { advanceWeather, getWeatherLabel } from '../world/simulation/weather.js';
 import { advanceProductionJobs } from '../world/simulation/production.js';
 import { advanceStridePhase } from '../engine/animator.js';
 import { audio } from '../engine/audio.js';
@@ -59,6 +60,10 @@ function advanceTownRules(dt, quiet = false) {
   const minutes = dt * state.worldClock.timeScale;
   advanceWorldClock(state.worldClock, dt);
   const weatherChanged = advanceWeather(state.weatherState, minutes);
+  if (weatherChanged) {
+    const tips = { rain: '雨水催着小麦和风铃草生长。', fog: '渔笼收获变慢，出门留意潮声。', windy: '风急浪高，渔笼要多等一会儿。' };
+    harborEvent(state, '天气转为' + getWeatherLabel(state.weather) + '。' + (tips[state.weather] || '海湾的视野清爽起来了。'));
+  }
   const clockDisplayKey = state.worldClock.dayIndex + ':' + Math.floor(state.worldClock.minuteOfDay);
   if (!quiet && (weatherChanged || clockDisplayKey !== lastClockDisplayKey)) {
     lastClockDisplayKey = clockDisplayKey;
@@ -69,6 +74,7 @@ function advanceTownRules(dt, quiet = false) {
   updateResourceNodes(state.resourceNodes, minutes * 60, state.weatherState);
   for (const job of advanceProductionJobs(state.productionJobs, state.inventories.buildings, minutes)) {
     const maintained = job.recipeId === 'windmill_flour' && recordMillRun(state);
+    harborEvent(state, BUILDINGS[job.buildingId].name + '完成了「' + job.name + '」，成品已入库。');
     if (quiet) continue;
     showToast(maintained ? '奥林用了一套备件维护石磨。'
       : job.name + '完成，成品已存入' + BUILDINGS[job.buildingId].name + '库存。', 2600);
@@ -239,7 +245,12 @@ export function update(dt) {
         c.hasTarget = false;
         if (c.pendingInteract) {
           const pi = c.pendingInteract; c.pendingInteract = null;
-          interactWith(pi);
+          // A resident may have left for work since this leg was planned.
+          const moved = pi.kind === 'npc' && (pi.ref.sceneId !== state.currentSceneId ||
+            Math.hypot(c.x - pi.ref.x, c.y - pi.ref.y) > pi.ref.radius);
+          if (moved && pi.stop?.residentId && (pi.stop.retries || 0) < 5) {
+            walkTo(pi.ref.sceneId, { ...pi.stop, retries: (pi.stop.retries || 0) + 1 });
+          } else interactWith(pi);
         }
       }
     } else {

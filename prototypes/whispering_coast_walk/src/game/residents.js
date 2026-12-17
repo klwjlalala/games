@@ -2,6 +2,7 @@ import { RESIDENT_DEFS } from '../config/residents.js';
 import { BUILDINGS } from '../world/definitions/buildings.js';
 import { isBuildingOpen } from '../world/queries/buildings.js';
 import { getWalletBalance } from '../world/simulation/economy.js';
+import { harborRumor } from '../world/simulation/harbor.js';
 import { commissionNews } from '../world/simulation/commissions.js';
 import { SCENES, TIME_MODES } from '../config/scenes.js';
 import { formatWorldTime } from '../world/simulation/world-clock.js';
@@ -141,6 +142,8 @@ export const RuleScheduleBrain = {
 
   respondToChat(res, userText, perception) {
     const q = (userText || '').trim();
+    const rumor = harborRumor(state, res.id);
+    if (rumor && /(街坊|听说|消息|传闻|回信|星纹)/.test(q)) return rumor;
     if (/(委托|帮忙|缺什么|缺货|送货|交货|补货|送来|记得我)/.test(q)) {
       return commissionNews(state, res.id) || '我手头还忙得过来。看看小镇手记里的委托吧，街坊们常在那儿找人帮忙。';
     }
@@ -203,7 +206,7 @@ export const RuleScheduleBrain = {
     // 5. Windflowers / Potions / Slimes
     if (/(花|风铃草|药|水|史莱姆|怪|剑|帮)/.test(q)) {
       return isLina
-        ? '风吟海岸的发光风铃草是我熬制回血药水的主材。草地上那些海风史莱姆其实不坏，只是最近被风吹得太兴奋了，稍微教训一下就会消停。'
+        ? '海岸的风铃草可以熬药。你可以拿多余的草找我换药水，接了委托就送到温室种植床。'
         : '药水可是出门散步的好东西！要是快喝完了，白天来广场杂货摊看看，莉娜熬的药水比外面卖的清甜多了。';
     }
 

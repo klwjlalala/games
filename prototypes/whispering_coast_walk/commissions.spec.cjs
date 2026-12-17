@@ -184,3 +184,73 @@ test('a conversation can open a real order and recall it without a gateway', asy
   });
   expect(result).toEqual(['herb_greenhouse', expect.stringMatching(/风铃草 ×2.*草药种植床.*10 风贝/), 80]);
 });
+
+for (const [view, route] of [['', 'tide'], ['?view=3d', 'light']]) {
+  test('a first order unlocks the harbor chapter and a persistent keepsake ' + route, async ({page}) => {
+    await boot(page, view);
+    const result = await page.evaluate(async route => {
+      const { state: s, dom } = await import('./src/state.js');
+      const { update } = await import('./src/game/update.js');
+      const { advanceDialogue, closeDialogue } = await import('./src/game/dialogue.js');
+      const { chapter } = await import('./src/world/simulation/harbor.js');
+      const { commissionProgress, activeCommission } = await import('./src/world/simulation/commissions.js');
+      const { saveGame } = await import('./src/game/save.js');
+      const check = (ok, name) => {
+        if (!ok) throw Error(name + ' / ' + s.currentSceneId + ' / ' + dom.statusToast.textContent);
+      };
+      const choose = label => {
+        advanceDialogue();
+        const option = [...dom.dialogueChoices.children].find(b => b.textContent.includes(label));
+        check(option, label + ' ' + dom.dialogueBody.textContent);
+        option.click();
+      };
+      const walk = stop => {
+        for (let i = 0; i < 2400 && !stop(); i++) update(.05);
+        check(stop(), 'walking to ' + chapter(s).title);
+      };
+      check(s.char.level === 1 && !dom.btnChapter.hidden, 'new arrival');
+      dom.btnChapter.click();
+      dom.townContent.querySelector('[data-order=herb_greenhouse] button').click();
+      dom.btnTownClose.click();
+      for (let i = 0; i < 3 && !s.dialogue.open; i++) {
+        const { source } = commissionProgress(s, activeCommission(s));
+        dom.btnOrderGuide.click();
+        walk(() => source?.collected || s.dialogue.open);
+      }
+      choose('确认交货');
+      closeDialogue();
+      check(chapter(s).step === 2, 'receipt');
+      const go = () => {
+        dom.btnChapter.click();
+        walk(() => s.dialogue.open);
+      };
+      go();
+      choose('给霍恩看');
+      closeDialogue();
+      go();
+      choose('暂时合上');
+      check(s.harbor.stage === 'log', 'postpone');
+      go();
+      choose(route === 'light' ? '循灯光' : '听潮声');
+      check(s.harbor.route === route, 'record choice');
+      go();
+      choose('海雾来信');
+      closeDialogue();
+      check(chapter(s).token && dom.btnChapter.hidden, 'ending');
+      s.char.hp = 50;
+      dom.btnTownPanel.click();
+      dom.townPanel.querySelector('[data-town-tab=harbor]').click();
+      dom.townContent.querySelector('.harbor-next').click();
+      const used = dom.townContent.querySelector('.harbor-next').disabled;
+      check(saveGame(), 'save');
+      return [s.harbor.stage, s.harbor.route, s.char.level, s.char.hp, used];
+    }, route);
+    expect(result).toEqual(['done', route, 2, 80, true]);
+    await page.reload();
+    await expect(page.locator('#loadingOverlay')).toHaveClass(/hidden/, {timeout: 20000});
+    await page.click('#btnTownPanel');
+    await page.click('[data-town-tab=harbor]');
+    await expect(page.locator('.harbor-next')).toHaveText('明日再用');
+    await expect(page.locator('.harbor-chapter')).toContainText(route === 'light' ? '琥珀灯芯' : '白螺哨');
+  });
+}

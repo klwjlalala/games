@@ -6,7 +6,8 @@ import { SCENES, SLIME_SPAWNS, TIME_MODES } from '../config/scenes.js';
 import { drawPortraitToCanvas } from '../engine/assetLoader.js';
 import { audio } from '../engine/audio.js';
 import { buildNavGrid, updateSceneRect } from '../engine/nav.js';
-import { curScene, dom, showToast, state } from '../state.js';
+import { chapter, chooseSignal, harborRumor, speakForChapter } from '../world/simulation/harbor.js';
+import { curScene, dom, showToast, state, tour } from '../state.js';
 import { canAddItems, getItemCount, removeItem, transferItems } from '../world/entities/inventory.js';
 import { RESOURCE_SPAWNS } from '../world/definitions/resource-spawns.js';
 import { RESOURCE_DEFS } from '../world/definitions/resources.js';
@@ -14,7 +15,7 @@ import { formatWorldTime } from '../world/simulation/world-clock.js';
 import { getWeatherIcon, getWeatherLabel, isAdverseWeather } from '../world/simulation/weather.js';
 import { createResourceNode, harvestResourceNode } from '../world/entities/resource-nodes.js';
 import { ITEMS } from '../world/definitions/items.js';
-import { COMMISSIONS, acceptCommission, activeCommission, commissionAvailable, commissionNews, commissionProgress } from '../world/simulation/commissions.js';
+import { COMMISSIONS, acceptCommission, activeCommission, commissionAvailable, commissionNews, commissionProgress, spendableCount } from '../world/simulation/commissions.js';
 import { saveGame } from './save.js';
 import { recordResidentMemory, RuleScheduleBrain } from './residents.js';
 
@@ -192,11 +193,16 @@ export function gainExperience(amount) {
 export function updateQuestUI() {
   const j = state.journal;
   const order = activeCommission(state);
+  const story = chapter(state);
+  dom.btnChapter.hidden = !!order || !!tour || story.step === 5;
+  dom.btnChapter.textContent = story.step === 1 ? '初到风车港 · 接第一单  ›' : '海雾来信 · ' + story.action + '  ›';
   dom.btnOrderGuide.hidden = !order;
   if (order) {
     const progress = commissionProgress(state, order);
-    dom.btnOrderGuide.textContent = (progress.ready ? '交货 · ' + order.desk :
-      '委托 · ' + order.item + ' ' + progress.count + '/' + order.quantity) + '  ›';
+    const closed = !isBuildingOpen(order.building, TIME_MODES[state.timeIndex].id);
+    dom.btnOrderGuide.textContent = (progress.ready ? (closed ? '已打烊 · ' : '交货 · ') + order.desk :
+      (progress.source ? '前往采集 · ' : '再生 ' + progress.wait + ' 分钟 · ') +
+      order.item + ' ' + progress.count + '/' + order.quantity) + '  ›';
   }
   dom.questTitle.textContent = '旅人手记 · 海湾听闻';
   dom.questList.replaceChildren();
@@ -214,18 +220,22 @@ export function updateQuestUI() {
   };
 
   if (!j.metLina && !j.metHorn) {
-    addRow('海雾搁浅苏醒，自由漫步或找居民聊聊', '✦');
+    addRow('海雾来信', story.title);
   }
 
   const nearby = state.residents.filter(res => res.sceneId === state.currentSceneId);
   if (nearby.length) addRow('此处居民', nearby.map(res => res.shortName).join('、'));
   else addRow('打开小镇手记，查看居民去向', '◇');
 
-  if (j.favorStatus === 'offered' || j.flowersCollected > 0 || j.slimesDefeated > 0) {
-    const fCount = j.flowersCollected;
-    const sCount = state.slimes.filter(s => !s.alive).length;
-    addRow('海岸风铃草', fCount + '/3', fCount >= 3);
-    addRow('调皮史莱姆', sCount + '/3', sCount >= 3);
+  if (order) {
+    const { count, ready } = commissionProgress(state, order);
+    addRow(ready ? '交货 · ' + order.desk : order.title, order.item + ' ' + count + '/' + order.quantity, ready);
+  } else if (j.favorStatus === 'offered') {
+    addRow('找莉娜换药水', '风铃草 1 株起');
+  }
+  if (!state.explorer?.active && j.slimesDefeated > 0) {
+    const count = state.slimes.filter(s => !s.alive).length;
+    addRow('海岸见闻 · 史莱姆', count + '/' + state.slimes.length, count === state.slimes.length);
   }
 }
 
@@ -315,15 +325,13 @@ export function openBuildingStorage(building, workstation) {
     return false;
   };
   for (const [id, needed] of Object.entries(recipe?.inputs || {})) {
-    const order = activeCommission(state);
-    if (order?.buildingId === building.id && order.itemId === id) continue;
-    const count = Math.min(needed, getItemCount(state.inventory, id));
+    const count = Math.min(needed, spendableCount(state, id));
     if (!count) continue;
     choices.push({
       label: '捐给工位 ' + ITEMS[id].name + ' ×' + count,
       action: () => {
         if (!stillOpen()) return;
-        if (!transferItems(state.inventory, storage, id, count)) {
+        if (count > spendableCount(state, id) || !transferItems(state.inventory, storage, id, count)) {
           showToast('材料不足或工位已满。');
           return;
         }
@@ -388,7 +396,7 @@ export function advanceDialogue() {
 
 function exchangeFlowersWithLina(res) {
   const basket = state.inventories.residents.lina;
-  const gained = Math.min(3, getItemCount(state.inventory, 'windflower'), getItemCount(basket, 'windflower_potion'));
+  const gained = Math.min(3, spendableCount(state, 'windflower'), getItemCount(basket, 'windflower_potion'));
   if (gained <= 0) return;
   if (!canAddItems(state.inventory, 'windflower_potion', gained) || !canAddItems(basket, 'windflower', gained)) {
     showToast('背包空间不足，先整理药水再来兑换。', 2200);
@@ -400,6 +408,7 @@ function exchangeFlowersWithLina(res) {
   state.journal.favorStatus = 'helped';
   const c = state.char;
   gainExperience(25);
+  saveGame();
   updateHpUI();
   updateQuestUI();
   recordResidentMemory(res, `ASTRA 帮忙采来了 ${gained} 株风铃草，送了ta几瓶药水。`);
@@ -423,7 +432,47 @@ export function takeCommission(order, resident) {
   return true;
 }
 
+export function readSignalLog() {
+  if (state.harbor.stage !== 'log') return false;
+  const options = [['light', '循灯光 · 请巴顿试灯'], ['tide', '听潮声 · 请芬恩辨音']].map(([route, label]) => ({
+    label, action() {
+      if (!chooseSignal(state, route)) return;
+      saveGame();
+      closeDialogue();
+      updateQuestUI();
+      showToast('线索已记下 · ' + chapter(state).action);
+    }
+  }));
+  options.push({ label: '暂时合上日志', action: closeDialogue });
+  openDialogue([{ speaker: '旧港 · 灯塔航海日志', side: 'left', showLeft: true, showRight: false,
+    text: '「雾起的第三夜，我们收到两种问候。灯光一长两短，螺哨两短一长。」\n纸上的针孔正好叠成一颗星。页缝里落下一片白螺壳。你想用哪种方式回信？' }], options);
+  return true;
+}
+
 function commissionChoices(res, choices) {
+  const story = chapter(state);
+  if (story.resident === res.id) {
+    choices.unshift({ label: '海雾来信 · ' + story.question, gold: true, action() {
+      if (!state.dialogue.open || state.dialogue.residentId !== res.id) return;
+      const result = speakForChapter(state, res);
+      if (!result) return;
+      recordResidentMemory(res, result.note);
+      if (result.ending) {
+        gainExperience(60);
+        audio.playChime(state.harbor.route === 'light' ? [392, 523, 659] : [659, 523, 392]);
+      }
+      saveGame();
+      updateQuestUI();
+      const footer = result.ending ? '\n\n第一章完 · 经验 +60 · 在手记「港湾」使用' + chapter(state).token : '';
+      openDialogue([{ speaker: res.name, side: 'right', showLeft: true, showRight: true,
+        text: result.answer + footer }], [{ label: result.ending ? '收好信物' : '去旧港看看', action: closeDialogue }], res.assetKey, res.id);
+    }});
+  }
+  const rumor = harborRumor(state, res.id);
+  if (rumor) choices.splice(-1, 0, { label: '听听街坊的消息', action: () =>
+    openDialogue([{ speaker: res.name, side: 'right', showLeft: true, showRight: true, text: rumor }],
+      [{ label: '我记住了', action: closeDialogue }], res.assetKey, res.id) });
+
   const order = COMMISSIONS.find(candidate => candidate.residentId === res.id);
   if (!order) return choices;
   const ask = {
@@ -461,7 +510,7 @@ export function talkToResident(res) {
     recordResidentMemory(res, `${timeLabel}在${curScene().name}与 ASTRA 打了招呼。`);
     updateQuestUI();
 
-    const collectedCount = getItemCount(state.inventory, 'windflower');
+    const collectedCount = spendableCount(state, 'windflower');
     let greeting;
     if (firstMeet) {
       greeting = '你醒啦！刚才我在海岸浅滩采草药时，发现你被外海漂来的银白海雾冲到了岸边。别担心，风车港是个很安稳的地方，先在这里慢慢休养吧。';
@@ -474,6 +523,8 @@ export function talkToResident(res) {
     }
 
     const choices = [];
+    const reserved = getItemCount(state.inventory, 'windflower') - collectedCount;
+    if (reserved) greeting += '\n我替你留着委托要用的 ' + reserved + ' 株草。交货请送到温室的种植床。';
     const exchangeCount = Math.min(3, collectedCount, getItemCount(state.inventories.residents.lina, 'windflower_potion'));
     if (exchangeCount > 0) {
       choices.push({
@@ -482,17 +533,17 @@ export function talkToResident(res) {
         action: () => exchangeFlowersWithLina(res)
       });
     }
-    if (state.journal.favorStatus === 'none') {
+    if (state.journal.favorStatus === 'none' && !activeCommission(state) && !exchangeCount) {
       choices.push({
-        label: '顺手帮忙采风铃草、赶走史莱姆',
+        label: '问问风铃草怎么换药水',
         gold: true,
         action: () => {
           state.journal.favorStatus = 'offered';
           updateQuestUI();
-          recordResidentMemory(res, 'ASTRA 说会顺手帮忙照看海岸的风铃草和史莱姆。');
+          recordResidentMemory(res, '告诉 ASTRA 可以用多余的风铃草换药水。');
           openDialogue([{
             speaker: res.name, side: 'right', showLeft: true, showRight: true,
-            text: '呀，那可帮大忙了！不用急着赶时间，路上顺便采点风铃草回来，我药篮里留了三瓶药水给你。'
+            text: '一株风铃草可以找我换一瓶药水，换完就要等我补货了。接了温室的委托，记得把预留的草送到种植床。'
           }], [{ label: '好，我顺路看看', action: closeDialogue }], res.assetKey, res.id);
         }
       });
