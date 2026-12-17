@@ -75,7 +75,7 @@ const tourStops = {
   street: ['inn_street',-36.4,-34.2,0,-.055,9.5],
   town: ['town',-.8,3.6,-.11,-.04,7.35],
   pier: ['old_pier',55.6,16.25,.07,-.04,10],
-  hill: ['windmill_hill',24.65,-33.4,.04,-.24,10.5],
+  hill: ['windmill_hill',24,-33.4,.04,-.32,11.6],
   beacon: ['old_pier',52,24,.84,-.18,11],
   coast: ['coast',-59,22,-.18,.025,7.8],
   shore: ['coast', -50, 34.7, 2.23, .19, 5.7],

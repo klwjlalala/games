@@ -252,3 +252,80 @@ export function groundMaterial(pavingMap, nature, wash) {
   };
   return mat;
 }
+
+// Crossed stalks, separate kernels and tapered awns. Pivot the stalk at soil
+// level so heights can vary independently of the hillside.
+export function wheatStalk(lite = false) {
+  const positions = [], colors = [], indices = [];
+  const color = new T.Color();
+  function ribbon(angle, rows) {
+    const first = positions.length / 3;
+    for (const [i, [x, y, width, tint]] of rows.entries()) {
+      color.set(tint);
+      for (const sign of [-1, 1]) {
+        const u = x + sign * width;
+        positions.push(Math.cos(angle) * u + 0.047 * y * y, y, Math.sin(angle) * u);
+        colors.push(color.r, color.g, color.b);
+      }
+      const j = first + 2 * i;
+      if (i > 0) {
+        indices.push(j - 2, j - 1, j);
+        if (width > 0) indices.push(j, j - 1, j + 1);
+      }
+    }
+  }
+  for (const a of [0, Math.PI / 2]) {
+    ribbon(a, [[0, -0.05, 0.017, 0x658033], [0, 0.57, 0.012, 0xd8b337], [0, 0.92, 0.008, 0xffc759]]);
+    for (let i = 0; i < 7; i++) {
+      const s = i % 2 ? 1 : -1, y = 0.615 + i * 0.041;
+      if (lite) {
+        ribbon(a, [[s * 0.012, y, 0.022, 0xe99329], [s * 0.043, y + 0.114, 0, 0xffef96]]);
+        continue;
+      }
+      ribbon(a, [[s * 0.009, y, 0.009, 0xc57b21], [s * 0.021, y + 0.045, 0.026, 0xffc24e],
+        [s * 0.039, y + 0.091, 0, 0xffeda1]]);
+    }
+    for (const s of [-1, 1]) {
+      ribbon(a, [[s * 0.02, 0.869, 0.009, 0xffbd40], [s * 0.059, 1.025, 0, 0xfff3c2]]);
+    }
+  }
+  for (let i = 0; i < 4; i++) {
+    const y = 0.036 + 0.113 * i;
+    if (lite) {
+      ribbon(2.42 * i, [[0, y, 0.042, 0x8d982b], [0.224, y + 0.31, 0, 0xffdc5b]]);
+      continue;
+    }
+    ribbon(2.42 * i, [[0, y, 0.009, 0x789338], [0.099, y + 0.206, 0.044, 0xc5b332],
+      [0.237, y + 0.248, 0, 0xffd253]]);
+  }
+  const geometry = new T.BufferGeometry();
+  geometry.setAttribute('position', new T.Float32BufferAttribute(positions, 3));
+  geometry.setAttribute('color', new T.Float32BufferAttribute(colors, 3));
+  geometry.setIndex(indices);
+  return geometry;
+}
+
+export function wheatMaterial(wind) {
+  // Vertex colours carry the shading so that both sides of the thin leaves
+  // stay golden. Apply wind in world space after the random per-stalk yaw.
+  const material = new T.MeshBasicMaterial({ vertexColors: true, side: T.DoubleSide });
+  material.onBeforeCompile = (shader) => {
+    Object.assign(shader.uniforms, wind);
+    shader.vertexShader = 'uniform float elapsed,breeze;\n' + shader.vertexShader.replace(
+      '#include <project_vertex>',
+      `vec4 mvPosition = instanceMatrix * vec4(transformed,1.);
+      vec3 root = instanceMatrix[3].xyz;
+      float phase = root.x*.63 + root.z*.37 - elapsed*2.;
+      float flex = pow(max(0., position.y), 2.) * breeze;
+      mvPosition.x += flex * (.107*sin(phase)+.037*cos(phase*2.3)+.083);
+      mvPosition.z += flex * .052 * sin(phase*.89);
+      mvPosition = modelViewMatrix * mvPosition;
+      gl_Position = projectionMatrix * mvPosition;`,
+    );
+    shader.fragmentShader = 'uniform vec3 meadowLight;\n' + shader.fragmentShader.replace(
+      '#include <color_fragment>',
+      '#include <color_fragment>\ndiffuseColor.rgb *= meadowLight;',
+    );
+  };
+  return material;
+}

@@ -1,3 +1,4 @@
+import { millWheel, signalTower } from './landmarks.js';
 import { gulls } from './gulls.js';
 import * as T from './vendor/three.module.min.js';
 import {
@@ -15,7 +16,7 @@ import {
 
 import { shoreline, horizon } from './nature.js';
 import { grove } from './grove.js';
-import { meadow, groundMaterial } from './meadow.js';
+import { meadow, groundMaterial, wheatStalk, wheatMaterial } from './meadow.js';
 import { BUILDINGS } from '../world/definitions/buildings.js';
 import { villageBatch } from './library.js';
 import { modular } from './town.js';
@@ -24,7 +25,8 @@ import { daylight } from './daylight.js';
 
 const TAU = Math.PI * 2;
 const shapes = {
-  blade: new T.TetrahedronGeometry(0.5),
+  wheat: wheatStalk(),
+  lightWheat: wheatStalk(true),
   box: new T.BoxGeometry(),
   leaf: new T.DodecahedronGeometry(0.5, 0),
   stone: new T.IcosahedronGeometry(0.5, 0),
@@ -51,7 +53,8 @@ export function kit(parent, casts = true, windows = null, wind = null, stonework
       let surface = mat;
       if (shape === 'masonry') surface = stonework;
       if (shape === 'glass') surface = windows;
-      if (wind && (shape === 'blade' || shape === 'leaf')) {
+      if (shape === 'wheat' || shape === 'lightWheat') surface = wheatMaterial(wind);
+      if (wind && shape === 'leaf') {
         surface = mat.clone();
         surface.onBeforeCompile = (shader) => {
           Object.assign(shader.uniforms, wind);
@@ -63,7 +66,7 @@ export function kit(parent, casts = true, windows = null, wind = null, stonework
               vec3 transformed=position;
               vec3 origin=instanceMatrix[3].xyz;
               float gust=sin(origin.x*.63+origin.z*.37-elapsed*2.);
-              transformed.x+=(position.y+.52)*breeze*(gust+.6)*${shape === 'leaf' ? '.033' : '.74'};
+              transformed.x+=(position.y+.52)*breeze*(gust+.6)*.033;
           `,
             );
         };
@@ -320,38 +323,10 @@ function village(scene, add, random, library) {
       if (!library) pole(0xc5a384, 0, 0.35, 0, w + 0.24, 1.25, w + 0.24);
       pole(wood, 0, h - 0.3, 0, w * 0.87, 0.42, w * 0.87);
       if (!mill) {
-        pole(0xcb4c32, 0, h * 0.62, 0, w * 0.9, 1.8, w * 0.9);
-        pole(0xffc65a, 0, h + 1, 0, 2.6, 2, 2.6);
-        box(glass, 0, h + 1, 0, 2.28, 1.9, 2.3);
-        for (let i = 0; i < 8; i++)
-          pole(dark, Math.cos((i * Math.PI) / 4) * 1.34, h + 1, Math.sin((i * Math.PI) / 4) * 1.34, 0.12, 2, 0.12);
-        pole(dark, 0, h, 0, 4.7, 0.32, 4.7);
+        signalTower(part, h, glass);
       } else {
-        rotor.position.set(x, y + h - 1, z + 3.35);
-        const blades = kit(rotor);
-        for (let i = 0; i < 4; i++) {
-          const a = (i * Math.PI) / 2;
-          const arm = (color, u, v, b, l, r) =>
-            blades.add(
-              'box',
-              color,
-              u * Math.cos(a) - v * Math.sin(a),
-              v * Math.cos(a) + u * Math.sin(a),
-              r,
-              b,
-              l,
-              0.14,
-              0,
-              0,
-              a,
-            );
-          arm(wood, 0, 3.6, 0.25, 7.6, 0);
-          arm(ivory, 0.78, 4.7, 1.34, 5.15, -0.085);
-          for (let j = 0; j <= 5; j++) arm(wood, 0.76, 2.15 + j * 1.02, 1.6, 0.09, 0.02);
-          arm(wood, 1.47, 4.7, 0.09, 5.2, 0.02);
-        }
-        blades.add('pole', wood, 0, 0, -0.28, 1.1, 2, 1.1, Math.PI / 2);
-        blades.finish();
+        rotor.position.set(x, y + h - 1, z + 3.69);
+        millWheel(rotor, kit(rotor));
       }
       if (library) continue;
       part('cone', 0xb4452b, 0, h + (mill ? 1.52 : 2.9), 0, w * 1.07, mill ? 3.7 : 2, w * 1.07);
@@ -528,7 +503,7 @@ function village(scene, add, random, library) {
   return rotor;
 }
 
-function wilds(solid, field, world, rng, shadow, place, plant, coast, bush) {
+function wilds(solid, field, world, rng, shadow, place, plant, coast, bush, lite) {
   const pick = (list) => list[Math.floor(rng() * list.length)];
   const greens = [0x46824a, 0x628e38, 0x91b438, 0x79ac3e, 0x518f43];
   const rocks = [0x9b8c78, 0xa59980, 0xc1b196, 0xd4b68e];
@@ -736,9 +711,10 @@ function wilds(solid, field, world, rng, shadow, place, plant, coast, bush) {
   }
   for (let i = 0; i < 1300; i++) {
     const x = 24 + rng() * 14,
-      z = -40 + Math.floor(rng() * 14) * 0.7;
+      z = -40 + Math.floor(rng() * 14) * 0.7 + 0.24 * Math.sin(i * 8.173);
     const y = height(x, z);
-    field('blade', i % 2 ? 0xe8ac34 : 0xffcc49, x, y + 0.38, z, 0.28, 1.26, 0.31, 0.16);
+    const h = 0.9 + 0.13 * Math.sin(i * 13.727) + 0.059 * Math.cos(x * z);
+    field(lite ? 'lightWheat' : 'wheat', [0xffedce, 0xffd78e, 0xfffbea, 0xf9dfab][i % 4], x, y, z, 1.13, h, 1.13, 0, i * 2.4);
   }
   for (const [ax, az, dx, dz, n] of [
     [-47, 23, 2, -1, 6],
@@ -816,7 +792,7 @@ export function scenery(scene, world, lite, library, nature) {
   const rotor = village(scene, solid.add, random, library);
   const batch = library && villageBatch(library, scene, windows);
   const trees = nature && grove(scene, wind, nature, lite, ocean.sunDir);
-  wilds(solid.add, field.add, world, random, shadow, batch?.place, trees?.plant, coast, trees?.bush);
+  wilds(solid.add, field.add, world, random, shadow, batch?.place, trees?.plant, coast, trees?.bush, lite);
   coast?.finish(trees.plant);
   trees?.finish();
   const district = library && street(scene, library, world, batch.place, solid.add, shopFront);

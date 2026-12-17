@@ -1,4 +1,5 @@
 import * as T from './vendor/three.module.min.js';
+import { beaconBeam } from './landmarks.js';
 import { clamp, buildings, height } from './land.js';
 
 function skyDome() {
@@ -94,6 +95,8 @@ function lanterns(scene) {
 export function daylight(scene, windows, wind, ocean) {
   const sky = skyDome(),
     lamps = lanterns(scene);
+  const [, bx, bz] = buildings.find(([id]) => id === 'beacon');
+  const sweep = beaconBeam(scene, bx, height(bx, bz) + 14.05, bz);
   scene.add(sky);
   const sun = new T.DirectionalLight(0xffe4b6, 2.12);
   sun.castShadow = true;
@@ -143,6 +146,7 @@ export function daylight(scene, windows, wind, ocean) {
     tone(fill.color, 0xd6ebff, 0xffd2c0, 0x8baeff, 0xd9efff);
     tone(fill.groundColor, 0xe2c292, 0xc58b75, 0x605d8b);
     lamps.value = clamp(night + 0.67 * amber, 0, 1);
+    sweep(time, lamps.value, cloud, camera);
     windows.emissive.set(0xffad43).multiplyScalar(lamps.value * 1.4);
     wind.elapsed.value = time;
     wind.breeze.value = weather === 'windy' ? 1.55 : weather === 'rain' ? 1 : 0.59;

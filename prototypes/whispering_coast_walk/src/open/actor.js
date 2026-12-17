@@ -1,4 +1,5 @@
 import * as T from './vendor/three.module.min.js';
+import { outfit, pouch } from './outfits.js';
 import { portrait, complexion, trim } from './tailoring.js';
 import { clamp, ground } from './land.js';
 
@@ -8,6 +9,7 @@ const ball = new T.SphereGeometry(0.5, 10, 8),
 const roll = new T.CylinderGeometry(0.5, 0.5, 1, 12),
   flare = new T.CylinderGeometry(0.36, 0.5, 1, 12);
 
+const apron = new T.CylinderGeometry(0.36, 0.5, 1, 12, 1, true, Math.PI / 2, Math.PI);
 const fabric = new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide });
 const palette = {
   lina: [0x287e72, 0x82401e, 0xf7cb75],
@@ -25,9 +27,7 @@ const leather = 0x522b1f,
   dark = 0x2a2130;
 const TAU = 2 * Math.PI;
 function tailor() {
-  let blinking = false;
-  const blink = [],
-    bones = [],
+  const bones = [],
     positions = [],
     colors = [],
     indices = [],
@@ -60,7 +60,6 @@ function tailor() {
     for (let i = 0; i < attrs.position.count; i++) {
       v.fromBufferAttribute(attrs.position, i).applyMatrix4(m);
       positions.push(v.x, v.y, v.z);
-      blink.push(0, blinking ? b.matrixWorld.elements[13] + 0.181 - v.y : 0, 0);
       v.fromBufferAttribute(attrs.normal, i).applyNormalMatrix(normal);
       normals.push(v.x, v.y, v.z);
       const shade = attrs.color?.getX(i) ?? 1;
@@ -79,8 +78,6 @@ function tailor() {
     geo.setAttribute('skinIndex', new T.Uint16BufferAttribute(joints, 4));
     geo.setAttribute('skinWeight', new T.Float32BufferAttribute(weights, 4));
     geo.setIndex(indices);
-    geo.morphTargetsRelative = true;
-    geo.morphAttributes.position = [new T.Float32BufferAttribute(blink, 3)];
     const mesh = new T.SkinnedMesh(geo, fabric);
     mesh.add(bones[0]);
     mesh.updateMatrixWorld(true);
@@ -89,22 +86,18 @@ function tailor() {
     mesh.boundingSphere = new T.Sphere(new T.Vector3(0, 1.4, 0), 2.1);
     return mesh;
   }
-  return {
-    joint,
-    sew,
-    fit,
-    eyelids(value) {
-      blinking = value;
-    },
-  };
+  return { joint, sew, fit };
 }
 
 const travelBlue = 0x135997;
 function mantle() {
-  const geo = new T.PlaneGeometry(1, 1, 44, 36);
+  const geo = new T.PlaneGeometry(1, 1, 60, 48);
   const { uv, position } = geo.attributes;
   const shades = [];
-  const cloth = new T.Color(travelBlue),
+  const ocean = new T.Color(0x117eae),
+    blue = new T.Color(travelBlue),
+    cloth = new T.Color(),
+    jewel = new T.Color(0x67e4db),
     embroidery = new T.Color(0xf3c657);
   for (let i = 0; i < uv.count; i++) {
     const u = uv.getX(i) * 2 - 1,
@@ -116,10 +109,14 @@ function mantle() {
       -t * (0.98 - 0.14 * u * u + 0.017 * fold),
       0.07 + t * (0.12 + 0.038 * fold) - u * u * 0.16,
     );
-    const s = 0.81 + 0.18 * fold;
-    const edge = Math.abs(u) > 0.9 || t > 0.965 || (t > 0.893 && t < 0.929);
-    const star = Math.abs(Math.abs(u) - 0.73) + Math.abs(t - 0.797) * 2 < 0.125;
-    const thread = edge || star ? embroidery : cloth;
+    // Keep the entire compass woven into the fabric, including during jumps.
+    const x = Math.abs(u), y = Math.abs(t - 0.77) * 2.1;
+    const s = (0.84 + 0.16 * fold) * (0.52 + 0.48 * Math.min(1, t * 1.7));
+    const edge = x > 0.946 || t > 0.966 || (t > 0.902 && t < 0.926);
+    const points = Math.min(2.5 * x + y, x + 2.5 * y) < 0.267;
+    const gem = Math.abs(x - 0.73) + y < 0.128;
+    const rim = x + y < 0.185;
+    const thread = x + y < 0.102 ? jewel : edge || points || rim || gem ? embroidery : cloth.lerpColors(blue, ocean, t * t);
     shades.push(thread.r * s, thread.g * s, thread.b * s);
   }
   geo.setAttribute('color', new T.Float32BufferAttribute(shades, 3));
@@ -144,7 +141,7 @@ function shadow() {
 }
 
 export function figure(id) {
-  const { joint, sew, fit, eyelids } = tailor();
+  const { joint, sew, fit } = tailor();
   const skin = complexion(id);
   const [coat, hair, accent] = palette[id] ?? [travelBlue, 0x612e1c, 0xe89c37];
   const root = new T.Group();
@@ -155,17 +152,20 @@ export function figure(id) {
   const hip = joint(null, 'hips', 0, 0.83, 0);
   const spine = joint(hip, 'spine', 0, 0.106, 0);
   const head = joint(spine, 'head', 0, 0.5, 0);
+  // The eye pivot avoids allocating a morph texture as wide as the full outfit.
+  const eyelids = joint(head, 'eyelids', 0, 0.181, 0);
+  const scabbard = id ? null : joint(spine, 'scabbard', -0.312, 0.295, 0.444);
   const neck = joint(spine, 'cape', 0, 0.42, 0.16);
   const hem = joint(neck, 'hem', 0, -0.42, 0.095);
   const oval = (b, c, ...args) => sew(b, ball, c, ...args);
   portrait({ sew, head, eyelids }, id, hair, coat);
-  if (['nia', 'lina', 'orin'].includes(id)) {
+  if (id === 'lina') {
     oval(head, 0xf5c564, 0, 0.476, 0, 0.995, 0.078, 0.94);
     sew(head, flare, 0xe7ad4c, 0, 0.566, 0, 0.645, 0.23, 0.606);
     sew(head, roll, coat, 0, 0.521, 0, 0.644, 0.062, 0.609);
   } else if (id === 'finn' || id === 'barton') {
     oval(head, coat, 0, 0.48, 0.02, 0.686, 0.286, 0.65);
-    sew(head, roll, accent, 0, 0.449, 0, 0.638, 0.065, 0.632);
+    sew(head, roll, accent, 0, 0.449, 0, 0.683, 0.065, 0.669);
     if (id === 'barton') oval(head, dark, 0, 0.444, -0.277, 0.55, 0.047, 0.293);
   } else if (id === 'mara') oval(head, hair, 0, 0.45, 0.248, 0.368, 0.381, 0.363);
   if (id === 'barton' || id === 'orin') oval(head, hair, 0, 0.044, -0.12, 0.42, 0.237, 0.269);
@@ -173,17 +173,16 @@ export function figure(id) {
   sew(spine, roll, leather, 0, 0.006, 0, 0.527, 0.115, 0.409);
   sew(spine, box, buckle, 0, 0, -0.204, 0.106, 0.072, 0.033);
   oval(spine, coat, 0, 0.423, 0, 0.723, 0.204, 0.513);
+  outfit({ sew, head, spine, box, roll, scabbard }, id, coat, hair);
   trim({ sew, spine, box, oval }, id, coat, accent);
   if (!id) {
     sew(neck, cape, 0xffffff, 0, 0, 0, 1, 1, 1, 0, 0, 0, hem);
 
-    sew(hem, box, buckle, 0, -0.364, 0.192, 0.128, 0.128, 0.026, 0, 0, Math.PI / 4);
-    sew(hem, box, 0x39a9cb, 0, -0.364, 0.21, 0.076, 0.076, 0.018, 0, 0, Math.PI / 4);
-    sew(spine, box, leather, 0, 0.173, 0.32, 0.455, 0.404, 0.226);
-    sew(spine, box, 0x9a4f23, 0, 0.182, 0.358, 0.414, 0.386, 0.18);
-    sew(spine, box, 0xbf702e, 0, 0.282, 0.402, 0.477, 0.194, 0.144);
-    sew(spine, box, leather, 0, 0.211, 0.477, 0.088, 0.198, 0.032);
-    sew(spine, box, buckle, 0, 0.161, 0.503, 0.086, 0.067, 0.023);
+    sew(spine, pouch, leather, 0, 0.173, 0.32, 0.455, 0.404, 0.226);
+    sew(spine, pouch, 0x9a4f23, 0, 0.182, 0.358, 0.414, 0.386, 0.18);
+    sew(spine, pouch, 0xbf702e, 0, 0.282, 0.402, 0.477, 0.194, 0.144);
+    sew(spine, pouch, leather, 0, 0.211, 0.477, 0.088, 0.198, 0.032);
+    sew(spine, pouch, buckle, 0, 0.161, 0.503, 0.086, 0.067, 0.023);
     sew(spine, roll, accent, 0, 0.467, 0.32, 0.178, 0.684, 0.178, 0, 0, Math.PI / 2);
     for (const s of [-1, 1]) {
       sew(spine, roll, leather, s * 0.19, 0.467, 0.32, 0.194, 0.049, 0.194, 0, 0, Math.PI / 2);
@@ -191,13 +190,13 @@ export function figure(id) {
       sew(spine, box, leather, s * 0.213, 0.244, -0.145, 0.051, 0.41, 0.074, 0, 0, -s * 0.18);
     }
   } else if (['horn', 'garrick', 'mara', 'lina'].includes(id)) {
-    sew(spine, flare, accent, 0, 0.064, -0.084, 0.449, 0.616, 0.346);
+    sew(spine, apron, accent, 0, 0.064, -0.084, 0.477, 0.616, 0.363);
     sew(spine, box, leather, 0, 0.045, -0.27, 0.262, 0.135, 0.035);
   }
   // Dress each resident for work, retaining their silhouette from the back.
   if (id === 'nia' || id === 'lina') {
-    for (const side of [-1, 1]) {
-      const locks = id === 'nia' ? 6 : 4;
+    if (id === 'lina') for (const side of [-1, 1]) {
+      const locks = 4;
       for (let j = 0; j < locks; j++)
         oval(head, hair, side * (0.203 + 0.019 * (j % 2)), 0.15 - j * 0.071, 0.18, 0.117, 0.159, 0.12);
       sew(head, roll, coat, side * 0.205, 0.206 - locks * 0.071, 0.18, 0.121, 0.049, 0.119);
@@ -218,7 +217,7 @@ export function figure(id) {
     sew(spine, roll, accent, 0, -0.333, 0, 0.625, 0.045, 0.507);
     for (const side of [-1, 1]) {
       oval(head, buckle, 0.264 * side, 0.097, 0, 0.048, 0.082, 0.052);
-      oval(head, coat, 0.062 * side, 0.475, 0.37, 0.152, 0.081, 0.063, 0, 0, 0.39 * side);
+      oval(head, buckle, 0.023 * side, 0.475, 0.44, 0.078, 0.088, 0.093);
     }
   }
   if (id === 'garrick') {
@@ -242,7 +241,7 @@ export function figure(id) {
       sew(spine, box, accent, side * 0.133, 0.236, -0.199, 0.042, 0.351, 0.041, 0, 0, -side * 0.4);
       oval(spine, buckle, side * 0.095, 0.124, -0.218, 0.036, 0.036, 0.024);
     }
-    sew(head, box, cream, 0, 0.458, -0.32, 0.086, 0.069, 0.012, 0, 0, 0.785);
+    if (id === 'finn') sew(head, box, cream, 0, 0.458, -0.338, 0.086, 0.069, 0.012, 0, 0, 0.785);
   }
   if (!id) {
     // Rolled map, stitching, shoulder fasteners and layered side-swept fringe.
@@ -252,8 +251,8 @@ export function figure(id) {
       sew(spine, box, 0x773e22, side * 0.151, 0.112, 0.451, 0.037, 0.199, 0.027);
       sew(spine, box, buckle, side * 0.151, 0.114, 0.471, 0.057, 0.046, 0.016);
     }
-    sew(spine, roll, cream, -0.273, 0.154, 0.32, 0.09, 0.356, 0.095, -0.18);
-    sew(spine, roll, leather, -0.273, 0.168, 0.32, 0.102, 0.066, 0.105, -0.18);
+    sew(spine, roll, cream, 0.273, 0.154, 0.32, 0.09, 0.356, 0.095, -0.18);
+    sew(spine, roll, leather, 0.273, 0.168, 0.32, 0.102, 0.066, 0.105, -0.18);
   }
   const limbs = [-1, 1].map((s) => {
     const side = s < 0 ? 'L' : 'R';
@@ -268,7 +267,7 @@ export function figure(id) {
     sew(shin, roll, 0x995124, 0, -0.126, 0, 0.227, 0.073, 0.234);
     oval(foot, leather, 0, -0.016, -0.055, 0.208, 0.172, 0.35);
     oval(foot, dark, 0, -0.082, -0.058, 0.217, 0.065, 0.369);
-    oval(arm, id ? coat : cream, 0, -0.137, 0, 0.194, 0.406, 0.207);
+    oval(arm, !id || id === 'lina' || id === 'mara' ? cream : coat, 0, -0.137, 0, 0.194, 0.406, 0.207);
     sew(elbow, roll, id ? accent : leather, 0, -0.117, 0, 0.159, 0.205, 0.166);
     sew(elbow, roll, id ? coat : 0xca823d, 0, -0.032, 0, 0.169, 0.055, 0.182);
     oval(elbow, id ? skin : leather, 0, -0.258, -0.01, 0.155, 0.194, 0.172);
@@ -305,7 +304,7 @@ export function figure(id) {
   function animate(dt, speed, time, air = 0, gather = 0, surface = ground, carrying = false) {
     parcel.visible = carrying;
     const blinkTime = (time + blinkPhase) % 4.31;
-    mesh.morphTargetInfluences[0] = 0.93 * Math.max(0, 1 - Math.abs(blinkTime - 3.35) / 0.105);
+    eyelids.scale.y = 1 - 0.93 * Math.max(0, 1 - Math.abs(blinkTime - 3.35) / 0.105);
     const { x, z, y } = root.position,
       yaw = root.rotation.y;
     const sin = Math.sin(yaw),
@@ -334,6 +333,7 @@ export function figure(id) {
     spine.rotation.y += look * 0.037 * Math.sin(idle * 1.4);
     neck.rotation.x = -0.03 - motion * 0.18 - lift * 0.18;
     hem.rotation.x = -0.19 - motion * 0.46 + 0.117 * Math.sin(5 * time + cycle * TAU);
+    if (scabbard) scabbard.rotation.x = -0.32 * motion - 0.14 * running - 0.24 * lift;
     hem.rotation.z = swing * 0.124 + 0.06 * Math.sin(time * 3);
     // Compute both targets before bending the knees. If a planted foot is
     // beyond full extension, let the pelvis follow the slope down.

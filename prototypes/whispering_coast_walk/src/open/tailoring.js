@@ -55,7 +55,8 @@ export function portrait({ sew, head, eyelids }, id, hair, coat) {
   const oval = (c, ...args) => sew(head, args[3] < 0.09 ? detail : smooth, c, ...args);
   const strand = (c, ...args) => sew(head, lock, c, ...args);
   sew(head, face, skin, 0, 0.204, -0.022, width, 0.565, 0.501);
-  oval(hair, 0, 0.325, 0.057, 0.604, 0.54, 0.555);
+  oval(hair, 0, 0.31, 0.057, 0.604, 0.57, 0.555);
+  oval(hair, 0, 0.154, 0.135, 0.51, 0.327, 0.295);
   for (let i = -7; i <= 7; i++) {
     const a = i * 0.295,
       u = Math.sin(a),
@@ -100,9 +101,8 @@ export function portrait({ sew, head, eyelids }, id, hair, coat) {
     const wide = strong ? 0.094 : 0.102,
       h = elder ? 0.069 : strong ? 0.075 : 0.095;
     const eye = (c, dx, dy, z, w, h, d) =>
-      sew(head, w < 0.03 ? detail : smooth, c, x + dx, 0.185 + dy, z, w, h, d, 0, -s * 0.33);
+      sew(eyelids, w < 0.03 ? detail : smooth, c, x + dx, 0.004 + dy, z, w, h, d, 0, -s * 0.33);
     // Only the eye layers fold down. Brows and spectacle rims remain rigid.
-    eyelids(true);
     eye(ink, 0, 0.005, -0.245, wide + 0.016, h + 0.017, 0.028);
     eye(0xfff3de, 0, 0, -0.251, wide, h, 0.027);
     eye(0x241827, -s * 0.003, 0.002, -0.259, wide * 0.78, h * 0.97, 0.028);
@@ -110,7 +110,6 @@ export function portrait({ sew, head, eyelids }, id, hair, coat) {
     eye(0x221723, -s * 0.004, 0.009, -0.272, wide * 0.49, h * 0.61, 0.017);
     eye(0xfff9ec, 0.011, 0.023, -0.282, 0.025, 0.025, 0.014);
     eye(0xffdb94, -0.01, -0.019, -0.278, 0.011, 0.011, 0.009);
-    eyelids(false);
     oval(
       hair,
       x,
@@ -136,7 +135,7 @@ export function portrait({ sew, head, eyelids }, id, hair, coat) {
     const u = j / 4;
     oval(0x883e32, 0.047 * u, 0.088 + smile * u * u, -0.264 + 0.005 * u * u, 0.019, 0.009, 0.009, 0, 0, u * 0.47);
   }
-  if (id === 'lina' || id === 'nia') {
+  if (id === 'lina') {
     for (let j = 0; j < 6; j++) {
       const a = (j * Math.PI) / 3;
       oval(0xfff2d4, 0.229 + 0.056 * Math.cos(a), 0.548 + 0.05 * Math.sin(a), -0.231, 0.069, 0.067, 0.044);

@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict';
 import { Scene, Texture, Vector3 } from '../src/open/vendor/three.module.min.js';
+import { kit } from '../src/open/scenery.js';
+import { millWheel, beaconBeam, signalTower } from '../src/open/landmarks.js';
 import { figure } from '../src/open/actor.js';
 import { ground, landscape } from '../src/open/land.js';
-import { meadow } from '../src/open/meadow.js';
+import { meadow, wheatStalk } from '../src/open/meadow.js';
 import { grove } from '../src/open/grove.js';
 import { RESIDENT_DEFS } from '../src/config/residents.js';
 
@@ -11,23 +13,57 @@ for (const id of [undefined, ...RESIDENT_DEFS.map((resident) => resident.id)]) {
   const model = id ? figure(id) : actor;
   const mesh = model.root.children.find((child) => child.isSkinnedMesh);
   const geometry = mesh.geometry;
-  const blink = geometry.morphAttributes.position[0];
-  assert.equal(blink.count, geometry.attributes.position.count);
-  assert.ok(
-    blink.array.some((value) => value !== 0),
-    'Missing eyelid motion',
-  );
-  for (const attribute of [...Object.values(geometry.attributes), blink]) {
+  const eyes = model.root.getObjectByName('eyelids');
+  assert.equal(eyes.parent.name, 'head');
+  const indices = geometry.attributes.skinIndex;
+  const weight = geometry.attributes.skinWeight;
+  assert.ok(!geometry.morphAttributes.position, 'Avoid oversized WebGL morph textures');
+  assert.ok(geometry.index.array.every((i) => i < indices.count));
+  assert.ok(indices.array.every((i) => i < mesh.skeleton.bones.length));
+  assert.ok(geometry.index.count / 3 <= 25000, 'Unexpected triangle count on ' + (id ?? 'hero'));
+  for (const attribute of Object.values(geometry.attributes)) {
     assert.ok(attribute.array.every(Number.isFinite), 'Invalid vertices on ' + (id ?? 'hero'));
   }
+
+  // Inspect actual deformed eye vertices in head space, including during a delivery.
+  const eyeVertices = [];
+  for (let i = 0; i < indices.count; i++) {
+    if (indices.getX(i) === eyes.userData.index) eyeVertices.push(i);
+    assert.ok(Math.abs(weight.getX(i) + weight.getY(i) - 1) < 1e-6);
+  }
+  assert.ok(eyeVertices.length > 0);
+  const v = new Vector3();
+  let open = 0, closed = Infinity;
+  for (let i = 0; i <= 108; i++) {
+    const carrying = !!id && i > 54;
+    model.animate(0.04, i < 27 ? 0 : carrying ? 2.1 : 5, i * 0.04, 0, 0, () => 0, carrying);
+    model.root.updateMatrixWorld(true);
+    const inverse = eyes.parent.matrixWorld.clone().invert();
+    let top = -Infinity, bottom = Infinity;
+    for (const j of eyeVertices) {
+      mesh.getVertexPosition(j, v).applyMatrix4(mesh.matrixWorld).applyMatrix4(inverse);
+      top = Math.max(top, v.y);
+      bottom = Math.min(bottom, v.y);
+    }
+    open = Math.max(open, top - bottom);
+    closed = Math.min(closed, top - bottom);
+    if (i % 9 === 0) {
+      for (let j = 0; j < indices.count; j++) {
+        mesh.getVertexPosition(j, v);
+        assert.ok(mesh.boundingSphere.containsPoint(v), 'Invalid pose or culling bounds on ' + (id ?? 'hero'));
+      }
+    }
+  }
+  assert.ok(open > 0.07 && closed < open * 0.3, 'Blink failed on ' + (id ?? 'hero'));
 }
+console.log('Checked skinned poses and blinks for the hero and all residents.');
 const { root } = actor;
 const skin = root.children.find((child) => child.isSkinnedMesh);
 assert.ok(skin);
 actor.animate(0, 0, 3.35);
-assert.ok(skin.morphTargetInfluences[0] > 0.9);
+assert.ok(root.getObjectByName('eyelids').scale.y < 0.1);
 actor.animate(0, 0, 3.55);
-assert.equal(skin.morphTargetInfluences[0], 0);
+assert.equal(root.getObjectByName('eyelids').scale.y, 1);
 const weight = skin.geometry.attributes.skinWeight;
 let blended = 0;
 for (let i = 0; i < weight.count; i++) {
@@ -134,4 +170,53 @@ console.log('Verified grass and flower tiles in both detail modes.');
   assert.ok(near.every((triangles, i) => far[i] > 0 && far[i] < triangles));
   assert.deepEqual(inspect(0), near);
   console.log('Verified tree detail tiers. Triangles per trunk and crown:', near, far);
+}
+
+
+// The four sails share one surface. Every horizontal rib must remain pinned
+// while the centre of each section bulges out of the plane.
+const rotor = new Scene();
+millWheel(rotor, kit(rotor));
+const sails = rotor.getObjectByName('windmill-linen');
+assert.equal(sails.count, 4);
+const { position, uv } = sails.geometry.attributes;
+let raised = 0;
+for (let i = 0; i < position.count; i++) {
+  const row = uv.getY(i) * 5;
+  if (Math.abs(row - Math.round(row)) < 1e-5)
+    assert.ok(Math.abs(position.getZ(i) + 0.068) < 1e-5, 'Detached sail');
+  if (position.getZ(i) > 0.1) raised++;
+}
+assert.ok(raised > 0);
+const beacon = new Scene();
+const panes = {};
+const tower = kit(beacon, true, panes);
+signalTower(tower.add, 13, 0x376275);
+tower.finish();
+assert.equal(beacon.children.find((part) => part.material === panes).count, 10);
+for (const part of [...beacon.children, ...rotor.children])
+  assert.ok(part.instanceMatrix.array.every(Number.isFinite));
+const sweep = beaconBeam(beacon, 0, 14, 0);
+const light = beacon.getObjectByName('lighthouse-beam');
+const camera = { position: new Vector3(0, 2, 20) };
+sweep(0, 0, 0, camera);
+assert.equal(light.visible, false);
+sweep(0, 1, 0, camera);
+assert.equal(light.visible, true);
+const heading = light.rotation.y;
+sweep(2, 1, 0.8, camera);
+assert.notEqual(light.rotation.y, heading);
+camera.position.z = 150;
+sweep(2, 1, 0.8, camera);
+assert.equal(light.visible, false);
+console.log('Verified the four sails, lantern panes and moving beam.');
+
+for (const lite of [true, false]) {
+  const grain = wheatStalk(lite);
+  const count = grain.index.count / 3;
+  assert.ok(count > 0 && count <= (lite ? 32 : 68));
+  assert.equal(grain.attributes.position.count, grain.attributes.color.count);
+  grain.computeBoundingBox();
+  assert.ok(grain.boundingBox.min.y < 0 && grain.boundingBox.max.y >= 1);
+  console.log('Verified wheat in', lite ? 'lite' : 'full', 'mode:', count, 'triangles per stalk.');
 }
