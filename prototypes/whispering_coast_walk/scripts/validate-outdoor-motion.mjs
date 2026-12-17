@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
-import { Scene, Texture, Vector3 } from '../src/open/vendor/three.module.min.js';
+import { Matrix4, Scene, Texture, Vector3 } from '../src/open/vendor/three.module.min.js';
 import { kit } from '../src/open/scenery.js';
 import { millWheel, beaconBeam, signalTower } from '../src/open/landmarks.js';
 import { figure } from '../src/open/actor.js';
-import { ground, landscape } from '../src/open/land.js';
+import { ground, height, landscape, pier, roadDistance, shore } from '../src/open/land.js';
 import { meadow, wheatStalk } from '../src/open/meadow.js';
 import { grove } from '../src/open/grove.js';
 import { RESIDENT_DEFS } from '../src/config/residents.js';
@@ -131,6 +131,22 @@ for (const lite of [true, false]) {
   const coast = inspect(-59, 22);
   inspect(24, -33);
   assert.deepEqual(inspect(-59, 22), coast);
+  inspect(24, -33);
+  const beach = inspect(-50, 34.7);
+  let duneRoots = 0;
+  for (const { geometry } of scene.children) {
+    const { position, flex } = geometry.attributes;
+    for (let i = 0; i < position.count; i++) {
+      if (flex.getX(i) !== 0 || position.getY(i) > 1.45) continue;
+      const x = position.getX(i), z = position.getZ(i);
+      assert.ok(shore(x) - z > 4 && !pier(x, z) && roadDistance(x, z) > 2);
+      assert.ok(Math.abs(position.getY(i) - height(x, z)) < 0.08);
+      duneRoots++;
+    }
+  }
+  assert.ok(duneRoots > 0, 'Missing upper beach vegetation');
+  inspect(24, -33);
+  assert.deepEqual(inspect(-50, 34.7), beach);
 }
 console.log('Verified grass and flower tiles in both detail modes.');
 
@@ -171,6 +187,54 @@ console.log('Verified grass and flower tiles in both detail modes.');
   assert.deepEqual(inspect(0), near);
   console.log('Verified tree detail tiers. Triangles per trunk and crown:', near, far);
 }
+
+// Wind pruning must survive simplification, without detached crowns or a
+// second geometry allocation for trees of the same kind in another cell.
+for (const lite of [true, false]) {
+  const scene = new Scene(), texture = new Texture(), p = new Vector3(-50, 2, 34);
+  const forest = grove(scene, {}, {
+    bark: texture, barkNormal: texture, pine: texture, oak: texture, ash: texture,
+  }, lite, { value: new Vector3() });
+  forest.plant(-47, 1, 34, 6, false);
+  forest.plant(-67, 2, 27, 10, false);
+  forest.plant(-67, 1, 39, 5, false);
+  forest.bush(-49, 2, 30, 1, true);
+  forest.finish();
+  const fern = scene.getObjectByName('fern-leaves');
+  const crowns = scene.children.filter((m) => m.name.endsWith('cypress-leaves'));
+  assert.equal(crowns.length, 3);
+  assert.equal(crowns[0].geometry, crowns[2].geometry);
+  assert.ok(fern.geometry.index.count / 3 <= (lite ? 200 : 450));
+  const original = scene.children.map((mesh) => mesh.geometry);
+  const near = original.map((g) => g.index.count);
+  for (const far of [false, true, false]) {
+    forest.update(p, { position: far ? new Vector3(100, 5, 80) : p });
+    assert.equal(fern.visible, !far);
+    for (const [i, mesh] of scene.children.entries()) {
+      const g = mesh.geometry;
+      if (!far) assert.equal(g, original[i]);
+      else if (mesh !== fern) assert.ok(g.index.count < near[i] * 0.4);
+      const count = g.attributes.position.count;
+      assert.ok(g.index.array.every((v) => v < count));
+      for (const attr of Object.values(g.attributes))
+        assert.ok(attr.count === count && attr.array.every(Number.isFinite));
+      const v = new Vector3(), instance = new Matrix4();
+      mesh.getMatrixAt(0, instance);
+      for (let j = 0; j < count; j++) {
+        v.fromBufferAttribute(g.attributes.position, j).applyMatrix4(instance);
+        assert.ok(mesh.boundingSphere.distanceToPoint(v) < 1e-5, 'Foliage outside culling bounds');
+      }
+    }
+    const lean = crowns.map(({ geometry }) => {
+      const pos = geometry.attributes.position;
+      let sum = 0;
+      for (let i = 0; i < pos.count; i++) sum += pos.getX(i);
+      return sum / pos.count;
+    });
+    assert.ok(lean[0] > lean[1] + 0.1 && lean[1] > 0, 'Lost the windswept crown');
+  }
+}
+console.log('Verified coastal cypresses, fern beds and shared geometry in both detail modes.');
 
 
 // The four sails share one surface. Every horizontal rib must remain pinned

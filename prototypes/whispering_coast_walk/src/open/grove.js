@@ -1,8 +1,14 @@
 import * as T from './vendor/three.module.min.js';
+import { cypress, fern } from './botany.js';
+import { shore } from './land.js';
 
 const vec = (x, y, z) => new T.Vector3(x, y, z);
 const radial = (angle, length, y) => vec(length * Math.sin(angle), y, length * Math.cos(angle));
 const turn = Math.PI * (3 - Math.sqrt(5));
+
+function randomSource(seed) {
+  return () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
+}
 
 // Trunk and foliage get separate indexed meshes, shared by every instance of a species.
 function surface() {
@@ -35,12 +41,12 @@ function surface() {
   return { vertex, indices, flex, build };
 }
 
-function specimen(kind, seed, distant = false) {
+function specimen(kind, seed, distant = false, exposure = 0) {
   const wood = surface(),
     leaves = surface();
-  const pine = kind === 'pine',
+  const pine = kind === 'pine' || exposure > 0,
     shrub = kind === 'ash';
-  const rng = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
+  const rng = randomSource(seed);
   const phase = rng() * Math.PI * 2;
   // Carry a perpendicular axis along each bent limb so the bark follows the grain.
   function limb(path, radii, sides) {
@@ -84,7 +90,7 @@ function specimen(kind, seed, distant = false) {
   }
   // Leaf sprays are attached at the stem and fan out in 3D, never facing the camera.
   let sprayIndex = 0;
-  function spray(root, angle, slope, len, width, roll) {
+  function spray(root, angle, slope, len, width, roll, light = 1) {
     // Consume the same seed for both tiers to preserve branch positions.
     const variation = rng();
     if (distant) {
@@ -100,9 +106,9 @@ function specimen(kind, seed, distant = false) {
       .addScaledVector(forward, 0.54);
     n.y += 0.61;
     n.normalize();
-    const exposure = Math.min(1, Math.max(0, tip.y * 0.92 + Math.hypot(tip.x, tip.z) - 0.28));
-    const tint = new T.Color(pine ? 0x75a98c : 0xa5bc75).lerp(new T.Color(pine ? 0xe4ffb6 : 0xfff896), exposure);
-    tint.multiplyScalar((0.57 + 0.64 * exposure) * (0.78 + 0.43 * variation));
+    const sun = T.MathUtils.clamp(tip.y * 0.92 + Math.hypot(tip.x, tip.z) - 0.28, 0, 1);
+    const tint = new T.Color(pine ? 0x75a98c : 0xa5bc75).lerp(new T.Color(pine ? 0xe4ffb6 : 0xfff896), sun);
+    tint.multiplyScalar(light * (0.57 + 0.64 * sun) * (0.78 + 0.43 * variation));
     const k = leaves.flex.length;
     for (const end of [0, 1]) {
       const c = end ? tip : root;
@@ -134,11 +140,6 @@ function specimen(kind, seed, distant = false) {
       .clone()
       .multiplyScalar(t * t)
       .add(radial(phase + t * 8, (pine ? 0.006 : 0.024) * Math.sin(5 * t), t));
-  limb(
-    [-0.067, 0, 0.06, 0.14, 0.25, 0.36, 0.48, 0.59, 0.71, 0.83, 0.943].map(trunk),
-    [0.076, 0.062, 0.045, 0.038, 0.035, 0.029, 0.024, 0.02, 0.015, 0.01, 0.003].map((v) => (pine ? v * 0.75 : v)),
-    12,
-  );
   for (let i = 0; i < 8; i++) {
     const a = phase + turn * i,
       r = 0.116 + rng() * 0.078;
@@ -153,6 +154,15 @@ function specimen(kind, seed, distant = false) {
       6,
     );
   }
+  if (exposure) {
+    cypress(exposure, phase, rng, limb, spray);
+    return { wood: wood.build(), leaves: leaves.build() };
+  }
+  limb(
+    [-0.067, 0, 0.06, 0.14, 0.25, 0.36, 0.48, 0.59, 0.71, 0.83, 0.943].map(trunk),
+    [0.076, 0.062, 0.045, 0.038, 0.035, 0.029, 0.024, 0.02, 0.015, 0.01, 0.003].map((v) => (pine ? v * 0.75 : v)),
+    12,
+  );
   const count = pine ? 41 : 13;
   for (let j = 0; j < count; j++) {
     const t = j / (count - 1),
@@ -232,8 +242,10 @@ function foliage(map, wind, focus, lite) {
         `
       vec3 transformed=position;
       vec3 worldTree=(instanceMatrix*vec4(position,1.)).xyz;
-      float gust=sin(worldTree.x*.76+worldTree.z*.36-elapsed*1.94);
-      transformed.x+=flex*breeze*(.005+.013*gust);
+      float gust=sin(worldTree.x*.63+worldTree.z*.37-elapsed*2.);
+      // Project the meadow's prevailing wind into the local frame of each crown.
+      vec2 windAxis=normalize(vec2(instanceMatrix[0].x,instanceMatrix[2].x));
+      transformed.xz+=windAxis*flex*breeze*(.005+.013*gust);
       transformed.y+=flex*breeze*.007*sin(3.8*elapsed+worldTree.z*3.);
       vec3 line=focus-cameraPosition;
       float along=clamp(dot(worldTree-cameraPosition,line)/max(dot(line,line),.01),0.,1.);
@@ -262,60 +274,91 @@ export function grove(scene, wind, nature, lite, sunDir) {
   nature.shading = { shadeAtlas: { value: shade.tex }, sunDir, projectShade: { value: lite ? 1 : 0 } };
   Object.assign(wind, nature.shading);
   const focus = { value: new T.Vector3() };
-  const types = ['oak', 'oak', 'pine', 'ash'];
-  const seeds = [7812, 4205, 3150, 465];
-  const variants = types.map((kind, i) => specimen(kind, seeds[i]));
-  const distant = types.slice(0, 3).map((kind, i) => specimen(kind, seeds[i], true));
-  const levels = [];
+  const levels = [], understory = [];
   const bark = new T.MeshLambertMaterial({ map: nature.bark, normalMap: nature.barkNormal, vertexColors: true });
-  const sprays = types.map((type) => foliage(nature[type], wind, focus, lite));
-  const tiles = new Map(),
-    o = new T.Object3D(),
-    understory = [];
+  const needles = foliage(nature.pine, wind, focus, lite);
+  const broadleaf = foliage(nature.oak, wind, focus, lite);
+  function tree(kind, seed, exposure = 0) {
+    return {
+      kind, exposure,
+      material: kind === 'pine' || exposure ? needles : broadleaf,
+      near: specimen(kind, seed, false, exposure),
+      far: specimen(kind, seed, true, exposure),
+    };
+  }
+  const oak = tree('oak', 7812), spreadingOak = tree('spreading-oak', 4205), pine = tree('pine', 3150);
+  const headland = tree('headland-cypress', 831, 0.94), sheltered = tree('sheltered-cypress', 3287, 0.57);
+  const ash = { kind: 'ash', near: specimen('ash', 465), material: foliage(nature.ash, wind, focus, lite) };
+  const bracken = {
+    kind: 'fern', near: { leaves: fern(surface(), randomSource(817), lite) }, material: foliage(null, wind, focus, lite),
+  };
+  const tiles = new Map(), o = new T.Object3D();
   function add(x, y, z, h, type) {
-    const id = [Math.floor(x / 32), Math.floor(z / 32), type].join(',');
+    const id = [Math.floor(x / 32), Math.floor(z / 32), type.kind].join(',');
     if (!tiles.has(id)) tiles.set(id, { type, mats: [] });
     o.position.set(x, y, z);
     const spread = h * (0.93 + 0.154 * Math.sin(x * 7.45 + z));
     o.scale.set(spread, h, spread);
-    o.rotation.y = x * 2.1 + z;
+    o.rotation.y = type.exposure ? 0.31 * Math.sin(x * 2.1 + z) : x * 2.1 + z;
     o.updateMatrix();
     tiles.get(id).mats.push(o.matrix.clone());
   }
   function finish() {
     for (const { type, mats } of tiles.values()) {
-      for (const [layer, geometry] of Object.entries(variants[type])) {
-        const mesh = new T.InstancedMesh(geometry, layer === 'wood' ? bark : sprays[type], mats.length);
+      const bounds = new T.Sphere(), layers = [];
+      for (const [layer, near] of Object.entries(type.near)) {
+        const mesh = new T.InstancedMesh(near, layer === 'wood' ? bark : type.material, mats.length);
+        mesh.name = type.kind + '-' + layer;
         mats.forEach((m, i) => {
           mesh.setMatrixAt(i, m);
           const hue = Math.sin(m.elements[12] * 2.84 + m.elements[14]);
           if (layer === 'leaves')
             mesh.setColorAt(i, new T.Color(1.07 + 0.32 * hue, 1.13 + 0.12 * hue, 1.04 - 0.13 * hue));
         });
-        mesh.castShadow = type !== 3;
+        mesh.castShadow = !!type.far;
         mesh.receiveShadow = true;
         mesh.computeBoundingSphere();
-        if (type === 3) understory.push(mesh);
-        else levels.push({ mesh, near: geometry, far: distant[type][layer] });
+        if (type.far) {
+          // Far sprays are wider. Include both outlines when culling, and
+          // switch bark and canopy together even on strongly leaning trees.
+          const far = type.far[layer];
+          const outline = mesh.boundingSphere.clone();
+          mesh.geometry = far;
+          mesh.computeBoundingSphere();
+          mesh.boundingSphere.union(outline);
+          mesh.geometry = near;
+          bounds.union(mesh.boundingSphere);
+          layers.push({ mesh, near, far });
+        } else understory.push(mesh);
         scene.add(mesh);
       }
+      if (layers.length) levels.push({ layers, bounds, detailed: true });
     }
+    tiles.clear();
   }
   return {
     plant(x, y, z, h, slim) {
-      shade.stamp(x, z, h, slim);
-      add(x, y, z, h, slim ? 2 : Number(Math.sin(x + z) > 0.1));
+      const inland = shore(x) - z;
+      let type = slim ? pine : Math.sin(x + z) > 0.1 ? spreadingOak : oak;
+      if (z > 48) type = Math.cos(x * 0.43) < -0.45 ? pine : headland;
+      else if (inland < 12) type = headland;
+      else if (inland < 23 && !slim) type = sheltered;
+      const offset = h * type.exposure * 0.31;
+      shade.stamp(x, z, h, type === pine, offset);
+      add(x, y, z, h, type);
     },
-    bush(x, y, z, h) {
-      add(x, y, z, h, 3);
+    bush(x, y, z, h, fernBed = false) {
+      add(x, y, z, h, fernBed ? bracken : ash);
     },
     finish,
     update(p, camera) {
       focus.value.set(p.x, p.y + 1.6, p.z);
-      for (const { mesh, near, far } of levels) {
-        const distance = mesh.boundingSphere.distanceToPoint(camera.position);
-        const limit = (lite ? 28 : 46) + (mesh.geometry === near ? 3 : 0);
-        mesh.geometry = distance < limit ? near : far;
+      for (const tile of levels) {
+        const limit = (lite ? 28 : 46) + (tile.detailed ? 3 : 0);
+        const detailed = tile.bounds.distanceToPoint(camera.position) < limit;
+        if (tile.detailed === detailed) continue;
+        tile.detailed = detailed;
+        for (const { mesh, near, far } of tile.layers) mesh.geometry = detailed ? near : far;
       }
       for (const mesh of understory)
         mesh.visible = mesh.boundingSphere.distanceToPoint(camera.position) < (lite ? 23 : 43);
@@ -342,9 +385,10 @@ function shadeMap() {
         pixels[k] = Math.max(pixels[k], 255 * Math.max(0, 1 - d) ** (layer ? 0.81 : 2));
       }
   }
-  function stamp(x, z, h, slim) {
+  function stamp(x, z, h, slim, offset) {
     if (z > 48) return;
-    dab(x, z, h * 0.26, 0);
+    dab(x, z, h * 0.34, 0);
+    x += offset;
     dab(x, z, h * (slim ? 0.215 : 0.38), 1);
     for (let j = 0; j < 13; j++) {
       const angle = j * turn + x;

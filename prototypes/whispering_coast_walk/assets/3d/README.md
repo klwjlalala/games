@@ -39,7 +39,10 @@ node "$build_dir/pack-village.mjs" /path/to/glTF /path/to/kaykit
 | [Boulder 01](https://polyhaven.com/a/boulder_01)、[Namaqualand Boulder 02](https://polyhaven.com/a/namaqualand_boulder_02) | 岸石、离岸石块和碎石 |
 | [Coast Rocks 05](https://polyhaven.com/a/coast_rocks_05)、[Coastal Cliff 02](https://polyhaven.com/a/coastal_cliff_02) | 潮间礁石与远处海岛 |
 | [Coast Sand 01](https://polyhaven.com/a/coast_sand_01)、[Grass Ground](https://polyhaven.com/a/grass_ground)、[Japanese Zelkova Bark](https://polyhaven.com/a/japanese_zelkova_bark) | 沙地、草地与树皮 |
-| [Daniel Greenheck · EZ Tree](https://github.com/dgreenheck/ez-tree) | 取用橡树、松树与白蜡树的三张透明枝叶贴图，分枝和树干由本项目生成 |
+| [Daniel Greenheck · EZ Tree](https://github.com/dgreenheck/ez-tree) | 橡树、松树与白蜡树的三张透明枝叶贴图，海岸柏树复用松枝贴图 |
+| [SamG-Coder · ProcThreeTree](https://github.com/SamG-Coder/ProcThreeTree/tree/d356b5c5124018a261aa0cd99e2758a0cb883e10) | 蒙特雷柏的迎风修枝与背风冠层、林下蕨类的羽状复叶，遵循 [MIT 许可](nature/ProcThreeTree-MIT.txt) |
+
+`src/open/vendor/proc-three-tree.js` 从上游的 [monterey.js](https://github.com/SamG-Coder/ProcThreeTree/blob/d356b5c5124018a261aa0cd99e2758a0cb883e10/src/monterey.js) 和 [fronds.js](https://github.com/SamG-Coder/ProcThreeTree/blob/d356b5c5124018a261aa0cd99e2758a0cb883e10/src/plants/fronds.js) 提取两段生成函数，改用本地 Three.js，省略编辑器和物种目录。项目在 `src/open/botany.js` 中适配分枝曲线、树冠密度、叶片网格和细节级别。
 
 `shore.glb` 含四种岩石网格、三种远景简化网格及配套的颜色与法线贴图。模型沿海岸按区块实例化，细节等级随相机距离变化。海崖两端在加载时弯曲并沉入海面。海岛上的树木使用射线检测定位。树干和树冠按树种共用几何体，远处省略细枝与根须，切换距离保留 3 米缓冲，轻量模式根据太阳方向投射简化的林下阴影。
 

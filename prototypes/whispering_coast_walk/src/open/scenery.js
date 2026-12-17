@@ -571,11 +571,14 @@ function wilds(solid, field, world, rng, shadow, place, plant, coast, bush, lite
       // Understory is decorative. It must not change collision or the shared random sequence.
       if (y > 0.91)
         for (let k = 0; k < 4; k++) {
+          const bed = y > 1.65 && k % 2 === 0 && (x < -24 || slim);
           const a = x + 2.4 * k,
-            u = x + Math.cos(a) * 0.59,
-            v = z + Math.sin(a) * 0.59;
+            radius = bed ? 0.62 + 0.088 * h : 0.59,
+            u = x + Math.cos(a) * radius,
+            v = z + Math.sin(a) * radius;
           const size = 0.59 + 0.26 * Math.sin(x + z + 3 * k);
-          bush(u, height(u, v), v, size * (y > 1.65 ? 1.11 : 0.74));
+          if (bed && (roadDistance(u, v) < 1.94 || !world.free(u, v, 0.24))) continue;
+          bush(u, height(u, v), v, bed ? 0.53 + size : size * (y > 1.65 ? 1.11 : 0.74), bed);
         }
       return;
     }
@@ -733,8 +736,12 @@ function wilds(solid, field, world, rng, shadow, place, plant, coast, bush, lite
         v = z + rng() * 1.4 - 0.7,
         size = 0.5 + 0.91 * rng();
       const color = pick(greens);
-      if (bush) bush(u, height(u, v), v, size);
-      else field('leaf', color, u, height(u, v) + size * 0.19, v, size, size * 0.82, size * 0.97, 0, k);
+      if (bush) {
+        // Fern colonies mark the shaded woodland walk. Keep the sunlit
+        // town and hill roads open and don't consume a new placement seed.
+        const bed = x < -22 && z > -17 && z < 30 && Math.sin(x * 0.52 + z * 0.23) > 0.37;
+        bush(u, height(u, v), v, bed ? size * 0.8 : size, bed);
+      } else field('leaf', color, u, height(u, v) + size * 0.19, v, size, size * 0.82, size * 0.97, 0, k);
     }
   }
   for (const path of roads) {

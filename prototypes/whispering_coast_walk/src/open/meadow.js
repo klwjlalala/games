@@ -1,17 +1,19 @@
 import * as T from './vendor/three.module.min.js';
-import { height, roadDistance, centers, clamp } from './land.js';
+import { height, roadDistance, centers, clamp, shore, pier } from './land.js';
 
 const shadeLibrary = `
   uniform sampler2D shadeAtlas;
   uniform vec3 sunDir;
   uniform float projectShade;
-  vec3 groveLight(vec2 p,float breakup){
+  vec3 groveLight(vec2 p,float breakup,float turfWeight){
     vec2 uv=p/210.+.5;
     vec2 shadow=sunDir.xz*(3.15/max(.54,sunDir.y))/210.;
     float contact=texture2D(shadeAtlas,uv).r;
     float canopy=texture2D(shadeAtlas,uv+shadow).g;
     float cover=smoothstep(.08,.86,canopy+.62*(breakup-.5))*projectShade;
-    return mix(vec3(1.),vec3(.33,.46,.64),cover)*(1.-.71*contact);
+    vec3 rootTint=mix(vec3(.35),vec3(.53,.22,.16),turfWeight);
+    vec3 soil=mix(vec3(1.),rootTint,smoothstep(.04,.89,contact+.14*(breakup-.5)));
+    return mix(vec3(1.),vec3(.33,.46,.64),cover)*soil;
   }
 `;
 
@@ -33,6 +35,63 @@ function patch(ox, oz, world, lite, material, paved) {
     vertices.push(x, y, z);
     colors.push(c.r * b, c.g * b, c.b * b);
     flex.push(f);
+  }
+  function blade(x, y, z, dx, h, dz, w, u, v, stalk = false) {
+    const mx = x + dx * 0.28, my = y + h * 0.61, mz = z + dz * 0.28, mw = w * 0.64;
+    const k = flex.length;
+    vert(x - w * v, y, z + w * u, green, 0, 0.48);
+    vert(x + w * v, y, z - w * u, green, 0, 0.48);
+    vert(mx - mw * v, my, mz + mw * u, green, h * 0.33, 1.09);
+    vert(mx + mw * v, my, mz - mw * u, green, h * 0.33, 1.12);
+    const tip = stalk ? 0.55 * w : 0;
+    vert(x + dx - tip * v, y + h, z + dz + tip * u, green, h, 1.42);
+    indices.push(k, k + 1, k + 2, k + 2, k + 1, k + 3, k + 2, k + 3, k + 4);
+    if (stalk) {
+      vert(x + dx + tip * v, y + h, z + dz - tip * u, green, h, 1.42);
+      indices.push(k + 4, k + 3, k + 5);
+    }
+  }
+  // Sea oats grow in pockets above the wash. Use a separate seed so a
+  // changing shoreline never moves an existing field of inland flowers.
+  if (oz + 12 > 0 && oz < 56) {
+    const dune = randomSource(94831 + ox * 179 + oz * 1933);
+    const straw = new T.Color(0xe2b475);
+    for (let i = 0; i < (lite ? 80 : 136); i++) {
+      const x = ox + dune() * 12, z = oz + dune() * 12;
+      const d = shore(x) - z;
+      if (d < 4.4 || d > 16 || height(x, z) > 1.72 || pier(x, z)) continue;
+      const patch = Math.sin(x * 0.77 + d * 1.4) + Math.cos(x * 1.27 - d * 0.8);
+      if (patch < 0.06 || roadDistance(x, z) < 2.45 || !world.free(x, z, 1.2)) continue;
+      const size = 0.33 + 0.12 * patch + 0.18 * dune();
+      for (let j = 0; j < (lite ? 7 : 12); j++) {
+        const a = j * 2.4 + x, u = Math.cos(a), v = Math.sin(a);
+        const px = x + 0.106 * u, pz = z + 0.106 * v, y = height(px, pz) - 0.044;
+        const stem = j % 6 === 0;
+        const h = size * (stem ? 1 : 0.39 + 0.51 * dune());
+        const dx = h * (0.37 + u * (stem ? 0.13 : 0.69)), dz = h * v * (stem ? 0.12 : 0.64);
+        green.setHex(stem ? 0x907933 : j % 3 ? 0x91a359 : 0xd6ba64);
+        blade(px, y, pz, dx, h, dz, stem ? 0.014 : 0.026, u, v, stem);
+        if (!stem) continue;
+        // Keep the stalk visible edge-on. The paired grains share a spine.
+        blade(px, y, pz, dx, h, dz, 0.014, -v, u, true);
+        let axis = flex.length;
+        vert(px + dx, y + h, pz + dz, straw, h, 0.61);
+        for (let row = 0; row < 3; row++) {
+          const x0 = px + dx + row * 0.023, y0 = y + h + row * 0.044;
+          const w = 0.027 - row * 0.006;
+          const next = flex.length;
+          vert(x0 + 0.023, y0 + 0.044, pz + dz, straw, h, 0.93);
+          for (const s of [-1, 1]) {
+            const k = flex.length;
+            vert(x0 + 0.018 + s * w, y0 + 0.043, pz + dz + w, straw, h, 1.13);
+            vert(x0 + 0.018 + s * w, y0 + 0.043, pz + dz - w, straw, h, 0.86);
+            vert(x0 + 0.048 + s * w, y0 + 0.098, pz + dz, straw, h, 1.51);
+            indices.push(axis, k, next, axis, next, k + 1, next, k, k + 2, next, k + 2, k + 1);
+          }
+          axis = next;
+        }
+      }
+    }
   }
   function petals(x, y, z, size, angle, weight) {
     // One shared centre joins all five petals to the tip of the stem.
@@ -81,18 +140,12 @@ function patch(ox, oz, world, lite, material, paved) {
       const dx = h * (0.21 + u * 0.32),
         dz = v * h * 0.29;
       green.setHex(j % 3 === 0 ? 0x639b40 : j % 3 === 1 ? 0x94b844 : 0x488737);
-      const mx = px + dx * 0.28,
-        mz = pz + dz * 0.28,
-        my = y + h * 0.61,
-        mw = w * 0.64;
-      const k = flex.length;
-      vert(px - w * v, y, pz + w * u, green, 0, 0.48);
-      vert(px + w * v, y, pz - w * u, green, 0, 0.48);
-      vert(mx - mw * v, my, mz + mw * u, green, h * 0.33, 1.09);
-      vert(mx + mw * v, my, mz - mw * u, green, h * 0.33, 1.12);
-      vert(px + dx, y + h, pz + dz, green, h, 1.72);
-      indices.push(k, k + 1, k + 2, k + 2, k + 1, k + 3, k + 2, k + 3, k + 4);
-      if (wild && j % 2 === 0) petals(px + dx, y + h, pz + dz, 0.075 + 0.055 * random(), a, h);
+      const flower = wild && j % 2 === 0;
+      blade(px, y, pz, dx, h, dz, w, u, v, flower);
+      if (flower) {
+        blade(px, y, pz, dx, h, dz, w, -v, u, true);
+        petals(px + dx, y + h, pz + dz, 0.075 + 0.055 * random(), a, h);
+      }
     }
   }
   if (!vertices.length) return;
@@ -120,7 +173,7 @@ export function meadow(scene, world, lite, wind, paved) {
         'varying vec2 grassCoord;\n' +
         shader.fragmentShader.replace(
           '#include <color_fragment>',
-          '#include <color_fragment>\ndiffuseColor.rgb*=groveLight(grassCoord,.47);',
+          '#include <color_fragment>\ndiffuseColor.rgb*=groveLight(grassCoord,.47,0.);',
         );
     }
     shader.vertexShader =
@@ -245,7 +298,7 @@ export function groundMaterial(pavingMap, nature, wash) {
         diffuseColor.rgb=mix(diffuseColor.rgb,paving*vec3(1.37,1.23,1.04)*(.82+.35*tint)*ao,1.-smoothstep(.1,1.9,edge));
       #endif
       #ifdef BEACH
-        diffuseColor.rgb*=groveLight(fieldCoord,middle*.8+.2*fine);
+        diffuseColor.rgb*=groveLight(fieldCoord,middle*.8+.2*fine,1.-beachWeight);
       #endif
     `,
       );
