@@ -1,3 +1,5 @@
+import { fleet, wharf, berth } from './harbor-craft.js';
+import { lampPane, lantern } from './frontage.js';
 import { millWheel, signalTower } from './landmarks.js';
 import { gulls } from './gulls.js';
 import * as T from './vendor/three.module.min.js';
@@ -44,7 +46,7 @@ export function kit(parent, casts = true, windows = null, wind = null, stonework
     obj.rotation.set(rx, ry, rz);
     obj.scale.set(w, h, d);
     obj.updateMatrix();
-    const batch = windows && c === glass && shape === 'box' ? 'glass' : shape;
+    const batch = windows && (c === glass || c === lampPane) && shape === 'box' ? 'glass' : shape;
     (batches[batch] ??= []).push([obj.matrix.clone(), c]);
   }
   function finish() {
@@ -137,6 +139,7 @@ function paintLand(scene, random, lite, shade, pavingMap, nature, wash) {
 function sea(scene, wash) {
   const uniforms = {
     wash: { value: wash },
+    vessel: { value: new T.Vector4(berth.x, berth.z, Math.cos(berth.yaw), Math.sin(berth.yaw)) },
     tick: { value: 0 },
     swell: { value: 1 },
     light: { value: 1 },
@@ -159,6 +162,7 @@ function sea(scene, wash) {
       uniform float tick,light,swell;
       uniform sampler2D wash;
       uniform vec3 reflection,sunDir;
+      uniform vec4 vessel;
       float hash(vec2 p){
         vec3 a=fract(vec3(p.xyx)*.1031);
         a+=dot(a,a.yzx+33.33);
@@ -203,12 +207,49 @@ function sea(scene, wash) {
           foam+=.74*smoothstep(.24,.69,tide)*smoothstep(.34,.77,chop+.23*crest);
           foam+=.62*(1.-smoothstep(.018,.102,abs(tide-.35)))*smoothstep(.11,.38,shell);
         #endif
-        float fresnel=pow(1.-abs(eye.y),4.);
+        // Wavelets skirt the piles and both moored hulls. Keep the open
+        // sea cheap, with no offscreen camera or extra reflection pass.
+        float canvas=0., pierLight=0.;
+        if(abs(p.x-52.)<14. && abs(p.z-34.)<14.){
+          vec2 jetty=abs(p.xz-vec2(52.,28.78));
+          float under=max(jetty.x-2.12,jetty.y-10.16);
+          float pile=length(vec2(jetty.x-1.98,mod(jetty.y+1.225,2.45)-1.225));
+          float apron=1.-smoothstep(9.89,10.8,jetty.y);
+          c*=1.-.57*(1.-smoothstep(-.5,.84,under+.42*(crest-.5)));
+          foam+=apron*(1.-smoothstep(.035,.157,abs(pile-.273-.109*crest)))*(.25+.51*chop);
+          vec2 delta=p.xz-vessel.xy;
+          mat2 axis=mat2(vessel.z,vessel.w,-vessel.w,vessel.z);
+          vec2 q=axis*delta;
+          vec2 dory=mat2(.25,.968,-.968,.25)*(p.xz-vec2(48.16,33.267));
+          float hull=min(length(q/vec2(3.19,.916)),length(dory/vec2(2.354,.676)));
+          float wake=hull+.079*(crest+chop-1.);
+          c*=.41+.59*smoothstep(.91,1.76,wake);
+          foam+=smoothstep(.21,.86,chop)*(1.-smoothstep(.04,.164,abs(wake-1.048)));
+          // Intersect the reflected view ray with the plane of the sails.
+          // A broken reflection survives near the boat, fading at grazing angles.
+          vec2 view=axis*eye.xz;
+          if(q.y*view.y>0. && abs(view.y)>.065){
+            float t=q.y/view.y;
+            vec2 image=vec2(q.x-t*view.x,t*abs(eye.y));
+            image+=vec2(.61*(chop-.5),.57*(crest-.5))*(1.+t*.18);
+            float span=image.x>0.?3.5:2.96;
+            float top=image.x>0.?5.92:6.37;
+            float wing=abs(image.x)/span+max(0.,image.y-1.5)/(top-1.5);
+            canvas=(1.-smoothstep(.94,1.08,wing))*smoothstep(1.2,1.7,image.y);
+            canvas*=.48*(1.-smoothstep(5.,13.,t))*smoothstep(.16,.82,chop);
+          }
+          vec2 post=vec2(jetty.x-1.98,jetty.y-9.8);
+          pierLight=(1.-smoothstep(.0,.61,abs(post.x+.21*(chop-.5))))*
+            (1.-smoothstep(.0,2.63,abs(post.y)))*smoothstep(.38,.83,ripple);
+        }
+        float fresnel=pow(max(0.,1.-abs(eye.y)),4.);
         float path=pow(max(0.,dot(normalize(-eye.xz),normalize(sunDir.xz))),19.);
         float spark=smoothstep(.76,.88,ripple+.13*path);
         c=mix(c*light,reflection,clamp(.46*fresnel+smoothstep(50.,172.,length(cameraPosition-p)),0.,1.));
         c=mix(c,vec3(.9,1.,.98)*light,clamp(foam,0.,1.));
         c+=reflection*(spark*(.63+path)*(.98-.79*farFade)+path*(.1+.5*crest)*fresnel);
+        c=mix(c,light*vec3(.96,.82,.52),canvas);
+        c+=vec3(1.,.51,.14)*pierLight*(1.-smoothstep(.15,.7,light));
         gl_FragColor=vec4(c,1.);
         #include <colorspace_fragment>
       }`,
@@ -240,14 +281,33 @@ function shopFront(scene, add, id, x, y, z, w, detailed = false) {
     }[id] || '#445666';
   ctx.fillStyle = color;
   ctx.fillRect(0, 0, 640, 160);
+  const patina = ctx.createLinearGradient(0, 0, 0, 160);
+  patina.addColorStop(0, '#ffffff24');
+  patina.addColorStop(0.49, '#00000000');
+  patina.addColorStop(1, '#1c090a75');
+  ctx.fillStyle = patina;
+  ctx.fillRect(0, 0, 640, 160);
   ctx.strokeStyle = '#f3c978';
   ctx.lineWidth = 5;
   ctx.strokeRect(9, 9, 622, 142);
+  ctx.lineWidth = 2;
+  ctx.strokeRect(17, 17, 606, 126);
+  ctx.fillStyle = '#fac05c';
+  for (const u of [49, 591]) {
+    ctx.beginPath();
+    for (let j = 0; j < 8; j++) {
+      const a = j * Math.PI / 4, r = j % 2 ? 9 : 23;
+      ctx.lineTo(u + r * Math.cos(a), 80 + 1.46 * r * Math.sin(a));
+    }
+    ctx.fill();
+  }
   ctx.fillStyle = '#fff2c3';
+  ctx.shadowColor = '#231915';
+  ctx.shadowOffsetY = 4;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.font = '700 84px "Noto Serif CJK SC",serif';
-  ctx.fillText(name, 320, 80, 554);
+  ctx.fillText(name, 320, 80, 477);
   const map = new T.CanvasTexture(canvas);
   map.colorSpace = T.SRGBColorSpace;
   map.anisotropy = 4;
@@ -280,13 +340,17 @@ function shopFront(scene, add, id, x, y, z, w, detailed = false) {
   sign.position.set(x, y + level, face + 0.073);
   scene.add(sign);
   add('box', dark, x, y + level, face, 2.86, 0.798, 0.138);
+  for (const s of [-1, 1]) {
+    add('box', wood, x, y + level + s * 0.383, face, 2.994, 0.087, 0.215);
+    add('box', 0xd39748, x + s * 1.416, y + level, face, 0.081, 0.842, 0.212);
+    for (const t of [-1, 1])
+      add('stone', 0xffcf63, x + s * 1.411, y + level + t * 0.364, face + 0.113, 0.114, 0.112, 0.082);
+  }
   if (kiosk || mill) return;
   for (const side of [-1, 1]) {
     add('box', wood, x + side * 1.25, y + level, z + 0.255, 0.12, 0.16, 0.65);
-    add('box', dark, x + side * 1.26, y + 2.32, z + 0.26, 0.075, 0.1, 0.58);
-    add('box', dark, x + side * 1.26, y + 2.06, z + 0.49, 0.33, 0.46, 0.32);
-    add('box', detailed ? 0xffb957 : glass, x + side * 1.26, y + 2.06, z + 0.49, 0.372, 0.323, 0.351);
-    add('cone', dark, x + side * 1.26, y + 2.42, z + 0.49, 0.54, 0.29, 0.51, 0, 0.77);
+    add('box', dark, x + side * 1.26, y + 2.51, z + 0.255, 0.071, 0.074, 0.588);
+    lantern(add, x + side * 1.26, y + 2.104, z + 0.49, 0.921);
   }
   const trimColor = new T.Color(color).getHex();
   if (detailed) return;
@@ -488,18 +552,8 @@ function village(scene, add, random, library) {
     }
   for (let j = 0; j < 43; j++) {
     add('box', j % 3 ? 0xad7246 : 0xc1895a, 52, library ? 1.15 : 1.19, 18 + j * 0.49, 4.22, 0.26, 0.465);
-    if (j % 5 === 2) for (const x of [50.02, 53.98]) add('pole', wood, x, 0.5, 18 + j * 0.49, 0.35, 3.5, 0.35);
   }
-  for (const [x, z] of [
-    [-22, 48],
-    [45, 50],
-    [80, 48],
-  ]) {
-    add('tower', wood, x, 0.16, z, 6, 1.3, 2.4, 0, 0, Math.PI);
-    add('pole', dark, x, 4, z, 0.14, 7.9, 0.14);
-    add('cone', ivory, x + 1.15, 4, z, 3.35, 6.1, 0.55, 0, 0, 0.34);
-    add('cone', 0xe87d47, x - 0.8, 3.6, z, 2, 5, 0.44, 0, 0, -0.26);
-  }
+  wharf(add);
   return rotor;
 }
 
@@ -785,6 +839,7 @@ export function scenery(scene, world, lite, library, nature) {
   const coast = nature && shoreline(scene, nature, world, shadow, lite);
   const ocean = sea(scene, coast?.wash);
   const fly = gulls(scene);
+  const bob = fleet(scene);
   const windows = new T.MeshLambertMaterial({ color: 0xffffff });
   const wind = { elapsed: { value: 0 }, breeze: { value: 0 }, meadowLight: { value: new T.Color() } };
   const solid = kit(scene, true, windows, wind, library?.parts.get('Floor_UnevenBrick').material),
@@ -813,6 +868,7 @@ export function scenery(scene, world, lite, library, nature) {
     const dt = lastTime ? Math.min(0.1, time - lastTime) : 0.1;
     lastTime = time;
     illuminate(time, p, camera, minute, weather, dt);
+    bob(time, ocean.swell.value);
     fly(time, p, ocean.light.value);
     trees?.update(p, camera);
     coast?.update(camera);

@@ -1,5 +1,6 @@
 import * as T from './vendor/three.module.min.js';
 import { buildings, height } from './land.js';
+import { forgeTools } from './frontage.js';
 import { townscape } from './town.js';
 
 const pi = Math.PI;
@@ -121,6 +122,8 @@ export function street(scene, library, world, place, add, sign) {
         world.block(x + s * 1.43, z + 3.6, 0.15, 0.15, 3.95);
       }
       part('Roof_Wooden_2x1', 0, 3.4, 3, 0, 1.57, 0.78, 0.93);
+      forgeTools((type, c, u, v, b, ...args) => add(type, c, x + u, base + v, z + b, ...args), 3);
+      world.block(x - 1.65, z + 3.36, 1.01, 0.73, 0.76);
       part('Prop_Vine2', -3.04, 2.85, 3.18);
     }
     sign(district, add, id, x, base, z + 3, width, true);

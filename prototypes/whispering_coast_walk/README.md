@@ -18,10 +18,14 @@ node --test scripts/validate-harbor.mjs
 node scripts/validate-world-definition.mjs
 node scripts/validate-world-runtime.mjs
 node scripts/validate-outdoor-motion.mjs
+node scripts/validate-waterfront.mjs
 python3 scripts/build-offline.py ../Windmill-Harbor.html
+python3 scripts/build-offline.py --atlas ../Harbor-Atlas.html
 ```
 
-将生成的 HTML 下载到电脑后用新版 Chrome 或 Edge 打开。它内嵌游戏资源，居民按规则活动，不连接 Magpie，也不含独立室内图集页面。完整源码版保留图集和可选模型服务。手绘与 3D 通过同一浏览器的本地存储共享进度。浏览器可能按本地文件路径区分存档，建议保留文件名和位置。
+[港湾写生册](docs/visual-review/harbor.html)使用游戏里的三维场景、居民和光照。可在九处机位之间切换，拖动环视、双击复位，选择晨光、落日或星夜。点击播放可检查渔船、系船绳、风车和灯塔扫光。独立的 `Harbor-Atlas.html` 仅打包三维素材，不读取或写入存档。
+
+将生成的 `Windmill-Harbor.html` 下载到电脑后用新版 Chrome 或 Edge 打开。它内嵌游戏资源，居民按规则活动，不连接 Magpie，也不含独立室内图集页面。完整源码版保留图集和可选模型服务。手绘与 3D 通过同一浏览器的本地存储共享进度。浏览器可能按本地文件路径区分存档，建议保留文件名和位置。
 
 在完整仓库根目录运行 `python3 -m http.server 4173 --bind 127.0.0.1`。安装好 Playwright 和 Chromium 后，另开终端在根目录执行 `npx playwright test prototypes/whispering_coast_walk/commissions.spec.cjs --workers=1`。该文件包含手绘潮声线、3D 灯光线和读档检查。
 

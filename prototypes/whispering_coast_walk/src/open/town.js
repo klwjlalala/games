@@ -1,6 +1,7 @@
 // Local coordinates are measured from the centre of each existing collision footprint.
 // Doors stay on +Z, even when we turn the roof ridge through 90 degrees.
 import * as T from './vendor/three.module.min.js';
+import { cottage, fishStalls, cargoLoft } from './frontage.js';
 import { height, arches, buildings } from './land.js';
 
 const pi = Math.PI;
@@ -125,6 +126,16 @@ export function townscape(parent, library, place, world, add, sign) {
       part('Roof_RoundTiles_4x4', 0, 3.07, 0, pi / 2, 0.56, 0.39, 0.61, teal);
       shape('pole', 0x87542f, 0, 2.15, 0, 0.21, 2.74, 0.21, 0, 0, pi / 2);
       shape('pole', 0xd49354, 0, 1.86, 0, 0.055, 0.6, 0.055);
+      for (let j = 0; j < 16; j++) {
+        const a = j * pi / 8;
+        box(j % 2 ? 0xcfae89 : 0xe8cfaa, 1.092 * Math.sin(a), 1.006,
+          1.092 * Math.cos(a), 0.414, 0.171, 0.355, 0, a);
+      }
+      for (let i = -4; i <= 4; i++)
+        shape('pole', 0xdfae62, i * 0.054, 2.15, 0, 0.288, 0.046, 0.288, 0, 0, pi / 2);
+      shape('pole', 0x473426, 1.291, 2.15, 0, 0.391, 0.134, 0.391, 0, 0, pi / 2);
+      box(0x553120, 1.382, 1.947, 0, 0.089, 0.496, 0.107);
+      shape('pole', 0xca8539, 1.523, 1.743, 0, 0.105, 0.34, 0.105, 0, 0, pi / 2);
       part('bucket_water', 0, 1.07, 0, 0, 4.4);
       part('Prop_Vine4', -1, 2.82, 0.05, 0, 0.73);
       continue;
@@ -246,18 +257,21 @@ export function townscape(parent, library, place, world, add, sign) {
     if (lengthwise) part('Roof_RoundTiles_6x10', 0, top, 0, pi / 2, d / 6, 0.8, w / 10, color);
     else part('Roof_RoundTiles_6x6', 0, top, 0, 0, w / 6, 0.82, d / 6, color);
     if (market) {
+      fishStalls(shape, front);
       awning(w + 0.22, 0x197781, 2.94, 1.53);
       for (const s of [-1, 1]) {
         part('Roof_Dormer_RoundTile', s * 2.18, top + 0.38, 1.32, -pi / 2, 0.8, 0.78, 0.85, color);
         part('banner_patternA_blue', s * 3.74, 0.23, front - 0.2, 0, 0.68);
         prop('barrel_large', x + s * 3.85, z + front + 0.78, 0.57, 0.13, 1.04);
-        prop('bucket_water', x + s * 2.75, z + front + 0.5, 4.3, 0, 0.59);
+        world.block(x + s * 2.218, z + front + 0.684, 1.923, 0.951, 1.01);
       }
     } else if (warehouse) {
+      cargoLoft(shape, front);
       part('Roof_Wooden_2x1', 0, 3.45, front, 0, 1.55, 0.85, 1);
       prop('crates_stacked', x + 2.8, z + front + 0.77, 0.76, 0, 1.6, 1.63);
       prop('barrel_small_stack', x - 2.67, z + front + 0.56, 0.81, 0, 1.49, 0.86);
     } else {
+      cottage(shape, w, front, levels, roof === 0xde843b ? 2 : stone || roof === 0x42858c ? 1 : 0);
       part('Prop_Chimney', -1.38, top + 1.02, -0.91);
       part('Prop_Vine2', w / 2 - 0.45, top - 0.2, front + 0.13);
       if (lengthwise) part('Roof_Dormer_RoundTile', 0, top + 0.33, 1.11, -pi / 2, 0.83, 0.81, 0.94, color);
