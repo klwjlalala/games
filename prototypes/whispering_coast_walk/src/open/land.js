@@ -1,6 +1,7 @@
 // One unit is a metre. The illustrated map is north-up, as is negative Z here.
 import { OUTDOOR_SPACES } from '../world/definitions/spaces.js';
 import { SPACE_CONNECTIONS } from '../world/definitions/connections.js';
+import { across, along, bankDistance, crossings, deckY, relief, spanAt } from './watershed.js';
 
 export const project = (u, v) => ({ x: (u - 0.5) * 200, z: (v - 0.58) * 140 });
 export const centers = Object.fromEntries(OUTDOOR_SPACES.map(({ id, mapPosition: p }) => [id, project(p.x, p.y)]));
@@ -9,6 +10,7 @@ export const roads = SPACE_CONNECTIONS.map((edge) => [
   ...edge.mapWaypoints.map(([u, v]) => project(u, v)),
   centers[edge.to.spaceId],
 ]);
+export const bridges = crossings(roads);
 export const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 export const distance = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 export function district(p) {
@@ -18,7 +20,7 @@ export function district(p) {
 }
 
 export const shore = (x) => 34 - 0.16 * x + 2.3 * Math.sin(x * 0.13) + 1.2 * Math.sin(x * 0.27);
-export function height(x, z) {
+export function baseHeight(x, z) {
   const d = shore(x) - z;
   const ridge = Math.exp(-((x - 23) ** 2 + (z + 49) ** 2) / 1300);
   const base =
@@ -32,8 +34,13 @@ export function height(x, z) {
   const coast = Math.min(d * 0.2, 1.35);
   return coast + (base - coast) * t * t * (3 - 2 * t);
 }
+export const height = (x, z) => relief(x, z, baseHeight(x, z), bridges);
 export const pier = (x, z) => Math.abs(x - 52) < 2.05 && z > 18 && z < 39;
-export const ground = (x, z) => (pier(x, z) ? Math.max(height(x, z), 1.32) : height(x, z));
+export function ground(x, z) {
+  const b = spanAt(bridges, x, z);
+  if (b) return deckY(b, along(b, x, z));
+  return pier(x, z) ? Math.max(height(x, z), 1.32) : height(x, z);
+}
 export function roadDistance(x, z) {
   let best = 1e6;
   for (const line of roads)
@@ -98,6 +105,11 @@ export function landscape() {
     return !blocks.some((b) => y < b.top && Math.abs(x - b.x) < b.w + r && Math.abs(z - b.z) < b.d + r);
   }
   function walkable(x, z) {
+    // The shallows are fordable. Keep feet off the waterfall and the handrails.
+    if (z > -13.5 && z < -10.5 && bankDistance(x, z) < 1.1) return false;
+    const b = spanAt(bridges, x, z, 0.42);
+    if (b && Math.abs(along(b, x, z)) < b.half - 0.15 && Math.abs(across(b, x, z)) > b.width - 0.42)
+      return false;
     return Math.abs(x) < 89 && z > -70 && z < 54 && ground(x, z) > 0.09 && free(x, z);
   }
   // Breadth-first search on a metre grid. The same obstacles constrain manual movement.
@@ -133,6 +145,8 @@ export function landscape() {
             n = key(x, z);
           if (prev[n] !== -1 || !walkable(x, z)) continue;
           if (dx && dz && (!walkable(x, p.z) || !walkable(p.x, z))) continue;
+          // A metre step can straddle a narrow railing even with two legal ends.
+          if (spanAt(bridges, x, z, 1.8) && !walkable(x - dx * 0.5, z - dz * 0.5)) continue;
           prev[n] = k;
           queue.push(n);
         }

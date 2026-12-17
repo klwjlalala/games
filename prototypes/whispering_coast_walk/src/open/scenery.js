@@ -6,6 +6,8 @@ import * as T from './vendor/three.module.min.js';
 import {
   buildings,
   arches,
+  baseHeight,
+  bridges,
   height,
   shore,
   roads,
@@ -17,6 +19,8 @@ import {
 } from './land.js';
 
 import { shoreline, horizon } from './nature.js';
+import { boardMaterial, ravine, spray, streamMesh } from './brook.js';
+import { bankDistance, spanAt } from './watershed.js';
 import { grove } from './grove.js';
 import { meadow, groundMaterial, wheatStalk, wheatMaterial } from './meadow.js';
 import { BUILDINGS } from '../world/definitions/buildings.js';
@@ -55,6 +59,7 @@ export function kit(parent, casts = true, windows = null, wind = null, stonework
       let surface = mat;
       if (shape === 'masonry') surface = stonework;
       if (shape === 'glass') surface = windows;
+      if (shape === 'board') surface = boardMaterial();
       if (shape === 'wheat' || shape === 'lightWheat') surface = wheatMaterial(wind);
       if (wind && shape === 'leaf') {
         surface = mat.clone();
@@ -75,7 +80,7 @@ export function kit(parent, casts = true, windows = null, wind = null, stonework
         surface.customProgramCacheKey = () => shape;
       }
       const mesh = new T.InstancedMesh(
-        shape === 'glass' || shape === 'masonry' ? shapes.box : shapes[shape],
+        shape === 'glass' || shape === 'masonry' || shape === 'board' ? shapes.box : shapes[shape],
         surface,
         instances.length,
       );
@@ -91,25 +96,53 @@ export function kit(parent, casts = true, windows = null, wind = null, stonework
   return { add, finish };
 }
 
+// Retain the old sampling grid outside the valley. Subdivide only the rows and
+// columns needed for a continuous streambed, including on mobile.
+export function terrainGrid(lite) {
+  function axis(start, length, count, lo, hi, spacing) {
+    const samples = [], step = length / count;
+    for (let i = 0; i < count; i++) {
+      const p = start + i * step;
+      const n = p + step > lo && p < hi ? Math.ceil(step / spacing) : 1;
+      for (let j = 0; j < n; j++) samples.push(p + step * j / n);
+    }
+    samples.push(start + length);
+    return samples;
+  }
+  const xs = axis(-130, 260, lite ? 235 : 420, -42, -24, lite ? 0.4 : 0.31);
+  const zs = axis(-98, 180, lite ? 163 : 294, -17, -8, 0.24);
+  const geo = new T.PlaneGeometry(1, 1, xs.length - 1, zs.length - 1);
+  const pos = geo.attributes.position;
+  let i = 0;
+  for (const z of zs) for (const x of xs) pos.setXYZ(i++, x, height(x, z), z);
+  geo.computeVertexNormals();
+  return geo;
+}
+
 function paintLand(scene, random, lite, shade, pavingMap, nature, wash) {
-  const geo = new T.PlaneGeometry(260, 180, lite ? 235 : 420, lite ? 163 : 294).rotateX(-Math.PI / 2);
+  const geo = terrainGrid(lite);
   const pos = geo.attributes.position,
     colors = [];
   const grass = new T.Color(0x65a447),
     gold = new T.Color(0xb2c75c),
+    gravel = new T.Color(0x907b55),
+    stone = new T.Color(0x897d6e),
     sand = new T.Color(0xffd997);
   const path = new T.Color(0xe3b686),
     paving = new T.Color(0xd9ba92);
   for (let i = 0; i < pos.count; i++) {
     const x = pos.getX(i),
-      z = pos.getZ(i) - 8,
-      y = height(x, z);
-    pos.setXYZ(i, x, y, z);
+      z = pos.getZ(i),
+      y = pos.getY(i);
     const patch = 0.5 + 0.21 * Math.sin(x * 0.45 + z * 0.3) + 0.2 * Math.sin(x * 0.18 - z * 0.26) + 0.1 * random();
     const c = grass.clone().lerp(gold, patch);
     c.lerp(sand, clamp((1.95 - y) * 1.5 + patch - 0.45, 0, 1));
     const road = roadDistance(x, z);
     c.lerp(path, clamp((1.95 - road) * 1.9 + random() * 0.5, 0, 1));
+    const bank = bankDistance(x, z);
+    if (bank < 1.15) c.lerp(gravel, clamp(1.12 - bank + 0.48 * (patch - 0.5), 0, 1));
+    const slope = 1 - geo.attributes.normal.getY(i);
+    if (slope > 0.13) c.lerp(stone, clamp((slope - 0.13) * 3.7 + 0.35 * (patch - 0.5), 0, 1));
     for (const [id, p] of Object.entries(centers)) {
       const r = id === 'town' ? 9 : id === 'coast' ? 2 : 6;
       c.lerp(id === 'town' ? paving : path, clamp(r - distance({ x, z }, p) + random() * 0.7, 0, 1));
@@ -130,7 +163,6 @@ function paintLand(scene, random, lite, shade, pavingMap, nature, wash) {
     colors.push(...c.multiplyScalar(0.91 + 0.13 * random()).toArray());
   }
   geo.setAttribute('color', new T.Float32BufferAttribute(colors, 3));
-  geo.computeVertexNormals();
   const land = new T.Mesh(geo, groundMaterial(pavingMap, nature, wash));
   land.receiveShadow = true;
   scene.add(land);
@@ -648,7 +680,7 @@ function wilds(solid, field, world, rng, shadow, place, plant, coast, bush, lite
     const x = 200 * rng() - 100,
       z = rng() * 125 - 82;
     if (
-      height(x, z) < 2 ||
+      baseHeight(x, z) < 2 ||
       keepClear(x, z) ||
       roadDistance(x, z) < 4 ||
       !world.free(x, z, 3.8) ||
@@ -656,7 +688,12 @@ function wilds(solid, field, world, rng, shadow, place, plant, coast, bush, lite
       (x > 24 && x < 43 && z < -28 && z > -45)
     )
       continue;
-    tree(x, z, 4 + rng() * 6, rng() < 0.4);
+    const h = 4 + rng() * 6, slim = rng() < 0.4;
+    if (bankDistance(x, z) < 2.3 || (z > -15 && z < -10 && x > -40 && x < -27)) {
+      if (!slim) for (let j = 0; j < 11; j++) rng();
+      continue;
+    }
+    tree(x, z, h, slim);
   }
   for (let i = 0; i < 130; i++) {
     const a = (TAU * i) / 130,
@@ -690,6 +727,7 @@ function wilds(solid, field, world, rng, shadow, place, plant, coast, bush, lite
     if (Math.abs(x - 52) < 5 || Math.abs(x + 50) < 14) continue;
     const tint = pick(rocks),
       angle = rng() * TAU;
+    if (bankDistance(x, z) < 1.25 * size) continue;
     if (coast) coast.stone(i, x, z, size, angle);
     else if (place)
       place(
@@ -709,7 +747,7 @@ function wilds(solid, field, world, rng, shadow, place, plant, coast, bush, lite
   for (let i = 0; i < 360; i++) {
     const x = 76 * Math.sin(i * 2.399),
       z = shore(x) - 0.47 - 2.79 * (0.5 + 0.5 * Math.cos(i * 7.763));
-    if (Math.abs(x - 52) < 2.2) continue;
+    if (Math.abs(x - 52) < 2.2 || bankDistance(x, z) < 0.4) continue;
     const scale = 0.08 + 0.16 * (1 + Math.sin(i * 4.4)) * 0.5;
     field(
       'stone',
@@ -736,6 +774,7 @@ function wilds(solid, field, world, rng, shadow, place, plant, coast, bush, lite
         v = z + rng() * 1.4 - 0.7,
         size = 0.5 + 0.91 * rng();
       const color = pick(greens);
+      if (bankDistance(u, v) < 0.68 || spanAt(bridges, u, v, 0.55)) continue;
       if (bush) {
         // Fern colonies mark the shaded woodland walk. Keep the sunlit
         // town and hill roads open and don't consume a new placement seed.
@@ -755,6 +794,10 @@ function wilds(solid, field, world, rng, shadow, place, plant, coast, bush, lite
         const x = u + rng() * 4 - 2,
           z = v + rng() * 4 - 2;
         const w = 0.075 + 0.37 * rng() ** 3;
+        if (spanAt(bridges, x, z)) {
+          rng();
+          continue;
+        }
         field(
           'stone',
           pick([0xd2a267, 0xffda9e, 0xcf9866]),
@@ -855,6 +898,8 @@ export function scenery(scene, world, lite, library, nature) {
   const batch = library && villageBatch(library, scene, windows);
   const trees = nature && grove(scene, wind, nature, lite, ocean.sunDir);
   wilds(solid.add, field.add, world, random, shadow, batch?.place, trees?.plant, coast, trees?.bush, lite);
+  ravine(solid.add, field.add, coast, trees, world);
+  scene.add(streamMesh(ocean, lite), spray(ocean, lite));
   coast?.finish(trees.plant);
   trees?.finish();
   const district = library && street(scene, library, world, batch.place, solid.add, shopFront);

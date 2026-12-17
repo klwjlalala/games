@@ -81,6 +81,8 @@ const tourStops = {
   shore: ['coast', -50, 34.7, 2.23, .19, 5.7],
   reef: ['coast', -48.6, 37.6, 2.56, .12, 5.4],
   woods: ['coast', -56.46, 10.48, .19, -.052, 4.38],
+  falls: ['coast', -36.75, -4.55, .15, .11, 5.4],
+  brook: ['coast', -34.85, 6.2, 1.06, .19, 5.1],
   inn: ['inn_interior'], forge: ['blacksmith_interior'], mill: ['windmill_mill_interior'],
   fish: ['fish_market_interior'], herbs: ['herb_greenhouse_interior'],
 };

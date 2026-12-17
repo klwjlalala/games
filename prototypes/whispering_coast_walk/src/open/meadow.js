@@ -1,5 +1,6 @@
 import * as T from './vendor/three.module.min.js';
-import { height, roadDistance, centers, clamp, shore, pier } from './land.js';
+import { height, roadDistance, centers, clamp, shore, pier, bridges } from './land.js';
+import { bankDistance, spanAt } from './watershed.js';
 
 const shadeLibrary = `
   uniform sampler2D shadeAtlas;
@@ -59,7 +60,7 @@ function patch(ox, oz, world, lite, material, paved) {
     for (let i = 0; i < (lite ? 80 : 136); i++) {
       const x = ox + dune() * 12, z = oz + dune() * 12;
       const d = shore(x) - z;
-      if (d < 4.4 || d > 16 || height(x, z) > 1.72 || pier(x, z)) continue;
+      if (d < 4.4 || d > 16 || height(x, z) > 1.72 || pier(x, z) || bankDistance(x, z) < 0.49) continue;
       const patch = Math.sin(x * 0.77 + d * 1.4) + Math.cos(x * 1.27 - d * 0.8);
       if (patch < 0.06 || roadDistance(x, z) < 2.45 || !world.free(x, z, 1.2)) continue;
       const size = 0.33 + 0.12 * patch + 0.18 * dune();
@@ -93,6 +94,24 @@ function patch(ox, oz, world, lite, material, paved) {
       }
     }
   }
+  // Short sedges form uneven tufts just above the waterline. Keep them in
+  // the grass tile so there is no new draw call or distant grass geometry.
+  if (ox < -23 && ox + 12 > -42 && oz < 35 && oz + 12 > -10) {
+    const rush = randomSource(13607 + 829 * ox + 503 * oz);
+    for (let i = 0; i < 220; i++) {
+      const x = ox + rush() * 12, z = oz + rush() * 12;
+      const d = bankDistance(x, z);
+      if (d < 0.12 || d > 0.93 || z < -10 || z > 35 || roadDistance(x, z) < 2.84 || !world.free(x, z)) continue;
+      const h = 0.55 + 0.36 * rush();
+      for (let j = 0; j < (lite ? 7 : 12); j++) {
+        const theta = j * 2.4 + x, u = Math.cos(theta), v = Math.sin(theta);
+        const px = x + 0.1 * u, pz = z + 0.1 * v;
+        const reach = h * (0.11 + 0.46 * rush());
+        green.setHex(j % 3 === 0 ? 0xb3bf56 : j % 3 === 1 ? 0x57823e : 0x48834f);
+        blade(px, height(px, pz) - 0.04, pz, reach * u, h - 0.83 * reach, reach * v, 0.036, u, v);
+      }
+    }
+  }
   function petals(x, y, z, size, angle, weight) {
     // One shared centre joins all five petals to the tip of the stem.
     const center = flex.length;
@@ -120,6 +139,7 @@ function patch(ox, oz, world, lite, material, paved) {
     if (paved && (Math.hypot(x, z) < 9.8 || (Math.abs(x - 56) < 10 && Math.abs(z - 11) < 3.4))) continue;
     if (paved && x > -47 && x < -25 && z > -44 && z < -37.4) continue;
     const base = height(x, z);
+    if (bankDistance(x, z) < 0.95 || spanAt(bridges, x, z, 0.59)) continue;
     if (base < 1.67 || !world.free(x, z, 1.04) || Math.hypot(x, z) < 8.2) continue;
     const road = roadDistance(x, z);
     if (road < 1.84 || Object.values(centers).some((c) => Math.hypot(x - c.x, z - c.z) < 3)) continue;
@@ -250,14 +270,14 @@ export function groundMaterial(pavingMap, nature, wash) {
     if (pavingMap) shader.uniforms.pavingMap = { value: pavingMap };
     shader.uniforms.grain = { value: texture };
     shader.vertexShader =
-      'varying vec2 fieldCoord; varying float elevation;\n' +
+      'varying vec2 fieldCoord; varying float elevation; varying vec3 hillNormal;\n' +
       shader.vertexShader.replace(
         '#include <begin_vertex>',
-        '#include <begin_vertex>\nfieldCoord=position.xz; elevation=position.y;',
+        '#include <begin_vertex>\nfieldCoord=position.xz; elevation=position.y; hillNormal=normal;',
       );
     shader.fragmentShader =
       (nature ? shadeLibrary : '') +
-      'uniform sampler2D turf,grain,beach,sandNormal,wash; uniform sampler2D pavingMap; varying vec2 fieldCoord; varying float elevation;\n' +
+      'uniform sampler2D turf,grain,beach,sandNormal,wash; uniform sampler2D pavingMap; varying vec2 fieldCoord; varying float elevation; varying vec3 hillNormal;\n' +
       shader.fragmentShader.replace(
         '#include <color_fragment>',
         `
@@ -272,6 +292,21 @@ export function groundMaterial(pavingMap, nature, wash) {
       #ifdef BEACH
         float carpet=dot(texture2D(turf,fieldCoord*.225).rgb,vec3(2.2,4.8,1.));
         diffuseColor.rgb*=mix(.42,.39+clamp(carpet,.25,1.92),.83);
+        float steep=1.-smoothstep(.63,.91,hillNormal.y+.19*(middle-.5));
+        if(steep>0.){
+          // Side-project the seamless mineral grain from both axes. The
+          // boulders' atlas has UV seams and cannot tile across a cliff.
+          vec2 axes=hillNormal.xz*hillNormal.xz;
+          vec2 strata=vec2(elevation+.26*broad+.12*middle,elevation);
+          float faceX=texture2D(beach,vec2(fieldCoord.y,strata.x)*.17).r;
+          float faceZ=texture2D(beach,vec2(fieldCoord.x,strata.x)*.17).r;
+          float mineral=mix(faceX,faceZ,axes.y/max(.001,axes.x+axes.y));
+          float bedding=.5+.5*sin(10.*strata.x+fieldCoord.x*.53+fieldCoord.y*.28);
+          float seam=smoothstep(.035,.17,bedding+.13*(fine-.5));
+          vec3 wall=mix(vec3(.12,.106,.091),vec3(.32,.277,.215),broad);
+          wall*=(.56+min(1.2,1.63*mineral))*(.60+.31*seam+.26*middle);
+          diffuseColor.rgb=mix(diffuseColor.rgb,wall,steep);
+        }
         float beachWeight=1.-smoothstep(1.28,1.96,elevation+.37*(middle-.5));
         if(beachWeight>0.){
           vec2 point=fieldCoord*.159;

@@ -84,6 +84,12 @@ export function shoreline(scene, nature, world, shadow, lite) {
           float wet=1.-smoothstep(.11,.45,edge);
           diffuseColor.rgb*=mix(vec3(1.07,1.09,1.13),vec3(.37,.55,.64),wet);
           diffuseColor.rgb*=.73+.27*smoothstep(.0,.6,rockPos.y);
+          float ledge=abs(normalize(cross(dFdx(rockPos),dFdy(rockPos))).y);
+          if(rockPos.z<35. && rockPos.x<-20.){
+            float moss=sin(rockPos.x*3.+rockPos.z)+.58*sin(rockPos.z*5.-rockPos.y*3.);
+            float cap=smoothstep(.55,.94,ledge+.23*moss)*smoothstep(1.3,4.,rockPos.y);
+            diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(.66,1.15,.42),cap);
+          }
         `,
           )
           .replace(
@@ -222,6 +228,7 @@ export function shoreline(scene, nature, world, shadow, lite) {
   }
   return {
     stone,
+    rock: put,
     finish,
     wash,
     update(camera) {
@@ -242,12 +249,22 @@ export function horizon(scene) {
       const seed = a * 13.76 + band * 2;
       const folds =
         Math.sin(seed) + 0.51 * Math.cos(3.63 * seed) + 0.28 * Math.cos(seed * 7.36) + 0.14 * Math.sin(seed * 19);
-      const r = 1.06 + 0.54 * t + 0.28 * band + 0.034 * folds;
-      const ridge = 18 + 13 * band + folds * (3.1 + 1.3 * band) + 5 * Math.cos(a * 5);
-      const y = ridge * t * (1 - T.MathUtils.smoothstep(Math.abs(a), 1.48, 1.89)) - 6;
+      // Different skylines for the pine foothills and the higher granite
+      // peaks. Bend the spurs down the face instead of stretching a single
+      // silhouette into a curtain from crest to foot.
+      const summit = (at, width) => Math.max(0, 1 - Math.abs(a - at) / width) ** 1.36;
+      const peaks = band
+        ? 29 * summit(-1.12, 0.36) + 38 * summit(-0.49, 0.33) + 28 * summit(0.08, 0.39)
+          + 34 * summit(0.61, 0.32) + 20 * summit(1.23, 0.33)
+        : 13 * summit(-0.81, 0.63) + 11 * summit(0.32, 0.5) + 14 * summit(1.18, 0.47);
+      const spur = Math.sin(a * 23 + 3.2 * t) + 0.42 * Math.cos(a * 58 - t * 5.9);
+      const r = 1.06 + 0.48 * t + 0.24 * band + 0.033 * folds + 0.085 * spur * t * (1 - t);
+      const ridge = 21 + 11 * band + peaks + folds * (3.1 + 1.3 * band) + 3.6 * Math.cos(a * 5);
+      const y = (ridge + spur * (1 - t) * 7.4) * t * (1 - T.MathUtils.smoothstep(Math.abs(a), 1.48, 1.89)) - 6;
       pos.setXYZ(i, Math.sin(a) * 102 * r, y, -Math.cos(a) * 85 * r - 7);
       const tint = new T.Color(band ? 0x638094 : 0x466e68).lerp(new T.Color(band ? 0xacc5d3 : 0x719891), t * t);
-      colors.push(...tint.multiplyScalar(0.84 + 0.13 * folds + 0.15 * Math.sin(t * 19 + a * 65)).toArray());
+      if (band) tint.lerp(new T.Color(0xd4ddeb), T.MathUtils.smoothstep(y + 3 * spur, 40, 61));
+      colors.push(...tint.multiplyScalar(0.89 + 0.11 * folds + 0.14 * spur).toArray());
     }
     geo.setAttribute('color', new T.Float32BufferAttribute(colors, 3));
     geo.computeVertexNormals();
